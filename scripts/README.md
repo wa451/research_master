@@ -4,6 +4,8 @@
 
 ## 主な入口
 
+- `summarize_results.py`: 保存済み評価5〜10とAPI使用量を読み取り専用で自動探索し、CSV/JSON/Markdown/LaTeXへ集計。[形式調査・統計契約・実行例](../docs/operations/results_summary.md)。ルートの同名CLIも利用可能。
+
 - `run_all.py`: 提案手法の主要パイプラインを順番に実行。
 - `run_build_network.py`: 前処理、代表状態抽出、状態遷移ネットワーク構築、図出力。
 - `run_build_network_from_labeled_casas.py`: ラベル付きCASAS txtだけから前処理、代表状態抽出、状態遷移ネットワーク構築、図出力。評価6では `--days 14` を使い、条件変更時は `--n-states`、`--hamming-threshold`、`--smoothing-window-sec` を追加する。

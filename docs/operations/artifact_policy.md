@@ -16,6 +16,11 @@
 
 ## 出力先
 
+複数モデルを横断する保存結果の派生集計のみ、`summarize_results.py` は
+別ディレクトリ `results_summary/`（Git管理外）へ出力する。
+既存の実験結果を上書きせず、source path・hash・欠損警告を保持する。
+これは実験producerの保存先変更ではない。[集計契約](results_summary.md)を参照。
+
 新しく整理された実験では、以下を使う。
 
 ```text

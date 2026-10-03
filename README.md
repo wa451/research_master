@@ -6,6 +6,11 @@
 
 ## 結果閲覧・考察・論文執筆
 
+保存済みの評価5〜10を自動集計するには `python3 summarize_results.py` を実行します。
+元の `results/` を変更せず、`results_summary/` にrun別・統計CSV、JSON、Markdown、LaTeX表と
+欠損・重複等の監査結果を出します。例: `python3 summarize_results.py --experiment 7 --model gpt-5.6-sol --output results_summary/sol7`。
+集計単位・欠損処理・対応形式・API使用量の制約は[自動集計ガイド](docs/operations/results_summary.md)を参照してください。
+
 実行済み結果を読む方は[結果閲覧の入口](docs/research/README.md)から始めてください。[評価ごとの読み方](docs/research/results_guide.md)、[数値に基づく考察メモ](docs/research/discussion_notes.md)、[論文の章立てと残作業](docs/research/manuscript_plan.md)をまとめています。
 
 表をモデル・手法・実験条件で絞り込むには、[start_research_browser.command](start_research_browser.command)をダブルクリックするか、次を実行します。標準Pythonだけで起動し、既存の評価結果を読み取ります。
