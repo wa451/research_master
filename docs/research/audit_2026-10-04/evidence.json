@@ -1,0 +1,108 @@
+{
+  "audit_date": "2026-10-04",
+  "audited_commit": "dd3444ce6098eb41dd39ada484ef144c17acdc26",
+  "scope": "Synthetic fixture observations with mocked LLM calls, plus explicitly separated read-only checks of existing artifacts. Fixture observations are not full-dataset scientific scores.",
+  "observations": {
+    "network_cross_day": {
+      "duration_seconds": 93601.0,
+      "two_full_mornings_seconds": 28800,
+      "artificial_reverse_edge_probability": 1.0
+    },
+    "gap_exact_match_count": 1,
+    "25_hour_morning_accepted": true,
+    "short_input_reversed_test_period": [
+      "2026-06-04 00:00:00",
+      "2026-01-01 09:01:00"
+    ],
+    "bed_to_toilet_without_sleep_context": [
+      "Wake-up",
+      "Toileting"
+    ],
+    "invalid_filtering": {
+      "raw_records": 3,
+      "parsed_records": 2,
+      "strict_records": 1,
+      "empty_array_parses_as": []
+    },
+    "duplicate_policy": {
+      "proposed": 1,
+      "direct": 2
+    },
+    "strict_cache_after_changed_input": {
+      "api_calls_after_two_generations": 1,
+      "recorded_provenance": "new"
+    },
+    "strict_valid_empty_output_status": "failed",
+    "terminal_prefix_confidence": {
+      "actual": 1.0,
+      "expected": 0.5
+    },
+    "containment_order_F1": [
+      0.5,
+      1.0
+    ]
+  },
+  "saved_artifact_checks": {
+    "network_duration_minutes_per_day": {
+      "Morning": {
+        "source": "picture/aruba_individual_10_2_14days/state_transition_Morning.json",
+        "sum": 1351.363,
+        "full_band_minutes": 240
+      },
+      "Daytime": {
+        "source": "picture/aruba_individual_10_2_14days/state_transition_Daytime.json",
+        "sum": 1366.144,
+        "full_band_minutes": 480
+      },
+      "Night": {
+        "source": "picture/aruba_individual_10_2_14days/state_transition_Night.json",
+        "sum": 1362.85,
+        "full_band_minutes": 360
+      },
+      "Midnight": {
+        "source": "picture/aruba_individual_10_2_14days/state_transition_Midnight.json",
+        "sum": 1358.047,
+        "full_band_minutes": 360
+      }
+    },
+    "evaluation9_f1_std": {
+      "comparison_source": "results/model_comparison/gpt-5.6-sol_vs_claude-fable-5/tables/table_model_comparison_eval9.csv",
+      "native_source": "results/claude-fable-5/9_hestia/full_4d35fa98_e4a41f40/evaluation9_summary.csv",
+      "condition": "branched_base",
+      "comparison_std": 0.02859866565619857,
+      "native_std": 0.019063182945135607,
+      "comparison_rows": 9,
+      "native_seeds": 3
+    }
+  },
+  "verification": {
+    "parent_unittest": {
+      "passed": 321,
+      "seconds": 12.437
+    },
+    "hestia_pytest": {
+      "passed": 127,
+      "seconds": 6.57
+    },
+    "tracked_python_ast": {
+      "checked": 171,
+      "errors": 0
+    },
+    "results_integrity": {
+      "files": 22794,
+      "changed": 0,
+      "missing": 0
+    },
+    "snapshot_integrity": {
+      "manifest_files": 9041,
+      "hash_mismatches": 0,
+      "same_inode_as_source": 9041
+    },
+    "read_only_summary": {
+      "records": 3694,
+      "groups": 789,
+      "warnings": 1105
+    },
+    "real_api_calls": 0
+  }
+}
