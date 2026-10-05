@@ -34,7 +34,7 @@ contextless_useless = structural_useless OR adl_unsupported
 
 - `new_labeled_data/aruba.txt`をmulti-label ADL区間に変換し、時系列順にtrain/testへ分割する（既定`--train-ratio 0.7`）。testで`assigned_adl_set_train`を再割当してはならない。
 - trainでカテゴリ重なり時間/総継続時間が`0.10`以上のADLを候補にし、正の最大重なりADLは必ず含め、最大3カテゴリへ制限する。`Other_ADL`は非Otherが無い時だけ含める。
-- `Sleeping→Sleep`、`Bed_to_Toilet→Wake-up+Toileting`、`Bathroom/Personal_Hygiene→Wake-up+Hygiene`、`Bathing→Hygiene`、`Wash_Dishes→Meal+Housework`、`Leave/Enter_Home→Outing`、`Housekeeping→Housework`、未知は`Other_ADL`。Sleeping終了後30分はWake-up補正を保持し得る。
+- 共通raw集合は `Sleeping→Sleep`、`Bed_to_Toilet→Toileting`、`Bathroom/Personal_Hygiene/Bathing→Hygiene`、`Wash_Dishes→Meal+Housework`、`Leave/Enter_Home→Outing`、`Housekeeping→Housework`。未知は`Other_ADL`。Wake-upは既存Sleep終了後30分の文脈判定でprimaryがWake-upのときだけ追加する（2026-10-05修正）。旧採点値は再利用しない。正本: [評価5のmapping](../../docs/evaluations/evaluation_5_adl_correspondence.md#multi-label-adl-mapping)。
 - time-bandを持つレコードは半開区間`[start,end)`の開始と`end-ε`が同じ時間帯にある出現のみ使う。境界横断を混ぜない。
 
 ## 入力・標準条件・保存先

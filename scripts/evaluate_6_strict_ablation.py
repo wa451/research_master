@@ -19,7 +19,6 @@ from src.behavior_pattern_mining.evaluation.adl import (
     load_state_series_csv,
     parse_labeled_casas_intervals,
 )
-from src.behavior_pattern_mining.evaluation.adl_interpretation_set import load_adl_intervals_csv
 from src.behavior_pattern_mining.evaluation.period_splits import clip_intervals, resolve_split
 from src.behavior_pattern_mining.evaluation.strict_ablation import (
     ABLATION_FACTOR,
@@ -44,6 +43,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--best-condition-manifest", required=True, type=Path)
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--labeled-casas", type=Path, default=ROOT_DIR / "new_labeled_data" / f"{DATASET_NAME}.txt")
+    parser.add_argument("--wake-window-minutes", type=float, default=30.0)
+    parser.add_argument("--output-dir", type=Path, default=None, help="Separate score-only destination; never changes saved pattern artifacts.")
     parser.add_argument("--n-states", type=int, default=None, help="Validation-only override; must match the manifest.")
     parser.add_argument("--hamming-threshold", type=int, default=None, help="Validation-only override; must match the manifest.")
     return parser.parse_args()
@@ -57,6 +59,13 @@ def _write_rows(path: Path, rows: list[dict]) -> None:
         writer = csv.DictWriter(output, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+def load_ground_truth(args: argparse.Namespace):
+    """Use source annotations, never a stale primary-category CSV cache."""
+    return parse_labeled_casas_intervals(
+        args.labeled_casas, wake_window_minutes=args.wake_window_minutes,
+    )
 
 
 def main() -> None:
@@ -83,12 +92,9 @@ def main() -> None:
 
     scorer = _load_full_scorer()
     state_intervals = load_state_series_csv(paths.state_series)
-    adl_path = current_model_output_root() / "adl_label_intervals.csv"
-    adl_intervals = (
-        load_adl_intervals_csv(adl_path)
-        if adl_path.exists()
-        else parse_labeled_casas_intervals(ROOT_DIR / "new_labeled_data" / f"{DATASET_NAME}.txt")
-    )
+    # Old cached primary categories can encode unconditional Wake-up. Rebuild
+    # only evaluation truth from the source annotations, not state/pattern data.
+    adl_intervals = load_ground_truth(args)
     split = resolve_split(
         [*state_intervals, *adl_intervals], split_mode="holdout", generation_days=condition.generation_days,
         validation_start_day=condition.validation_start_day, validation_end_day=condition.validation_end_day,
@@ -123,7 +129,7 @@ def main() -> None:
         })
     metric_rows = [row for row in run_rows if row["method"] != "paired_difference"]
     summary_rows = scorer.summarize_runs(metric_rows)
-    output_dir = paths.root / "evaluation"
+    output_dir = args.output_dir or paths.root / "evaluation"
     output_dir.mkdir(parents=True, exist_ok=True)
     _write_rows(output_dir / "evaluation6_strict_ablation_by_run.csv", metric_rows)
     _write_rows(output_dir / "evaluation6_strict_ablation_paired_f1.csv", paired_rows)
@@ -146,6 +152,8 @@ def main() -> None:
         "hamming_threshold": condition.hamming_threshold,
         "sensor_representation": condition.sensor_representation,
         "state_series": str(paths.state_series),
+        "adl_intervals": str(args.labeled_casas),
+        "wake_window_minutes": args.wake_window_minutes,
         "methods": {row["method"]: row for row in summary_rows},
     }
     (output_dir / "evaluation6_strict_ablation_summary.json").write_text(

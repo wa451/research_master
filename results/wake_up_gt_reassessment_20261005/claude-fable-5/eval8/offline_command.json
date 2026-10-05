@@ -1,0 +1,24 @@
+{
+  "model": "claude-fable-5",
+  "argv": [
+    "evaluate_8_frequency_stratified_adl_consistency.py",
+    "--analysis-scope",
+    "comparison_14days",
+    "--evaluation6-details",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_full/evaluation6_pattern_set_details_by_method.csv",
+    "--state-series",
+    "output/claude-fable-5/6_adl_evaluation_aruba_individual_10_2_14days/state_series.csv",
+    "--frequency-band-mode",
+    "both",
+    "--n-states",
+    "10",
+    "--hamming-threshold",
+    "2",
+    "--days",
+    "14",
+    "--output-dir",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval8"
+  ],
+  "api_calls": 0,
+  "network_and_subprocess_guard": true
+}

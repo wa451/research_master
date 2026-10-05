@@ -1,0 +1,16 @@
+{
+  "model": "gpt-5.6-sol",
+  "argv": [
+    "evaluate_6_strict_ablation.py",
+    "--best-condition-manifest",
+    "results/gpt-5.6-sol/7_param_search_14d_5runs_individual_holdout/evaluation7_best_condition_manifest.json",
+    "--runs",
+    "5",
+    "--labeled-casas",
+    "new_labeled_data/aruba.txt",
+    "--output-dir",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_strict"
+  ],
+  "api_calls": 0,
+  "network_and_subprocess_guard": true
+}

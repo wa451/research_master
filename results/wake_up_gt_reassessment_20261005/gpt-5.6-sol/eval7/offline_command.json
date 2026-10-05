@@ -1,0 +1,5 @@
+{
+  "action": "merge-seven-K-partitions",
+  "api_calls": 0,
+  "aggregation": "original condition_summary_from_runs / condition_label_rows / condition_time_band_rows / write_outputs"
+}

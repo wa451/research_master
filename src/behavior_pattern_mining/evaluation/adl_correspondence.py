@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from src.behavior_pattern_mining.evaluation.adl import (
+    ADL_CATEGORY_SET_MAP,
     ADLInterval,
     PatternADLMapping,
     PatternOccurrence,
@@ -66,20 +67,7 @@ COMPARISON_CATEGORIES = [
 ]
 
 EVALUATION5_ADL_CATEGORY_MAP = {
-    "Sleeping": ("Sleep",),
-    "Bed_to_Toilet": ("Wake-up", "Toileting"),
-    "Bathroom": ("Wake-up", "Hygiene"),
-    "Personal_Hygiene": ("Wake-up", "Hygiene"),
-    "Bathing": ("Hygiene",),
-    "Toileting": ("Toileting",),
-    "Meal_Preparation": ("Meal",),
-    "Eating": ("Meal",),
-    "Wash_Dishes": ("Meal", "Housework"),
-    "Leave_Home": ("Outing",),
-    "Enter_Home": ("Outing",),
-    "Relax": ("Relax",),
-    "Housekeeping": ("Housework",),
-    "Work": ("Work",),
+    **ADL_CATEGORY_SET_MAP,
     "__unknown__": ("Other_ADL",),
 }
 

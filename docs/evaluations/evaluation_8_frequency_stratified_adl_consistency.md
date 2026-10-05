@@ -8,6 +8,8 @@
 
 ## 実行条件と入力
 
+Wake-up Ground Truthは[評価6の集合定義](evaluation_6_adl_interpretation_set.md#正解adl集合)を共用する（2026-10-05修正）。comparison scopeでは旧detailsを読むだけでは修正されないため、評価7のbest不変を確認した後、保存済みJSONから再採点した評価6detailsを入力する。頻度の再構築・bin・全期間照合という従来の条件は変更しない。proposed_154daysも保存済みJSONと状態系列があれば採点だけで更新でき、元CASASから正解を再構築する。
+
 正式分析は次の2条件を別々に実行・保存する。加えて、過去の30日詳細CSVを読むためのCLI互換scopeがある。各条件を同じCSVや出力ディレクトリへ混在させない。
 
 | 条件 | scope | 入力 | 出力先 |

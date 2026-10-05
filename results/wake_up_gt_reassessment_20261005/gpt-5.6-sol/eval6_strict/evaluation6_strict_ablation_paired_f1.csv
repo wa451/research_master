@@ -1,0 +1,6 @@
+run,method,proposed_minus_llm_only_multilabel_f1
+1,paired_difference,0.23684210526315796
+2,paired_difference,0.29772961816305465
+3,paired_difference,0.188888888888889
+4,paired_difference,0.22587719298245612
+5,paired_difference,0.0580357142857143

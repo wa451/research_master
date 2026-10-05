@@ -311,9 +311,9 @@ train期間だけを使い、各パターンにADLカテゴリ集合を割り当
 | raw label | ADL集合 |
 |---|---|
 | `Sleeping` | `Sleep` |
-| `Bed_to_Toilet` | `Wake-up`, `Toileting` |
-| `Bathroom` | `Wake-up`, `Hygiene` |
-| `Personal_Hygiene` | `Wake-up`, `Hygiene` |
+| `Bed_to_Toilet` | `Toileting` |
+| `Bathroom` | `Hygiene` |
+| `Personal_Hygiene` | `Hygiene` |
 | `Bathing` | `Hygiene` |
 | `Toileting` | `Toileting` |
 | `Meal_Preparation` | `Meal` |
@@ -323,7 +323,7 @@ train期間だけを使い、各パターンにADLカテゴリ集合を割り当
 | `Housekeeping` | `Housework` |
 | unknown | `Other_ADL` |
 
-`Sleeping` 終了後30分以内の行動は、wake-up補正により `Wake-up` も保持される場合がある。
+Wake-upはraw labelから無条件には付与しない。既存の `apply_wake_up_rule()` が、対象行動の開始以前に終了した直近の `Sleeping` から30分以内（既定、境界を含む）と判定し、primary categoryを `Wake-up` にした場合だけ集合へ追加する。対象候補・窓幅は変更していない。通常の `Bed_to_Toilet` は `{Toileting}`、起床文脈では `{Toileting, Wake-up}` となる。Bathroom / Personal_Hygiene / Bathingも通常は `{Hygiene}`、起床文脈でのみWake-upを追加する。評価6--8と同じraw集合定義を共用する（2026-10-05修正）。保存済みpatternを再利用できるが、旧Ground Truthを使った品質スコアは再採点が必要。
 
 ## パラメータ
 

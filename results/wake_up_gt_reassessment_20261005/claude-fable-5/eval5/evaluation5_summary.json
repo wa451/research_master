@@ -1,0 +1,837 @@
+{
+  "model": {
+    "provider": "bedrock",
+    "model_id": "us.anthropic.claude-fable-5",
+    "result_name": "claude-fable-5"
+  },
+  "rq": "Can the proposed method extract useful non-redundant ADL-grounded patterns and reduce fragmented subsequences?",
+  "labeled_casas_path": "new_labeled_data/aruba.txt",
+  "state_series_path": "output/claude-fable-5/5_adl_evaluation_aruba_individual_10_2_154days_fixed/state_series_220days.csv",
+  "state_attributes": {
+    "source_type": "state_definition",
+    "path": "state/aruba_individual_10_2_154days.txt",
+    "num_resolved_states": 11,
+    "low_information_state_ids": [
+      "その他",
+      "状態1"
+    ],
+    "unresolved_state_policy": "error"
+  },
+  "pattern_paths": {
+    "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+    "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+    "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+    "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+    "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_1.json"
+  },
+  "pattern_paths_by_run": {
+    "1": {
+      "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+      "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+      "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+      "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+      "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_1.json"
+    },
+    "2": {
+      "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+      "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+      "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+      "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+      "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_2.json"
+    },
+    "3": {
+      "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+      "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+      "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+      "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+      "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_3.json"
+    },
+    "4": {
+      "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+      "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+      "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+      "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+      "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_4.json"
+    },
+    "5": {
+      "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+      "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+      "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+      "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+      "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_5.json"
+    }
+  },
+  "methods": [
+    "frequency",
+    "rule_light",
+    "rule_medium",
+    "rule_strong",
+    "fp_growth",
+    "fp_growth_filtered",
+    "transition_probability",
+    "proposed"
+  ],
+  "skipped_methods": [],
+  "runs_requested": 5,
+  "runs_completed": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "skip_missing_runs": false,
+  "skipped_runs": [],
+  "baseline_run_policy": {
+    "static_baseline_methods": [
+      "frequency",
+      "rule_light",
+      "rule_medium",
+      "rule_strong",
+      "fp_growth",
+      "fp_growth_filtered",
+      "transition_probability"
+    ],
+    "description": "Run-independent baselines are generated/evaluated only on the first completed run. Additional runs evaluate proposed patterns only; summary num_runs shows this difference.",
+    "use_baseline_cache": true,
+    "baseline_cache_dir": "output/claude-fable-5/5_adl_correspondence_baselines_individual_fixed",
+    "cache_scope": "FP-Growth and transition_probability generated pattern CSVs are keyed by state_series file signature, train period, and baseline CLI settings."
+  },
+  "train_ratio": 0.7,
+  "train_period": {
+    "start": "2010-11-04 00:00:00",
+    "end": "2011-04-07 00:00:00"
+  },
+  "test_period": {
+    "start": "2011-04-07 00:00:00",
+    "end": "2011-06-12 00:00:00"
+  },
+  "thresholds": {
+    "grounded_hit_threshold": 0.3,
+    "grounded_purity_threshold": 0.3,
+    "useless_hit_threshold": 0.1,
+    "useless_purity_threshold": 0.1,
+    "min_overlap_seconds": 1.0,
+    "assigned_adl_purity_threshold": 0.1,
+    "assigned_adl_max_categories": 3,
+    "fp_min_support": 0.05,
+    "fp_top_k": 50,
+    "fp_min_len": 2,
+    "fp_max_len": 4,
+    "fp_max_median_duration_seconds": 1800.0,
+    "fp_max_p90_duration_seconds": 3600.0,
+    "transition_top_k": 50,
+    "transition_min_prob": 0.0,
+    "transition_min_len": 2,
+    "transition_max_len": 4,
+    "fragmentation_containment_threshold": 0.7
+  },
+  "deprecated_ignored_thresholds": {
+    "assigned_adl_relative_threshold": 0.5,
+    "assigned_adl_min_purity": 0.05,
+    "low_information_threshold": 0.5
+  },
+  "primary_metrics": {
+    "useful_non_redundant_pattern_rate": "useful non-redundant patterns / evaluable patterns. A pattern is useful non-redundant when it is ADL-grounded, not structurally useless, and not fragmented.",
+    "fragmentation_rate": "num fragmented patterns / num_evaluable_patterns, including zero when no comparable child-parent pair exists",
+    "contextless_useless_rate": "num contextless useless patterns / num_evaluable_patterns"
+  },
+  "contextless_useless_definition": {
+    "structural_useless": [
+      "contains A -> A",
+      "contains A -> Other -> A",
+      "contains A -> B -> A -> B"
+    ],
+    "adl_unsupported": "any_adl_hit_rate_test < 0.1 and any_adl_purity_test < 0.1"
+  },
+  "low_information_ratio_policy": "The ratio of Other/unknown/その他/no-active-sensors states is retained for diagnostics only. No threshold classification is computed, and the ratio does not affect Useful or Contextless metrics.",
+  "fragmentation_definition": {
+    "containment_threshold": 0.7,
+    "occurrence_containment": "number of p occurrences contained in q occurrence intervals / number of p occurrences",
+    "time_band_policy": "sequence x time_band records are occurrence-matched and fragmentation-checked within the same time band; both occurrence start and end-epsilon must belong to the requested band",
+    "comparable_pair": "unique ordered child-parent pattern-ID pair in the same method/run/time_band where child is a proper contiguous subsequence of parent",
+    "zero_pair_policy": "fragmentation_rate is zero because num_fragmented is zero and the denominator remains num_evaluable_patterns; comparable pair and child counts remain diagnostic and zero pairs must not be interpreted as demonstrated suppression"
+  },
+  "multi_label_adl_mapping": true,
+  "assigned_adl_set_definition": {
+    "method": "purity_threshold",
+    "purity_threshold": 0.1,
+    "max_categories": 3,
+    "description": "ADL categories whose train overlap purity is at least 0.10 are assigned. The max-overlap ADL is always included if overlap > 0. At most 3 categories are kept by overlap duration.",
+    "other_adl_policy": "Other_ADL is excluded when any non-Other_ADL overlap exists. Other_ADL may be assigned only when it is the only overlapping category."
+  },
+  "other_state_labels": [
+    "その他",
+    "Other",
+    "Other_ADL",
+    "unknown"
+  ],
+  "exclude_other_adl_from_any": true,
+  "fp_growth_baseline": {
+    "enabled": true,
+    "transaction_definition": "date-by-time-period transaction; contiguous state n-grams are items",
+    "filter_definition": {
+      "structural": [
+        "contains self transition A->A",
+        "contains A->Other->A",
+        "contains A->B->A->B"
+      ],
+      "temporal": [
+        "median_duration_seconds > fp_max_median_duration_seconds",
+        "p90_duration_seconds > fp_max_p90_duration_seconds"
+      ]
+    }
+  },
+  "transition_probability_baseline": {
+    "enabled": true,
+    "source": "train state-series transitions",
+    "top_k": 50,
+    "min_prob": 0.0,
+    "min_len": 2,
+    "max_len": 4,
+    "ranking": "joint transition probability descending, then minimum step probability, length, sequence"
+  },
+  "include_no_test_support_in_denominator": false,
+  "wake_window_minutes": 30.0,
+  "match_mode": "exact",
+  "max_skip_duration_minutes": 2.0,
+  "adl_category_map": {
+    "Sleeping": [
+      "Sleep"
+    ],
+    "Bed_to_Toilet": [
+      "Toileting"
+    ],
+    "Bathroom": [
+      "Hygiene"
+    ],
+    "Personal_Hygiene": [
+      "Hygiene"
+    ],
+    "Bathing": [
+      "Hygiene"
+    ],
+    "Toileting": [
+      "Toileting"
+    ],
+    "Meal_Preparation": [
+      "Meal"
+    ],
+    "Eating": [
+      "Meal"
+    ],
+    "Wash_Dishes": [
+      "Meal",
+      "Housework"
+    ],
+    "Leave_Home": [
+      "Outing"
+    ],
+    "Enter_Home": [
+      "Outing"
+    ],
+    "Relax": [
+      "Relax"
+    ],
+    "Housekeeping": [
+      "Housework"
+    ],
+    "Work": [
+      "Work"
+    ],
+    "__unknown__": [
+      "Other_ADL"
+    ]
+  },
+  "num_raw_adl_intervals": 6476,
+  "num_adl_intervals": 7034,
+  "num_state_intervals": 524229,
+  "num_train_adl_intervals": 4961,
+  "num_test_adl_intervals": 2074,
+  "num_train_state_intervals": 371313,
+  "num_test_state_intervals": 152917,
+  "truth_intervals_by_category": {
+    "Housework": 98,
+    "Meal": 1928,
+    "Other_ADL": 6,
+    "Outing": 862,
+    "Relax": 2919,
+    "Sleep": 400,
+    "Toileting": 157,
+    "Wake-up": 493,
+    "Work": 171
+  },
+  "train_truth_intervals_by_category": {
+    "Housework": 92,
+    "Meal": 1347,
+    "Other_ADL": 3,
+    "Outing": 576,
+    "Relax": 2073,
+    "Sleep": 284,
+    "Toileting": 117,
+    "Wake-up": 351,
+    "Work": 118
+  },
+  "test_truth_intervals_by_category": {
+    "Housework": 6,
+    "Meal": 581,
+    "Other_ADL": 3,
+    "Outing": 286,
+    "Relax": 846,
+    "Sleep": 117,
+    "Toileting": 40,
+    "Wake-up": 142,
+    "Work": 53
+  },
+  "patterns_by_method": {
+    "frequency": 50,
+    "rule_light": 42,
+    "rule_medium": 20,
+    "rule_strong": 20,
+    "fp_growth": 50,
+    "fp_growth_filtered": 43,
+    "transition_probability": 50,
+    "proposed": 24
+  },
+  "train_occurrences_by_method": {
+    "frequency": 641506,
+    "rule_light": 589286,
+    "rule_medium": 276681,
+    "rule_strong": 276681,
+    "fp_growth": 571931,
+    "fp_growth_filtered": 449673,
+    "transition_probability": 504381,
+    "proposed": 45350
+  },
+  "test_occurrences_by_method": {
+    "frequency": 260998,
+    "rule_light": 233020,
+    "rule_medium": 110583,
+    "rule_strong": 110583,
+    "fp_growth": 235267,
+    "fp_growth_filtered": 186604,
+    "transition_probability": 198451,
+    "proposed": 17626
+  },
+  "summary_by_method": {
+    "frequency": {
+      "method": "frequency",
+      "num_runs": 1,
+      "output_record_count": 50.0,
+      "unique_sequence_count": 50.0,
+      "num_evaluable_patterns": 50.0,
+      "num_excluded_patterns": 0.0,
+      "num_adl_grounded": 34.0,
+      "num_low_information": "",
+      "num_contextless_useless": 11.0,
+      "num_fragmented": 16.0,
+      "num_useful_non_redundant": 15.0,
+      "num_comparable_fragment_pairs": 72.0,
+      "num_comparable_fragment_children": 26.0,
+      "useful_non_redundant_pattern_rate": 0.3,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.22,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.32,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 23.0, \"3\": 18.0, \"4\": 9.0}"
+    },
+    "rule_light": {
+      "method": "rule_light",
+      "num_runs": 1,
+      "output_record_count": 42.0,
+      "unique_sequence_count": 42.0,
+      "num_evaluable_patterns": 42.0,
+      "num_excluded_patterns": 0.0,
+      "num_adl_grounded": 34.0,
+      "num_low_information": "",
+      "num_contextless_useless": 9.0,
+      "num_fragmented": 16.0,
+      "num_useful_non_redundant": 15.0,
+      "num_comparable_fragment_pairs": 66.0,
+      "num_comparable_fragment_children": 24.0,
+      "useful_non_redundant_pattern_rate": 0.35714285714285715,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.21428571428571427,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.38095238095238093,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 18.0, \"3\": 15.0, \"4\": 9.0}"
+    },
+    "rule_medium": {
+      "method": "rule_medium",
+      "num_runs": 1,
+      "output_record_count": 20.0,
+      "unique_sequence_count": 20.0,
+      "num_evaluable_patterns": 20.0,
+      "num_excluded_patterns": 0.0,
+      "num_adl_grounded": 16.0,
+      "num_low_information": "",
+      "num_contextless_useless": 0.0,
+      "num_fragmented": 0.0,
+      "num_useful_non_redundant": 16.0,
+      "num_comparable_fragment_pairs": 4.0,
+      "num_comparable_fragment_children": 4.0,
+      "useful_non_redundant_pattern_rate": 0.8,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.0,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.0,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 18.0, \"3\": 2.0}"
+    },
+    "rule_strong": {
+      "method": "rule_strong",
+      "num_runs": 1,
+      "output_record_count": 20.0,
+      "unique_sequence_count": 20.0,
+      "num_evaluable_patterns": 20.0,
+      "num_excluded_patterns": 0.0,
+      "num_adl_grounded": 16.0,
+      "num_low_information": "",
+      "num_contextless_useless": 0.0,
+      "num_fragmented": 0.0,
+      "num_useful_non_redundant": 16.0,
+      "num_comparable_fragment_pairs": 4.0,
+      "num_comparable_fragment_children": 4.0,
+      "useful_non_redundant_pattern_rate": 0.8,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.0,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.0,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 18.0, \"3\": 2.0}"
+    },
+    "fp_growth": {
+      "method": "fp_growth",
+      "num_runs": 1,
+      "output_record_count": 50.0,
+      "unique_sequence_count": 50.0,
+      "num_evaluable_patterns": 50.0,
+      "num_excluded_patterns": 0.0,
+      "num_adl_grounded": 29.0,
+      "num_low_information": "",
+      "num_contextless_useless": 11.0,
+      "num_fragmented": 19.0,
+      "num_useful_non_redundant": 14.0,
+      "num_comparable_fragment_pairs": 93.0,
+      "num_comparable_fragment_children": 26.0,
+      "useful_non_redundant_pattern_rate": 0.28,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.22,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.38,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 20.0, \"3\": 17.0, \"4\": 13.0}"
+    },
+    "fp_growth_filtered": {
+      "method": "fp_growth_filtered",
+      "num_runs": 1,
+      "output_record_count": 43.0,
+      "unique_sequence_count": 43.0,
+      "num_evaluable_patterns": 43.0,
+      "num_excluded_patterns": 0.0,
+      "num_adl_grounded": 25.0,
+      "num_low_information": "",
+      "num_contextless_useless": 4.0,
+      "num_fragmented": 15.0,
+      "num_useful_non_redundant": 17.0,
+      "num_comparable_fragment_pairs": 67.0,
+      "num_comparable_fragment_children": 23.0,
+      "useful_non_redundant_pattern_rate": 0.3953488372093023,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.09302325581395349,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.3488372093023256,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 20.0, \"3\": 16.0, \"4\": 7.0}"
+    },
+    "transition_probability": {
+      "method": "transition_probability",
+      "num_runs": 1,
+      "output_record_count": 50.0,
+      "unique_sequence_count": 50.0,
+      "num_evaluable_patterns": 49.0,
+      "num_excluded_patterns": 1.0,
+      "num_adl_grounded": 38.0,
+      "num_low_information": "",
+      "num_contextless_useless": 5.0,
+      "num_fragmented": 6.0,
+      "num_useful_non_redundant": 30.0,
+      "num_comparable_fragment_pairs": 76.0,
+      "num_comparable_fragment_children": 23.0,
+      "useful_non_redundant_pattern_rate": 0.6122448979591837,
+      "useful_non_redundant_pattern_rate_std": 0.0,
+      "contextless_useless_rate": 0.10204081632653061,
+      "contextless_useless_rate_std": 0.0,
+      "fragmentation_rate": 0.12244897959183673,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 1,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 22.0, \"3\": 19.0, \"4\": 9.0}"
+    },
+    "proposed": {
+      "method": "proposed",
+      "num_runs": 5,
+      "output_record_count": 22.0,
+      "unique_sequence_count": 12.8,
+      "num_evaluable_patterns": 21.8,
+      "num_excluded_patterns": 0.2,
+      "num_adl_grounded": 15.8,
+      "num_low_information": "",
+      "num_contextless_useless": 2.2,
+      "num_fragmented": 0.0,
+      "num_useful_non_redundant": 15.8,
+      "num_comparable_fragment_pairs": 0.0,
+      "num_comparable_fragment_children": 0.0,
+      "useful_non_redundant_pattern_rate": 0.7247920195746282,
+      "useful_non_redundant_pattern_rate_std": 0.05151288969122278,
+      "contextless_useless_rate": 0.10070769809900244,
+      "contextless_useless_rate_std": 0.017314910479441604,
+      "fragmentation_rate": 0.0,
+      "fragmentation_rate_std": 0.0,
+      "fragmentation_rate_num_valid_runs": 5,
+      "fragmentation_rate_num_na_runs": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 3.8, \"3\": 16.8, \"4\": 1.4}"
+    }
+  },
+  "summary_by_method_by_run": [
+    {
+      "run": 1,
+      "method": "frequency",
+      "output_record_count": 50,
+      "unique_sequence_count": 50,
+      "num_evaluable_patterns": 50,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 34,
+      "num_low_information": "",
+      "num_contextless_useless": 11,
+      "num_fragmented": 16,
+      "num_useful_non_redundant": 15,
+      "num_comparable_fragment_pairs": 72,
+      "num_comparable_fragment_children": 26,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 23, \"3\": 18, \"4\": 9}",
+      "useful_non_redundant_pattern_rate": 0.3,
+      "contextless_useless_rate": 0.22,
+      "fragmentation_rate": 0.32
+    },
+    {
+      "run": 1,
+      "method": "rule_light",
+      "output_record_count": 42,
+      "unique_sequence_count": 42,
+      "num_evaluable_patterns": 42,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 34,
+      "num_low_information": "",
+      "num_contextless_useless": 9,
+      "num_fragmented": 16,
+      "num_useful_non_redundant": 15,
+      "num_comparable_fragment_pairs": 66,
+      "num_comparable_fragment_children": 24,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 18, \"3\": 15, \"4\": 9}",
+      "useful_non_redundant_pattern_rate": 0.35714285714285715,
+      "contextless_useless_rate": 0.21428571428571427,
+      "fragmentation_rate": 0.38095238095238093
+    },
+    {
+      "run": 1,
+      "method": "rule_medium",
+      "output_record_count": 20,
+      "unique_sequence_count": 20,
+      "num_evaluable_patterns": 20,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 16,
+      "num_low_information": "",
+      "num_contextless_useless": 0,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 16,
+      "num_comparable_fragment_pairs": 4,
+      "num_comparable_fragment_children": 4,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 18, \"3\": 2}",
+      "useful_non_redundant_pattern_rate": 0.8,
+      "contextless_useless_rate": 0.0,
+      "fragmentation_rate": 0.0
+    },
+    {
+      "run": 1,
+      "method": "rule_strong",
+      "output_record_count": 20,
+      "unique_sequence_count": 20,
+      "num_evaluable_patterns": 20,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 16,
+      "num_low_information": "",
+      "num_contextless_useless": 0,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 16,
+      "num_comparable_fragment_pairs": 4,
+      "num_comparable_fragment_children": 4,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 18, \"3\": 2}",
+      "useful_non_redundant_pattern_rate": 0.8,
+      "contextless_useless_rate": 0.0,
+      "fragmentation_rate": 0.0
+    },
+    {
+      "run": 1,
+      "method": "fp_growth",
+      "output_record_count": 50,
+      "unique_sequence_count": 50,
+      "num_evaluable_patterns": 50,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 29,
+      "num_low_information": "",
+      "num_contextless_useless": 11,
+      "num_fragmented": 19,
+      "num_useful_non_redundant": 14,
+      "num_comparable_fragment_pairs": 93,
+      "num_comparable_fragment_children": 26,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 20, \"3\": 17, \"4\": 13}",
+      "useful_non_redundant_pattern_rate": 0.28,
+      "contextless_useless_rate": 0.22,
+      "fragmentation_rate": 0.38
+    },
+    {
+      "run": 1,
+      "method": "fp_growth_filtered",
+      "output_record_count": 43,
+      "unique_sequence_count": 43,
+      "num_evaluable_patterns": 43,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 25,
+      "num_low_information": "",
+      "num_contextless_useless": 4,
+      "num_fragmented": 15,
+      "num_useful_non_redundant": 17,
+      "num_comparable_fragment_pairs": 67,
+      "num_comparable_fragment_children": 23,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 20, \"3\": 16, \"4\": 7}",
+      "useful_non_redundant_pattern_rate": 0.3953488372093023,
+      "contextless_useless_rate": 0.09302325581395349,
+      "fragmentation_rate": 0.3488372093023256
+    },
+    {
+      "run": 1,
+      "method": "transition_probability",
+      "output_record_count": 50,
+      "unique_sequence_count": 50,
+      "num_evaluable_patterns": 49,
+      "num_excluded_patterns": 1,
+      "num_adl_grounded": 38,
+      "num_low_information": "",
+      "num_contextless_useless": 5,
+      "num_fragmented": 6,
+      "num_useful_non_redundant": 30,
+      "num_comparable_fragment_pairs": 76,
+      "num_comparable_fragment_children": 23,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 22, \"3\": 19, \"4\": 9}",
+      "useful_non_redundant_pattern_rate": 0.6122448979591837,
+      "contextless_useless_rate": 0.10204081632653061,
+      "fragmentation_rate": 0.12244897959183673
+    },
+    {
+      "run": 1,
+      "method": "proposed",
+      "output_record_count": 24,
+      "unique_sequence_count": 15,
+      "num_evaluable_patterns": 23,
+      "num_excluded_patterns": 1,
+      "num_adl_grounded": 15,
+      "num_low_information": "",
+      "num_contextless_useless": 3,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 15,
+      "num_comparable_fragment_pairs": 0,
+      "num_comparable_fragment_children": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 5, \"3\": 19}",
+      "useful_non_redundant_pattern_rate": 0.6521739130434783,
+      "contextless_useless_rate": 0.13043478260869565,
+      "fragmentation_rate": 0.0
+    },
+    {
+      "run": 2,
+      "method": "proposed",
+      "output_record_count": 20,
+      "unique_sequence_count": 11,
+      "num_evaluable_patterns": 20,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 14,
+      "num_low_information": "",
+      "num_contextless_useless": 2,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 14,
+      "num_comparable_fragment_pairs": 0,
+      "num_comparable_fragment_children": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 5, \"3\": 13, \"4\": 2}",
+      "useful_non_redundant_pattern_rate": 0.7,
+      "contextless_useless_rate": 0.1,
+      "fragmentation_rate": 0.0
+    },
+    {
+      "run": 3,
+      "method": "proposed",
+      "output_record_count": 23,
+      "unique_sequence_count": 12,
+      "num_evaluable_patterns": 23,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 18,
+      "num_low_information": "",
+      "num_contextless_useless": 2,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 18,
+      "num_comparable_fragment_pairs": 0,
+      "num_comparable_fragment_children": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 2, \"3\": 20, \"4\": 1}",
+      "useful_non_redundant_pattern_rate": 0.782608695652174,
+      "contextless_useless_rate": 0.08695652173913043,
+      "fragmentation_rate": 0.0
+    },
+    {
+      "run": 4,
+      "method": "proposed",
+      "output_record_count": 22,
+      "unique_sequence_count": 12,
+      "num_evaluable_patterns": 22,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 16,
+      "num_low_information": "",
+      "num_contextless_useless": 2,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 16,
+      "num_comparable_fragment_pairs": 0,
+      "num_comparable_fragment_children": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 3, \"3\": 18, \"4\": 1}",
+      "useful_non_redundant_pattern_rate": 0.7272727272727273,
+      "contextless_useless_rate": 0.09090909090909091,
+      "fragmentation_rate": 0.0
+    },
+    {
+      "run": 5,
+      "method": "proposed",
+      "output_record_count": 21,
+      "unique_sequence_count": 14,
+      "num_evaluable_patterns": 21,
+      "num_excluded_patterns": 0,
+      "num_adl_grounded": 16,
+      "num_low_information": "",
+      "num_contextless_useless": 2,
+      "num_fragmented": 0,
+      "num_useful_non_redundant": 16,
+      "num_comparable_fragment_pairs": 0,
+      "num_comparable_fragment_children": 0,
+      "fragmentation_status": "evaluated",
+      "sequence_length_distribution_json": "{\"2\": 4, \"3\": 14, \"4\": 3}",
+      "useful_non_redundant_pattern_rate": 0.7619047619047619,
+      "contextless_useless_rate": 0.09523809523809523,
+      "fragmentation_rate": 0.0
+    }
+  ],
+  "patterns_by_method_by_run": {
+    "1": {
+      "frequency": 50,
+      "rule_light": 42,
+      "rule_medium": 20,
+      "rule_strong": 20,
+      "fp_growth": 50,
+      "fp_growth_filtered": 43,
+      "transition_probability": 50,
+      "proposed": 24
+    },
+    "2": {
+      "proposed": 20
+    },
+    "3": {
+      "proposed": 23
+    },
+    "4": {
+      "proposed": 22
+    },
+    "5": {
+      "proposed": 21
+    }
+  },
+  "train_occurrences_by_method_by_run": {
+    "1": {
+      "frequency": 641506,
+      "rule_light": 589286,
+      "rule_medium": 276681,
+      "rule_strong": 276681,
+      "fp_growth": 571931,
+      "fp_growth_filtered": 449673,
+      "transition_probability": 504381,
+      "proposed": 45350
+    },
+    "2": {
+      "proposed": 37303
+    },
+    "3": {
+      "proposed": 42926
+    },
+    "4": {
+      "proposed": 23840
+    },
+    "5": {
+      "proposed": 23356
+    }
+  },
+  "test_occurrences_by_method_by_run": {
+    "1": {
+      "frequency": 260998,
+      "rule_light": 233020,
+      "rule_medium": 110583,
+      "rule_strong": 110583,
+      "fp_growth": 235267,
+      "fp_growth_filtered": 186604,
+      "transition_probability": 198451,
+      "proposed": 17626
+    },
+    "2": {
+      "proposed": 12858
+    },
+    "3": {
+      "proposed": 14699
+    },
+    "4": {
+      "proposed": 9329
+    },
+    "5": {
+      "proposed": 8710
+    }
+  },
+  "notes": [
+    "fp_growth: loaded cached baseline patterns: output/claude-fable-5/5_adl_correspondence_baselines_individual_fixed/evaluation5_fp_growth_5b40cba4bf03c307.csv",
+    "fp_growth_filtered: loaded cached baseline patterns: output/claude-fable-5/5_adl_correspondence_baselines_individual_fixed/evaluation5_fp_growth_filtered_5b40cba4bf03c307.csv",
+    "transition_probability: loaded cached baseline patterns: output/claude-fable-5/5_adl_correspondence_baselines_individual_fixed/evaluation5_transition_probability_9065da2f18df0937.csv"
+  ]
+}

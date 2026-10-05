@@ -28,10 +28,10 @@ from src.behavior_pattern_mining.states.state_mapping import (
 
 ADL_CATEGORY_MAP = {
     "Sleeping": "Sleep",
-    "Bed_to_Toilet": "Wake-up",
-    "Bathroom": "Wake-up",
-    "Personal_Hygiene": "Wake-up",
-    "Bathing": "Wake-up",
+    "Bed_to_Toilet": "Toileting",
+    "Bathroom": "Hygiene",
+    "Personal_Hygiene": "Hygiene",
+    "Bathing": "Hygiene",
     "Toileting": "Toileting",
     "Meal_Preparation": "Meal",
     "Eating": "Meal",
@@ -45,10 +45,10 @@ ADL_CATEGORY_MAP = {
 
 ADL_CATEGORY_SET_MAP = {
     "Sleeping": ("Sleep",),
-    # Bed_to_Toilet is both a wake-up marker and an explicit toileting activity.
-    "Bed_to_Toilet": ("Wake-up", "Toileting"),
-    "Bathroom": ("Wake-up", "Hygiene"),
-    "Personal_Hygiene": ("Wake-up", "Hygiene"),
+    # Wake-up is contextual, never implied by a raw activity label alone.
+    "Bed_to_Toilet": ("Toileting",),
+    "Bathroom": ("Hygiene",),
+    "Personal_Hygiene": ("Hygiene",),
     "Bathing": ("Hygiene",),
     "Toileting": ("Toileting",),
     # Meal_Preparation can become Wake-up through apply_wake_up_rule when it occurs right after sleep.
@@ -236,7 +236,11 @@ def adl_category_set_for_label(
     raw_label: str,
     primary_category: str | None = None,
 ) -> tuple[str, ...]:
-    """Return one or more ADL labels for set-based interpretation evaluation."""
+    """Return raw-label semantics plus the context-adjusted primary category.
+
+    Only a primary category of Wake-up (from the existing post-sleep rule)
+    adds Wake-up; bathroom/toileting labels alone do not imply awakening.
+    """
     labels = list(lookup_adl_category_set(raw_label) or ())
     if primary_category and primary_category not in {"Other_ADL", "Other"}:
         labels.append(primary_category)

@@ -1,0 +1,28 @@
+{
+  "model": "gpt-5.6-sol",
+  "argv": [
+    "evaluate_7_parameter_sensitivity_adl_interpretation.py",
+    "--sensor-representation",
+    "individual",
+    "--dataset",
+    "aruba_individual",
+    "--days",
+    "14",
+    "--runs",
+    "5",
+    "--split-mode",
+    "holdout",
+    "--patterns-template",
+    "results/gpt-5.6-sol/aruba_individual_{n_states}_{hamming_threshold}_{days}days/llm_sequences_modes_{n_states}_{hamming_threshold}_{days}days_{run}.json",
+    "--state-series-template",
+    "output/gpt-5.6-sol/6_adl_evaluation_aruba_individual_{n_states}_{hamming_threshold}_{days}days/state_series.csv",
+    "--labeled-casas",
+    "new_labeled_data/aruba.txt",
+    "--n-states-list",
+    "30",
+    "--output-dir",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval7_parts/K30"
+  ],
+  "api_calls": 0,
+  "network_and_subprocess_guard": true
+}

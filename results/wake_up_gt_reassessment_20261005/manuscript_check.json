@@ -1,0 +1,29 @@
+{
+  "checks": 338,
+  "all_passed": true,
+  "pages": 8,
+  "manuscript_sha256": "843e44d0265c4ebf04b613876f0c71427c387e24c0d0181f1743d179aa17f562",
+  "new_source_csv_sha256": {
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_full/evaluation6_method_comparison.csv": "5c43555189af494c912a0af1e132ad68dc0adbc7e9e37316eacbf83ed68cd375",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_strict/evaluation6_strict_ablation_summary.csv": "e31c58cc8d6534a8a1efbc45eeac703704d7df085aab17757bd6e0344db851b4",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_strict/evaluation6_strict_ablation_paired_f1.csv": "a333f44e27360e177be76d62f9a86a43029dad58af4921e8fa9c2c14be9e1e89",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_full/evaluation6_method_comparison.csv": "72055878b3fb867a1c7262d36708ad4ba7c6dcd1bd0a30f5f5aaac549df094e7",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_strict/evaluation6_strict_ablation_summary.csv": "19c553b1d98df8303e7e5bcb32c5f590dd8b18cc77cc1d52d0e65312c92de122",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_strict/evaluation6_strict_ablation_paired_f1.csv": "6f830cb023697fbedcd9df2d022280158d4e36cde5c6036cab819d212002017b",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval7/evaluation7_condition_summary.csv": "a31f00772be936b7a52126611d632e8b3249c819d76715017a2ee21c90e493d3",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval5/evaluation5_summary_by_method.csv": "af5e5c7a5eff12a2071885dbb3bd79cff7a463ba4b9e6ebc2e851abfe1a5eda9",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval5/evaluation5_summary_by_method.csv": "fb80b5601de87e5f6cb3844f9a2d48e7684082c2fe441dffc41f56101301d644",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval8/fixed/evaluation8_by_frequency_band_by_run.csv": "cd2586f1ae21afd320ecd6be4aba12745bdb452c8d94b6914d2a14c7623a6f44",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval8/fixed/evaluation8_by_frequency_band_by_method.csv": "cebdb73fdda970f74b386b5b9d064c1a19a9357fbf0bd00d6d2c8cf7e57c2523",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval8/fixed/evaluation8_by_frequency_band_by_run.csv": "9916d22038c8593902955e137c24b929a53cd88647bf862d6447f5a0efb6f782",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval8/fixed/evaluation8_by_frequency_band_by_method.csv": "2be65a411fff776fc15861ba24a6baf07f679026b17b4a038924a55aa618e19d"
+  },
+  "original_source_hashes_verified": 40,
+  "unique_labels": 14,
+  "resolved_references": 11,
+  "latex_errors": 0,
+  "undefined_references_or_citations": 0,
+  "overfull_boxes": 0,
+  "visual_review": "All eight rendered pages inspected; tables intact",
+  "compiler": "LuaLaTeX/BibTeX via latexmk; existing local TeX Live 2026"
+}

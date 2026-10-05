@@ -423,10 +423,12 @@ uv run python scripts/evaluate_6_compare_adl_interpretation_set.py \
 
 | raw label | ADL集合 |
 |---|---|
-| `Bed_to_Toilet` | `Wake-up`, `Toileting` |
-| `Bathroom`, `Personal_Hygiene` | `Wake-up`, `Hygiene` |
+| `Bed_to_Toilet` | `Toileting`、既存起床文脈判定でprimaryがWake-upのときだけ `Wake-up` を追加 |
+| `Bathroom`, `Personal_Hygiene`, `Bathing` | `Hygiene`、同じ起床文脈でのみ `Wake-up` を追加 |
 | `Wash_Dishes` | `Meal`, `Housework` |
 | `Meal_Preparation` | `Meal`、wake-up補正時は `Wake-up` も加わる場合がある |
+
+2026-10-05の修正は評価側Ground Truthだけに限定する。`apply_wake_up_rule()` のSleep終了後30分（既定、境界含む）・候補集合は変更しない。評価5のmappingも同じraw集合を共用し、評価7・8も同じ集合変換を利用する。古い `adl_label_intervals.csv` は旧primary分類を保持するため、再採点では `--labeled-casas new_labeled_data/aruba.txt` を明示して正解だけを再構築する。Strict採点は同入力を既定としてCSV cacheを読まず、`--wake-window-minutes` と別保存先 `--output-dir` を指定できる。Full/Strictのpattern・state series・run集合・分母は変更しない。再採点前に評価7のbest K/hを確認し、変更時は下流へ伝播しない。
 
 ## パラメータ
 

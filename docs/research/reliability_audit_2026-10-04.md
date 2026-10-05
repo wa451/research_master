@@ -162,6 +162,7 @@ Fullのproposal/directは入力表現だけでなくpromptや後処理等も異�
 
 ### H3. 深夜のBed_to_ToiletにもWake-up正解を与え、LLM promptの指示と矛盾する
 
+- **2026-10-05追記:** [限定修正・再評価](wake_up_gt_reassessment_2026-10-05.md)でraw labelからの無条件付与を解消した。既存30分ルールは変更せず、実データのBed_to_Toilet157区間は全て文脈Wake-upとなるため数値・条件順位は不変。夜間覚醒と朝の起床の区別、promptとの意味差は残る。以下は修正前監査の記録。
 - **対象:** [adl.py](../../src/behavior_pattern_mining/evaluation/adl.py) `ADL_CATEGORY_MAP` / `ADL_CATEGORY_SET_MAP` / `adl_category_set_for_label` / `apply_wake_up_rule`、[pattern_extraction_prompt.md](../../prompts/pattern_extraction_prompt.md) とdirect側prompt。
 - **問題・根拠:** Bed_to_ToiletをWake-upとToiletingに無条件対応させる一方、promptは深夜の一時的なトイレをWake-up扱いしないよう指示する。Bathroom/Personal_HygieneやBathingにも関連する対応がある。後段のWake-up ruleは無条件付与を取り除かない。
 - **条件・実例:** sleep contextなしの変換でも`['Wake-up','Toileting']`。Aruba GT中のBed_to_ToiletはMidnight132件、Night4件、Morning21件だった。これは影響候補区間数であり、全てが採点対象patternに重なるという意味ではない。

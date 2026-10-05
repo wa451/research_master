@@ -174,4 +174,4 @@ uv run python scripts/evaluate_adl_labels.py \
 - 評価4は既存の前処理、代表状態抽出、LLM抽出ロジックを変更せず、後段評価として実行する。
 - マージ幅や最小継続時間の設定によりPrecision / Recall / F1は変わるため、報告時は後処理条件を併記する。
 - ADL照合用状態系列のCLI既定は `event-driven` で、抽出側の1秒Sample-and-Hold・遅延OFFとは一致しない。評価6・7ではこの不一致を避けるため `network-equivalent` を明示する（[KI-06](../research/known_issues.md)）。
-- `Bathroom`, `Personal_Hygiene`, `Bathing` を時間帯によらず `Wake-up` とする現在の分類規則は、正式仕様として未確定である（[KI-07](../research/known_issues.md)）。
+- 2026-10-05以降、`Bed_to_Toilet` はToileting、`Bathroom` / `Personal_Hygiene` / `Bathing` はHygieneをprimaryとし、既存Sleep終了後の文脈判定に該当するときだけWake-upへ補正する。期間分割・評価4の位置付けは今回変更していない（[KI-07](../research/known_issues.md#ki-07)）。旧分類で保存した採点CSVを現定義の結果として扱わない。

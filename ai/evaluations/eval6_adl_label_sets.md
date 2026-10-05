@@ -26,7 +26,7 @@
 
 両スコープでExact Set Match、Jaccard、multi-label Precision/Recall/F1を出す。旧`mean_*`はend-to-endの別名。coverage、状態別件数・率、時間帯境界横断件数/率も必ず出す。`truth_coverage`と`no_adl_overlap_rate`の分母は出現あり、それ以外の状態率の分母は全レコード。
 
-真の集合は各出現のADLカテゴリ重なりを合計し、`category_overlap / total_overlap >= 0.10`のカテゴリで作る。raw multi-labelの例: `Bed_to_Toilet→Wake-up+Toileting`、`Bathroom/Personal_Hygiene→Wake-up+Hygiene`、`Wash_Dishes→Meal+Housework`。
+真の集合は各出現のADLカテゴリ重なりを合計し、`category_overlap / total_overlap >= 0.10`のカテゴリで作る。raw集合は `Bed_to_Toilet→Toileting`、`Bathroom/Personal_Hygiene/Bathing→Hygiene`、`Wash_Dishes→Meal+Housework`。Wake-upは既存の起床文脈判定によるprimaryがWake-upのときだけ追加する（2026-10-05修正）。再採点では旧primary CSVでなく元CASASを読む。定義: [評価6](../../docs/evaluations/evaluation_6_adl_interpretation_set.md#正解adl集合)。
 
 ## 正式条件と実行順序
 

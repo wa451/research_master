@@ -1,0 +1,10 @@
+{
+  "files_before": 33722,
+  "files_after": 33722,
+  "bytes_before": 8481810965,
+  "before_sha256": "3e6ef16c8dd4db9f3c3ec36aa4788ba81e2db087a80225709f9e5298ee4a2d11",
+  "after_sha256": "3e6ef16c8dd4db9f3c3ec36aa4788ba81e2db087a80225709f9e5298ee4a2d11",
+  "changed_files": [],
+  "api_calls": 0,
+  "network_and_subprocess_guard": true
+}

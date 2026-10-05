@@ -1,0 +1,34 @@
+{
+  "source": "new_labeled_data/aruba.txt",
+  "raw_interval_count": 6476,
+  "wake_window_minutes": 30,
+  "new_clock_filter": false,
+  "changed_interval_sets": 0,
+  "activities": {
+    "Bed_to_Toilet": {
+      "interval_count": 157,
+      "primary_categories": {
+        "Wake-up": 157
+      }
+    },
+    "Bathroom": {
+      "interval_count": 0,
+      "primary_categories": {}
+    },
+    "Personal_Hygiene": {
+      "interval_count": 0,
+      "primary_categories": {}
+    },
+    "Bathing": {
+      "interval_count": 0,
+      "primary_categories": {}
+    },
+    "Meal_Preparation": {
+      "interval_count": 1606,
+      "primary_categories": {
+        "Wake-up": 336,
+        "Meal": 1270
+      }
+    }
+  }
+}
