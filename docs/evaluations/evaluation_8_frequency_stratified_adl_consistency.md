@@ -165,6 +165,16 @@ summaryの `occurrence_weight_validation` はmethod・runごとに、
 ownership前の物理キー集合の一意件数が一致するかを検証する。
 正式結果では `all_passed=true` でなければならない。
 
+## 保存済み詳細からの論文表（2026-10-07）
+
+採点済みの `evaluation8_frequency_band_details.csv` から既存scoreを集計するだけなら、`scripts/reaggregate_paper_statistics.py` を使う。上記の通常CLIとは異なり、state seriesからの出現再検索・ADL再採点をしない。保存済みband割当・修正済み出現数・scoreを変更せず、Eval6 detailsとの一致、run別集計と既存CSV/JSON summaryとの一致をassertする。出力先は必ず新規ディレクトリとし、[評価6の再集計手順](evaluation_6_adl_interpretation_set.md#保存済み結果だけから論文表を作る2026-10-07)を参照する。
+
+論文表では **within-method frequency stratification** と明記する。Low/Middle/Highはmethod × run内の相対帯であり、Proposed LowとLLM-only Lowは同一絶対頻度範囲ではない。表には各帯の全runにわたる実際の出現数min/maxも併記する。同数の安定ID分割とrunごとの境界変動により、集計後の範囲は帯間でも重なり得る。
+
+今回の保存結果では頻度は**全220日**、ADL scoreとcoverageは**test Day 155–220**のままである。従ってtest-only頻度分析・将来予測評価とは記述しない。Occurrence coverageはtest出現ありパターン/帯内パターン、truth coverageは正解集合ありパターン/test出現ありパターンであり、実生活の全行動に対する網羅率ではない。weighted F1はrun内で正解未定義を除き出現数加重したF1を、run間で等重み平均する。平均P/RからF1を再構成しない。
+
+今回の12群では全指標5有効run・N/Aなし。集計器はN/Aを0補完せず指標別有効/N/A run数をCSVに残す。欠けたrun/band行をN/Aとして黙って補完せず停止する。空帯を含む別条件の実行に流用する場合は、この固定候補の入力要件とは区別する。[結果と論文表](../research/saved_statistics_2026-10-07.md)。
+
 ## 実行方法
 
 ### 14日・手法比較

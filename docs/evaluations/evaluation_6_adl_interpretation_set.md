@@ -108,6 +108,19 @@ Strict成果物は `results/<model>/6_strict_ablation/<dataset>_<K>_<h>_<days>da
 
 時間帯別の傾向を見る場合は、`evaluation6_by_time_band*.csv` でMorning, Daytime, Night, Midnightごとの平均指標を見る。ラベル別の傾向を見る場合は、`evaluation6_by_pred_label*.csv` で付けすぎているラベル、`evaluation6_by_true_label*.csv` で拾えていない正解ラベルを見る。
 
+## 保存済み結果だけから論文表を作る（2026-10-07）
+
+`scripts/reaggregate_paper_statistics.py` は保存済みEval6/8 CSV/JSONだけを再集計する別入口である。生成・採点・K/h選択は実行しない。Fullの5指標をrun平均・標本SD（ddof=1）で再計算し、既存CSVとJSON summaryへ数値assertする。Strictは保存済みrun metadataの完了・4時間帯成功を確認した共通runだけを用い、run別F1差、平均・SD・min/max・全run正値かを保存する。
+
+Strictの95% CIは `mean(delta) ± t(0.975,n−1) × SD(delta)/sqrt(n)` の探索的区間であり、bootstrapは行わない。5 runで分布仮定を検証できず、同じrun番号は共通乱数seedや共通被験者を意味しない。CIは固定データに対する生成run間変動の参考値であり、世帯・居住者母集団への一般化の信頼区間ではない。FullとStrictは別表にする。欠損は補完せず、summary・完了記録との不一致は停止する。N/Aは0として平均せず、有効run数をCSVへ保存する。
+
+```bash
+.venv/bin/python scripts/reaggregate_paper_statistics.py \
+  --output-dir results/final_candidate/statistics_new_run
+```
+
+出力先は未作成ディレクトリに限る。通信・子プロセス・出力先外へのファイル書込みを拒否し、入力hashを検証する。既存結果・pattern JSONは変更しない。採用した入力、数値、4種類の論文表、制約は[再集計レポート](../research/saved_statistics_2026-10-07.md)を参照。
+
 ## 実行手順
 
 ### 1. 🟨 **条件付き** 14日版の状態遷移ネットワークを構築する
