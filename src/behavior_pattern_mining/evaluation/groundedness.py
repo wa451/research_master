@@ -1,4 +1,9 @@
-"""Groundedness checks for generated behavior sequences."""
+"""Structural Groundedness (configured constraint compliance), not semantics.
+
+The legacy ``check_sequence`` name remains available. A probability threshold
+is a diagnostic constraint, not proof of rationale faithfulness or a universal
+prompt requirement. Evaluation 6 Strict must not use this thresholded score.
+"""
 
 from __future__ import annotations
 
@@ -47,7 +52,7 @@ def iter_pattern_files(root: Path, pattern: str) -> Iterable[Path]:
     return root.glob(pattern)
 
 
-def check_sequence(
+def check_structural_groundedness(
     sequence: List[str],
     edge_probs: Dict[Tuple[str, str], float],
     probability_threshold: float,
@@ -78,3 +83,20 @@ def check_sequence(
         "low_prob_edges": low_prob_edges,
     }
     return ok, details
+
+
+# Backward-compatible import and signature for existing callers.
+check_sequence = check_structural_groundedness
+
+
+def structural_summary_fields(count: int, total: int) -> dict:
+    """Add unambiguous names without dropping legacy CSV columns or rounding."""
+    rate = f"{count / total if total else 0.0:.4f}"
+    return {
+        "grounded_count": count,
+        "grounded_rate": rate,
+        "structural_groundedness_count": count,
+        "structural_groundedness_rate": rate,
+        "metric_name": "Structural Groundedness",
+        "metric_scope": "configured_structural_constraints_only",
+    }

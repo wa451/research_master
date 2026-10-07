@@ -747,13 +747,13 @@ def render_eval5_settings(common: dict) -> dict:
             )
 
     st.markdown("**出力**")
-    default_eval5_output = f"{model_results_relative(common)}/5_pattern_quality_fixed"
-    if representation != "room":
-        default_eval5_output = f"{model_results_relative(common)}/5_pattern_quality_{representation}_fixed"
+    default_eval5_output = f"{model_results_relative(common)}/5_pattern_quality_reviewer_fixed"
+    if representation == "room":
+        default_eval5_output += "_room"
     output_dir = st.text_input(
         "output-dir",
         default_eval5_output,
-        key=f"eval5_output_dir_{model_key}_{representation}",
+        key=f"eval5_output_dir_reviewer_fixed_{model_key}_{representation}",
     )
 
     return {
@@ -2103,6 +2103,9 @@ def load_cross_model_csv(
             missing.append(label)
             continue
         frame = pd.read_csv(path).copy()
+        if "fragmentation_status" in frame:
+            # pandas treats the literal status "N/A" as NaN by default.
+            frame["fragmentation_status"] = frame["fragmentation_status"].fillna("N/A")
         frame.insert(0, "モデル", label)
         frames.append(frame)
     return (
@@ -2151,7 +2154,8 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
 
     if current_evaluation == "評価5":
         frame, missing = load_cross_model_csv(
-            ("5_pattern_quality_individual_fixed/evaluation5_summary_by_method.csv",)
+            ("5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv",
+             "5_pattern_quality_individual_fixed/evaluation5_summary_by_method.csv")
         )
         frame = frame[frame["method"] == "proposed"] if not frame.empty else frame
         columns = [
@@ -2164,6 +2168,10 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             "contextless_useless_rate_std",
             "fragmentation_rate",
             "fragmentation_rate_std",
+            "fragmentation_status",
+            "fragmentation_reason",
+            "num_valid_fragmentation_runs",
+            "num_na_fragmentation_runs",
         ]
         if not frame.empty:
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
@@ -2174,7 +2182,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
                 f"- Claude−GPT の有用・非冗長率差は {format_model_delta(useful_delta)}、"
                 f"文脈なし無用率差は {format_model_delta(contextless_delta)} です。"
                 "Claudeは平均出力数が多い一方、率で見ると両モデルの有用性は近く、文脈なし系列はClaudeの方が少ない結果です。\n"
-                "- 両モデルの断片化率0は比較可能な親子系列が得られなかった場合も含むため、断片化抑制の優劣を結論づける根拠にはしません。"
+                "- 修正版のペアなしrunはN/Aで、平均から除外します。旧結果の0とは区別し、有効/N/A run数を確認してください。断片化抑制の優劣を結論づける根拠にはしません。"
             )
         else:
             st.info("評価5の両モデル結果がまだ揃っていません。")

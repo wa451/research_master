@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluation 5: pattern-level ADL groundedness/uselessness."""
+"""Evaluation 5: pattern-level ADL support and pattern quality."""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ from typing import Any
 ROOT_DIR_FOR_IMPORTS = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR_FOR_IMPORTS) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR_FOR_IMPORTS))
+
+from src.behavior_pattern_mining.evaluation.pattern_quality_semantics import (
+    FRAGMENTATION_DEFINITION,
+    aggregate_fragmentation,
+)
 
 from experiment_config import (
     DATASET_NAME,
@@ -82,7 +87,7 @@ PATTERN_CACHE_COLUMNS = [
 
 
 def default_output_dir() -> Path:
-    return current_model_results_root() / "5_pattern_quality_fixed"
+    return current_model_results_root() / "5_pattern_quality_reviewer_fixed"
 
 
 def default_baseline_cache_dir() -> Path:
@@ -553,11 +558,6 @@ def aggregate_run_summaries(summary_rows_by_run: list[dict]) -> tuple[list[dict]
                 for key, value in rows[0].items()
                 if key != "run"
             }
-            if summary.get("fragmentation_rate") in (None, ""):
-                summary["fragmentation_rate"] = 0.0
-            summary["fragmentation_status"] = "evaluated"
-            summary["fragmentation_rate_num_valid_runs"] = 1
-            summary["fragmentation_rate_num_na_runs"] = 0
         else:
             summary = {"method": method, "num_runs": len(rows)}
             for count_name in count_names:
@@ -574,19 +574,6 @@ def aggregate_run_summaries(summary_rows_by_run: list[dict]) -> tuple[list[dict]
                 values = [float(row.get(metric, 0.0)) for row in rows]
                 summary[metric] = statistics.mean(values) if values else 0.0
                 summary[f"{metric}_std"] = statistics.stdev(values) if len(values) > 1 else 0.0
-            fragmentation_values = [
-                float(row.get("fragmentation_rate") or 0.0)
-                for row in rows
-            ]
-            summary["fragmentation_rate"] = statistics.mean(fragmentation_values)
-            summary["fragmentation_rate_std"] = (
-                statistics.stdev(fragmentation_values)
-                if len(fragmentation_values) > 1
-                else 0.0
-            )
-            summary["fragmentation_rate_num_valid_runs"] = len(fragmentation_values)
-            summary["fragmentation_rate_num_na_runs"] = 0
-            summary["fragmentation_status"] = "evaluated"
 
             length_counts_by_run: list[dict[str, float]] = []
             for row in rows:
@@ -613,6 +600,7 @@ def aggregate_run_summaries(summary_rows_by_run: list[dict]) -> tuple[list[dict]
                     ensure_ascii=False,
                     sort_keys=True,
                 )
+        summary.update(aggregate_fragmentation(rows, with_std=has_multiple_runs))
         summary_rows.append(summary)
         summary_by_method[method] = summary
 
@@ -795,6 +783,8 @@ def evaluate_one_run(
 
 def main() -> None:
     args = parse_args()
+    if args.output_dir.exists() and any(args.output_dir.iterdir()):
+        raise FileExistsError(f"Choose a new Evaluation 5 output directory: {args.output_dir}")
     if args.runs < 1:
         raise ValueError("--runs must be >= 1")
     if not args.labeled_casas.exists():
@@ -987,10 +977,7 @@ def main() -> None:
                 "useful non-redundant patterns / evaluable patterns. A pattern is useful non-redundant "
                 "when it is ADL-grounded, not structurally useless, and not fragmented."
             ),
-            "fragmentation_rate": (
-                "num fragmented patterns / num_evaluable_patterns, including zero "
-                "when no comparable child-parent pair exists"
-            ),
+            "fragmentation_rate": FRAGMENTATION_DEFINITION,
             "contextless_useless_rate": "num contextless useless patterns / num_evaluable_patterns",
         },
         "contextless_useless_definition": {
@@ -1023,11 +1010,7 @@ def main() -> None:
                 "unique ordered child-parent pattern-ID pair in the same method/run/time_band "
                 "where child is a proper contiguous subsequence of parent"
             ),
-            "zero_pair_policy": (
-                "fragmentation_rate is zero because num_fragmented is zero and the denominator "
-                "remains num_evaluable_patterns; comparable pair and child counts remain "
-                "diagnostic and zero pairs must not be interpreted as demonstrated suppression"
-            ),
+            "zero_pair_policy": FRAGMENTATION_DEFINITION,
         },
         "multi_label_adl_mapping": True,
         "assigned_adl_set_definition": {

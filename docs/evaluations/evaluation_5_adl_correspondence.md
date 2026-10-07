@@ -19,7 +19,7 @@
 | 指標 | 定義 | 見ること |
 |---|---|---|
 | `Useful non-redundant pattern rate` | `is_adl_grounded AND NOT is_structural_useless AND NOT is_fragmented` なパターン数 / 評価可能パターン数 | ADLに支持され、構造的に無意味でも断片的でもないパターンの割合。low-information状態の割合は条件に含めない。 |
-| `Fragmentation rate` | `is_fragmented` なパターン数 / 評価可能パターン数。比較可能な短系列―長系列対が0件の場合も、断片数0として0を出力する。 | 長いパターンの断片として出ている部分系列の割合。比較可能対数と比較可能な子パターン数も診断情報として併記する。 |
+| `Fragmentation rate` | 比較可能対がある場合、`is_fragmented` なパターン数 / 評価可能パターン数。対が0件ならnull（N/A）。 | 評価可能性と断片化ゼロを区別する。分母は比較可能な子だけではなく、従来通り全評価可能パターン。 |
 | `Contextless useless rate` | `is_contextless_useless` なパターン数 / 評価可能パターン数 | 構造的に無意味、またはADLに支持されないパターンの割合。low-information状態の割合は条件に含めない。 |
 
 ### 新しい主指標の判定
@@ -49,7 +49,33 @@ occurrence_containment(p, q)
 
 `occurrence_containment(p, q) >= --fragmentation-containment-threshold` のとき、`p` をfragmentedとする。既定値は `0.7`。提案手法が `sequence × time_band` 単位で読み込まれる場合、半開区間 `[start,end)` の開始時刻と `end-\epsilon` がともに当該time bandに属する出現だけをtrain/testのADL照合およびfragmentation判定に用いる。例えば09:59開始・10:00終了はMorningに含め、10:00を超えて継続する出現は除外する。
 
-比較可能な `(p, q)` が0件の手法・runでも、断片数を0、分母を評価可能パターン数として `fragmentation_rate=0`、`fragmentation_status=evaluated` とする。親候補を持たない各パターンは「同じ出力集合内では冗長な断片ではない」と扱う。ただし、比較機会自体がないため、この0を断片化抑制の実証とは解釈しない。複数run集計では全runのFragmentation rateから平均と標準偏差を計算する。後方互換のため `fragmentation_rate_num_valid_runs` と `fragmentation_rate_num_na_runs` は残すが、修正後の出力では全runがvalid、N/A runは0となる。
+2026-10-07から、比較可能な `(p, q)` が0件なら `fragmentation_rate=null`、`fragmentation_status="N/A"`、`fragmentation_reason="no_comparable_pairs"` とする。JSONはnull、CSV数値欄は空欄で、status/reasonを併記する。比較可能対があり断片数0なら正当な `0.0` である。評価可能パターンはtrain support > 0、かつtest support > 0（既存の分母オプション指定時は後者を緩和）であり、ADL割当なしでもこの支持条件を満たせば含む。
+
+run平均・標本標準偏差はN/Aを除外する。全runがN/Aなら平均・標準偏差ともnull、有効1 runの標準偏差は従来の規則通り0。`num_valid_fragmentation_runs` / `num_na_fragmentation_runs` を保存し、既存の `fragmentation_rate_num_valid_runs` / `fragmentation_rate_num_na_runs` は同値の互換列として保持する。例 `[N/A, 0.1, N/A, 0.2, 0.0]` は平均0.1、標本標準偏差0.1、有効3、N/A 2となる。
+
+旧ゼロ定義は `fragmentation_rate_legacy`（集計時は同名の `_std` も）に保持する。過去の結果ディレクトリは変更しない。個々の `is_fragmented`、Useful、Contextless、ADL支持、containment閾値0.7は変更しない。N/Aは「冗長でないことの実証」ではないため、Usefulも既存出力集合内の操作的指標として解釈する。
+
+### Groundednessという名称の区別
+
+評価5の `is_adl_grounded` / `num_adl_grounded` はラベル区間とのHit/Purityによる **ADL support（ADL支持）** であり、列・閾値・関数名は互換性のため保持する。これは構造制約遵守でも自然言語根拠の忠実性でもない。
+
+別モジュール `evaluation/groundedness.py` の系列長・自己ループ・エッジ存在・設定確率閾値の検査は **Structural Groundedness** と呼ぶ。新列 `structural_groundedness_count/rate` を追加し、旧 `grounded_count/rate` と旧importは維持する。設定閾値の診断であって意味的正当性の証明ではなく、Fullの20%重点化も硬い禁止条件ではない。Strictへこの閾値付き指標を適用せず、詳細は[評価6](evaluation_6_adl_interpretation_set.md)を参照する。
+
+### 保存済み成果物だけによる修正版再集計
+
+以下は生成・API呼出しを伴わない独立入口である。既存pattern JSONと詳細CSVの系列・時間帯・IDを照合し、比較可能pairを再確認して保存済み支持数・断片判定から再集計する。ADL照合やパターン抽出は再実行しない。FP/Transitionは保存された詳細レコードを用いる。旧summaryの非fragmentation項目との完全一致と入力SHA-256を検証し、ネットワーク・外部プロセスを拒否する監査フックで `offline_audit.json` に通信試行0を記録する。出力先が既存なら停止する。
+
+```bash
+.venv/bin/python scripts/reaggregate_evaluation5_reviewer.py \
+  --source-dir results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval5 \
+  --output-dir results/gpt-5.6-sol/5_pattern_quality_reviewer_fixed
+
+.venv/bin/python scripts/reaggregate_evaluation5_reviewer.py \
+  --source-dir results/wake_up_gt_reassessment_20261005/claude-fable-5/eval5 \
+  --output-dir results/claude-fable-5/5_pattern_quality_reviewer_fixed
+```
+
+通常の評価5 CLI/UIも既定出力を `5_pattern_quality_reviewer_fixed` へ変更し、既存結果の上書きを拒否する。以下に残す旧再現手順・出力例は履歴用である。再実行時は必ず未使用の出力先を指定する。
 
 ## 入力と出力
 
@@ -272,7 +298,7 @@ uv run python scripts/evaluate_adl_correspondence.py \
 6. train期間で各パターンを検索し、ADLカテゴリ別の重なり時間から `assigned_adl_set_train` を決める。`time_band` を持つレコードは、出現の半開区間全体が同じ時間帯に収まる場合だけ使う。
 7. test期間で同じ時間帯条件によりパターンを検索し、trainで決めた `assigned_adl_set_train` を固定してADL-groundedを判定する。
 8. 構造条件とADL支持だけからContextless uselessを判定し、ADL-grounded・非structural・非fragmentedからuseful non-redundantを判定する。率、分子・分母、比較可能pair数、系列長分布を集計する。
-9. `--runs` が2以上の場合はrun別summaryを保存する。Fragmentation rateは比較可能対0件のrunを0として含め、全runから平均・標準偏差を計算する。
+9. `--runs` が2以上の場合はrun別summaryを保存する。Fragmentation rateはN/Aを除外して平均・標本標準偏差を計算し、有効/N/A run数を保存する。
 
 ### assigned_adl_set_train
 
@@ -369,7 +395,7 @@ Wake-upはraw labelから無条件には付与しない。既存の `apply_wake_
 - `time_band` を持つパターンは、半開区間 `[start,end)` 全体が同じ時間帯に収まる場合だけ照合する。
 - 状態IDのactive sensors属性を解決できない場合は、診断用比率を推測せずエラーで停止する。
 - `low_information_ratio` はUsefulおよびContextlessへ影響しない。高い比率を持つパターンがUsefulになり得るため、Usefulは「情報量が高い割合」ではない。
-- 比較可能な短系列―長系列対が0件の場合も、Fragmentation rateは `0 / 評価可能パターン数 = 0` とする。ただし、比較機会がないため断片化抑制の証拠とはしない。
+- 比較可能な短系列―長系列対が0件ならFragmentation rateはN/Aとし、平均へ0として入れない。旧ゼロ定義はlegacy列と過去出力に保持する。
 - `test_support=0` のパターンは、既定では主指標の分母から除外する。
 - `Other_ADL` は既定で `any_adl_hit_rate` と `any_adl_purity` の意味あるADLから除外する。
 - `frequency` とFP-Growth系は出現区間数が多く、フルデータでは実行に時間がかかる。

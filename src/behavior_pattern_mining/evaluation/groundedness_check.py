@@ -1,5 +1,5 @@
 """
-Groundedness checker for LLM-generated sequences.
+Structural Groundedness checker for saved legacy sequences (not semantic grounding).
 
 Checks:
 - Edge exists in Markov graph and probability >= threshold
@@ -9,6 +9,7 @@ Checks:
 from __future__ import annotations
 
 import json
+import argparse
 from pathlib import Path
 from typing import Dict, Iterable, List, Tuple
 import re
@@ -29,6 +30,7 @@ from src.behavior_pattern_mining.evaluation.groundedness import (
     iter_pattern_files,
     load_markov_edges,
     load_patterns,
+    structural_summary_fields,
 )
 from src.behavior_pattern_mining.io.csv_io import write_csv
 
@@ -74,6 +76,15 @@ def check_sequence(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Structural Groundedness: legacy configured constraints only")
+    parser.add_argument("--output-dir", type=Path, default=RUN_OUTPUT_DIR / "structural_groundedness")
+    parser.add_argument("--contract", choices=["legacy", "strict"], default="legacy")
+    args = parser.parse_args()
+    if args.contract == "strict":
+        parser.error("Strict has no probability-threshold constraint; this legacy checker is not applicable")
+    report_path = args.output_dir / f"groundedness_all_runs_{N_STATES}_{HAMMING_THRESHOLD}_{DAYS}days.csv"
+    if report_path.exists():
+        raise FileExistsError(f"Preserving existing result: {report_path}")
     edge_probs = load_markov_edges(MARKOV_GRAPH_PATH)
 
     if not RUN_OUTPUT_DIR.exists():
@@ -110,8 +121,7 @@ def main() -> None:
             {
                 "run": run_val,
                 "total_patterns": len(patterns),
-                "grounded_count": grounded_count,
-                "grounded_rate": f"{grounded_rate:.4f}",
+                **structural_summary_fields(grounded_count, len(patterns)),
             }
         )
 
@@ -121,7 +131,7 @@ def main() -> None:
     except Exception:
         summary_rows.sort(key=lambda r: str(r["run"]))
 
-    report_path = RUN_OUTPUT_DIR / f"groundedness_all_runs_{N_STATES}_{HAMMING_THRESHOLD}_{DAYS}days.csv"
+    args.output_dir.mkdir(parents=True, exist_ok=True)
     write_csv(
         report_path,
         summary_rows,
@@ -130,10 +140,14 @@ def main() -> None:
             "total_patterns",
             "grounded_count",
             "grounded_rate",
+            "structural_groundedness_count",
+            "structural_groundedness_rate",
+            "metric_name",
+            "metric_scope",
         ],
     )
 
-    print(f"Groundedness report saved: {report_path}")
+    print(f"Structural Groundedness report saved: {report_path}")
 
 
 if __name__ == "__main__":

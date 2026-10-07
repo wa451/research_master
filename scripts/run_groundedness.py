@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run groundedness evaluation."""
+"""Run Structural Groundedness evaluation (legacy CLI name retained)."""
 
 from __future__ import annotations
 

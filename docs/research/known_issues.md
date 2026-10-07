@@ -23,6 +23,12 @@
 
 ## 取り扱い
 
+### 2026-10-07: 評価5のfragmentation意味論とGroundednessの名称
+
+正式評価5は比較可能pair=0をnull/N/Aとして平均から除外する。従来の全評価可能パターン分母とcontainment判定は維持し、旧率はlegacy列・旧出力に保持する。正式CLI・集計・査読用readerを同じ定義に統一した。旧査読用readerが `evaluation_status=evaluated` だけを分母にし、比較可能な子数をpair数と呼んでいた不一致も修正した。詳細: [評価5](../evaluations/evaluation_5_adl_correspondence.md)。
+
+構造検査の旧GroundednessはStructural Groundednessへ改称し、旧列/importは保持。評価5のADL支持とは別指標である。Strictの20%閾値なし条件には適用せず、Structural Validityの実スコアは未計算。STN境界問題・LLM生成条件は今回変更しない。
+
 - 文書のみの作業では、表の挙動を「仕様」へ昇格させず、該当評価文書からこのIDを参照する。
 - 実装を変更する場合は、影響する過去成果物、評価分母、K/h、run集合、CSV/JSON契約を先に特定する。
 - 解消した項目は削除せず、採用した判断、変更日、対応するテストまたは結果移行方針を追記する。

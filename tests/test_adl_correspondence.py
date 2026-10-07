@@ -732,7 +732,7 @@ class ADLCorrespondenceTests(unittest.TestCase):
             2 / 3,
         )
 
-    def test_fragmentation_rate_is_zero_when_no_comparable_pairs(self) -> None:
+    def test_fragmentation_rate_is_na_when_no_comparable_pairs(self) -> None:
         patterns, _ = load_method_patterns_from_payload(
             [
                 {"sequence": ["状態1", "状態2"], "count": 10},
@@ -787,8 +787,10 @@ class ADLCorrespondenceTests(unittest.TestCase):
 
         summary = summary_rows[0]
         self.assertAlmostEqual(summary["useful_non_redundant_pattern_rate"], 0.5)
-        self.assertEqual(summary["fragmentation_rate"], 0.0)
-        self.assertEqual(summary["fragmentation_status"], "evaluated")
+        self.assertIsNone(summary["fragmentation_rate"])
+        self.assertEqual(summary["fragmentation_rate_legacy"], 0.0)
+        self.assertEqual(summary["fragmentation_status"], "N/A")
+        self.assertEqual(summary["fragmentation_reason"], "no_comparable_pairs")
         self.assertEqual(summary["num_comparable_fragment_pairs"], 0)
         self.assertEqual(summary["num_comparable_fragment_children"], 0)
         self.assertAlmostEqual(summary["contextless_useless_rate"], 0.5)
@@ -864,7 +866,7 @@ class ADLCorrespondenceTests(unittest.TestCase):
             self.assertEqual(summary["num_low_information"], "")
             self.assertEqual(summary["contextless_useless_rate"], 0.0)
             self.assertEqual(summary["useful_non_redundant_pattern_rate"], 1.0)
-            self.assertEqual(summary["fragmentation_rate"], 0.0)
+            self.assertIsNone(summary["fragmentation_rate"])
 
     def test_evaluation5_multi_label_assigned_set_and_other_adl_exclusion(self) -> None:
         patterns, _ = load_method_patterns_from_payload(
@@ -1012,6 +1014,11 @@ class ADLCorrespondenceTests(unittest.TestCase):
                     "fragmentation_status",
                     "fragmentation_rate_num_valid_runs",
                     "fragmentation_rate_num_na_runs",
+                    "fragmentation_reason",
+                    "num_valid_fragmentation_runs",
+                    "num_na_fragmentation_runs",
+                    "fragmentation_rate_legacy",
+                    "fragmentation_rate_legacy_std",
                     "useful_non_redundant_pattern_rate",
                     "useful_non_redundant_pattern_rate_std",
                     "fragmentation_rate",
@@ -1033,7 +1040,7 @@ class ADLCorrespondenceTests(unittest.TestCase):
                 ],
             )
 
-    def test_multi_run_fragmentation_aggregation_treats_legacy_na_as_zero(self) -> None:
+    def test_multi_run_fragmentation_aggregation_excludes_na(self) -> None:
         rows = [
             {
                 "run": 1,
@@ -1055,9 +1062,10 @@ class ADLCorrespondenceTests(unittest.TestCase):
         summary = summary_rows[0]
 
         self.assertEqual(summary["fragmentation_status"], "evaluated")
-        self.assertEqual(summary["fragmentation_rate_num_valid_runs"], 2)
-        self.assertEqual(summary["fragmentation_rate_num_na_runs"], 0)
-        self.assertEqual(summary["fragmentation_rate"], 0.125)
+        self.assertEqual(summary["fragmentation_rate_num_valid_runs"], 1)
+        self.assertEqual(summary["fragmentation_rate_num_na_runs"], 1)
+        self.assertEqual(summary["fragmentation_rate"], 0.25)
+        self.assertEqual(summary["fragmentation_rate_legacy"], 0.125)
 
 
 def load_method_patterns_from_payload(payload: list[dict], method: str):

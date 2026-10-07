@@ -15,7 +15,8 @@
 - `run_llm_eval_batch.py`: 提案手法を複数回実行し、評価をExcelに集計。
 - `run_direct_log_baseline.py`: ラベル付きCASAS txt由来の代表状態系列を、ネットワーク化せず直接LLMへ入力するベースラインと評価を実行。代表状態の最終写像には未解決の条件差があるため `docs/research/known_issues.md` のKI-04を参照する。評価6では `--log-days 14 --extract-only` を使い、条件変更時は `--n-states` と `--hamming-threshold`、5回分を作る場合は `--runs 5` を追加する。
 - `run_evaluation.py`: 既存LLM出力に対するベースライン比較評価。
-- `run_groundedness.py`: Groundedness評価。
+- `run_groundedness.py`: Structural Groundedness（構造制約の診断、旧列互換）。Strictには不適用。
+- `reaggregate_evaluation5_reviewer.py`: 保存済みパターン・評価5詳細からN/A意味論で再集計。API禁止・新規出力先必須。
 - `evaluate_condition_metrics.py`: 条件ベース評価。
 - `evaluate_adl_labels.py`: ラベル付きCASASデータによるADL評価。
 - `evaluate_adl_correspondence.py`: 頻度、ルール、FP-Growth、遷移確率、提案手法をUseful non-redundant / Fragmentation / Contextless uselessで横比較する評価。low-information ratioは診断値に限定し、UsefulとContextlessには使用しない。比較可能な短系列―長系列対がないrunも評価可能パターン数を分母としてFragmentationを0にする。

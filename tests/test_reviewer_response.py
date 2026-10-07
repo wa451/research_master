@@ -21,6 +21,20 @@ class ReviewerResponseTests(unittest.TestCase):
         self.assertEqual([row["run"] for row in rows], [1])
         self.assertEqual(rows[0]["delta_f1"], 0.5)
 
+    def test_eval5_uses_support_denominator_and_counts_pairs_not_children(self):
+        rows = reviewer_eval5_rows([
+            {"method": "proposed", "run": "1", "evaluation_status": "evaluated",
+             "train_support": "1", "test_support": "1", "is_fragmented": "1",
+             "fragmentation_candidate_status": "comparable", "num_comparable_fragment_parents": "2"},
+            {"method": "proposed", "run": "1", "evaluation_status": "no_assigned_adl",
+             "train_support": "1", "test_support": "1", "is_fragmented": "0"},
+            {"method": "proposed", "run": "1", "evaluation_status": "evaluated",
+             "train_support": "1", "test_support": "1", "is_fragmented": "0"},
+        ])
+        self.assertEqual(rows[0]["evaluable_patterns"], 3)
+        self.assertEqual(rows[0]["comparable_pairs"], 2)
+        self.assertAlmostEqual(rows[0]["fragmentation_rate"], 1 / 3)
+
     def test_blind_sample_hides_method_and_run(self):
         records = [{"internal_method": "proposed", "internal_run": 1, "internal_index": 1, "time_band": "Morning", "state_sequence": "状態1 -> 状態2", "sensor_state_context": "状態1: S1", "pattern_name": "name", "adl_labels": "Meal", "rationale": "because"}]
         items, key = make_blind_sample(records, count=1, seed=1)

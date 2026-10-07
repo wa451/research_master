@@ -24,6 +24,14 @@ LLMが各パターンへ付与した `ADL系列ラベル` と、パターン出�
 
 ## 比較トラック
 
+### 構造検査の名称とStrictへの適用
+
+旧 `groundedness.py` の系列長・自己ループ・エッジ存在・設定確率閾値を組み合わせた指標は **Structural Groundedness**（構造制約の診断）と呼ぶ。semantic groundednessやrationale faithfulnessを測るものではない。旧 `grounded_count/rate` は互換列として保持する。
+
+Strictには20%遷移確率の候補制約がないため、旧閾値付きスコアは適用不可とする。`run_groundedness.py --contract strict` は採点前にエラーで停止する。Strictで別途報告するなら **Structural Validity** とし、長さ2--4、Strictで禁止する自己遷移のみの系列など、各methodに実際に渡した入力での系列支持を検査する必要がある。STN側は入力エッジ、直接入力側は実際の時刻順列に基づき、外部グラフの20%を両者へ課さない。これは共通promptの機械検証可能な部分に限られ、根拠文の忠実性を保証しない。
+
+2026-10-07の修正ではStrictの新規スコアは未計算（NOT RUN）。評価6--10の保存済みLLM成果物・スコアは変更しない。
+
 既存の `6_adl_match_*` は **Full-pipeline comparison** として保存し、既存prompt、Proposedの確率20%候補規則、手法別の統合形式を変更しない。過去の成果物と比較可能な結果はこのトラックだけに保存する。
 
 **Strict Ablation comparison** は `scripts/run_evaluation6_strict_ablation.py` と `scripts/evaluate_6_strict_ablation.py` を使う別トラックである。Evaluation 7 best-condition manifest を必須とし、Day 1--14の同じ状態表・状態写像・4時間帯を使う。両手法は共通prompt、共通の5キーJSON schema、共通の `(time_band, state_sequence)` 正規化・重複除去を使い、唯一の入力差をSTN JSONと時刻順代表状態列に限定する。STNのedge probabilityは入力情報として残すが、確率閾値による候補制約は課さない。評価7を実行済みの別モデルで条件選定した場合は、そのmanifestを条件ソースとして流用できる。LLM生成物・state series・Strict結果は実行中モデルの名前空間に保存し、選定manifestのパス・SHA-256・出所モデル情報をStrict metadataへ保存する。

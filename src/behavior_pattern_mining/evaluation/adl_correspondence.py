@@ -17,6 +17,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Sequence
 
+from .pattern_quality_semantics import fragmentation_fields
+
 from src.behavior_pattern_mining.evaluation.adl import (
     ADL_CATEGORY_SET_MAP,
     ADLInterval,
@@ -1422,8 +1424,8 @@ def compute_fragmentation_by_method(
     pair within the same method/run and time band where the shorter sequence is
     a contiguous subsequence of the longer sequence. The caller invokes this
     function separately for each run. Comparable-pair and comparable-child
-    counts remain diagnostic information; the fragmentation-rate denominator
-    is the full set of evaluable generated patterns even when no pair exists.
+    counts determine whether the rate is evaluable. With at least one pair,
+    the denominator remains all evaluable generated patterns; no pairs is N/A.
     """
     if not 0.0 <= containment_threshold <= 1.0:
         raise ValueError("fragmentation_containment_threshold must be in the range [0, 1]")
@@ -1497,7 +1499,8 @@ def compute_fragmentation_by_method(
         summaries[method] = {
             "num_comparable_fragment_pairs": len(comparable_pairs),
             "num_comparable_fragment_children": len(comparable_children),
-            "fragmentation_status": "evaluated",
+            "fragmentation_status": "evaluated" if comparable_pairs else "N/A",
+            "fragmentation_reason": "" if comparable_pairs else "no_comparable_pairs",
         }
     return result, summaries
 
@@ -1927,11 +1930,7 @@ def evaluate_pattern_groundedness(
                 num_useful_non_redundant / num_evaluable
             ) if num_evaluable else 0.0,
             "contextless_useless_rate": (num_contextless_useless / num_evaluable) if num_evaluable else 0.0,
-            "fragmentation_rate": (
-                num_fragmented / num_evaluable
-                if num_evaluable
-                else 0.0
-            ),
+            **fragmentation_fields(num_fragmented, num_evaluable, num_comparable_pairs),
         }
         summary_rows.append(summary)
         summary_by_method[method] = summary
@@ -1946,6 +1945,11 @@ def write_pattern_groundedness_outputs(
     summary: dict,
     summary_by_run_rows: Sequence[dict] | None = None,
 ) -> None:
+    # Refuse partial replacement of historical results, including legacy zeros.
+    targets = ["evaluation5_pattern_details.csv", "evaluation5_summary_by_method.csv",
+               "evaluation5_summary_by_method_by_run.csv", "evaluation5_summary.json"]
+    if any((output_dir / name).exists() for name in targets):
+        raise FileExistsError(f"Evaluation 5 output already exists: {output_dir}; choose a new directory")
     output_dir.mkdir(parents=True, exist_ok=True)
     include_run = any("run" in row for row in pattern_detail_rows)
     pattern_detail_fieldnames = [
@@ -2050,6 +2054,11 @@ def evaluation5_summary_fieldnames(summary_rows: Sequence[dict]) -> list[str]:
         )
     if any("sequence_length_distribution_json" in row for row in summary_rows):
         fieldnames.append("sequence_length_distribution_json")
+    for name in ("fragmentation_reason", "num_valid_fragmentation_runs",
+                 "num_na_fragmentation_runs", "fragmentation_rate_legacy",
+                 "fragmentation_rate_legacy_std"):
+        if any(name in row for row in summary_rows):
+            fieldnames.append(name)
     for metric in metric_names:
         fieldnames.append(metric)
         std_name = f"{metric}_std"

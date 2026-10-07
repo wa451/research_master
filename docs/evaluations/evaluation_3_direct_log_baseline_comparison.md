@@ -20,7 +20,7 @@
 | 頻度ベースラインに対するPrecision / Recall / F1 | 頻出状態系列との一致度。 |
 | 出力パターン数 | 前処理済み代表状態系列の直接入力で過剰・過少抽出になっていないか。 |
 | run間のばらつき | 同じ条件で複数runを行う場合の安定性。 |
-| Groundedness | 必要に応じて、系列が状態遷移グラフ上に根拠を持つかを見る。 |
+| Structural Groundedness（旧Groundedness） | 長さ・自己ループ・エッジ存在・設定確率閾値の構造制約を満たす割合。意味的正当性や根拠文の忠実性ではない。 |
 
 ## 入力と出力
 
@@ -79,7 +79,7 @@ uv run python scripts/run_build_network.py
 uv run python scripts/run_direct_log_baseline.py --runs 5
 ```
 
-### 4. 🟨 **条件付き** Groundednessを確認する
+### 4. 🟨 **条件付き** Structural Groundednessを確認する
 
 グラフ上の根拠まで確認する場合のみ実行する。通常の評価3比較だけなら省略できる。
 
@@ -87,7 +87,7 @@ uv run python scripts/run_direct_log_baseline.py --runs 5
 uv run python scripts/run_groundedness.py
 ```
 
-実行時は `results/<model>/llm_direct_154/groundedness_all_runs_15_1_154days.csv` を確認する。現在のGroundedness入口はLLM単独出力ディレクトリを既定入力とする。
+旧結果は `results/<model>/llm_direct_154/groundedness_all_runs_15_1_154days.csv` に保持する。新出力は入力ディレクトリ配下の `structural_groundedness/`（または `--output-dir`）へ保存し、既存同名ファイルがあれば停止する。旧 `grounded_count/rate` を残し、同値の `structural_groundedness_count/rate` と指標名を追加する。入口・importの旧名は互換性のため維持する。`--contract strict` は閾値条件が不適合なため採点を拒否する。
 
 ## 比較対象
 

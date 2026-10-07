@@ -41,6 +41,27 @@ from src.behavior_pattern_mining.evaluation.evaluation6_manifest import (
 
 
 class DashboardModelSelectionTests(unittest.TestCase):
+    def test_eval5_reviewer_output_precedes_legacy_and_preserves_null(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for namespace in ("gpt-5.6-sol", "claude-fable-5"):
+                for relative, data in (
+                    ("5_pattern_quality_individual_fixed", "fragmentation_rate\n0.0\n"),
+                    ("5_pattern_quality_reviewer_fixed", "fragmentation_rate,fragmentation_status,num_na_fragmentation_runs\n,N/A,5\n"),
+                ):
+                    path = root / "results" / namespace / relative / "evaluation5_summary_by_method.csv"
+                    path.parent.mkdir(parents=True)
+                    path.write_text(data)
+            with patch("app.streamlit_app.PROJECT_ROOT", root):
+                frame, missing = load_cross_model_csv((
+                    "5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv",
+                    "5_pattern_quality_individual_fixed/evaluation5_summary_by_method.csv",
+                ))
+            self.assertFalse(missing)
+            self.assertTrue(frame["fragmentation_rate"].isna().all())
+            self.assertEqual(list(frame["fragmentation_status"]), ["N/A", "N/A"])
+            self.assertEqual(list(frame["num_na_fragmentation_runs"]), [5, 5])
+
     def test_dashboard_uses_evaluation7_selected_defaults(self) -> None:
         self.assertEqual(DEFAULT_N_STATES, 10)
         self.assertEqual(DEFAULT_HAMMING_THRESHOLD, 2)

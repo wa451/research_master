@@ -19,6 +19,7 @@ from src.behavior_pattern_mining.evaluation.adl_interpretation_set import (
     ALLOWED_LABELS,
     normalize_adl_label,
 )
+from .pattern_quality_semantics import fragmentation_fields
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -99,17 +100,20 @@ def strict_common_run_rows(rows: Iterable[dict[str, str]]) -> list[dict[str, Any
     return paired
 
 
-def reviewer_eval5_rows(details: Iterable[dict[str, str]]) -> list[dict[str, Any]]:
+def reviewer_eval5_rows(details: Iterable[dict[str, str]], *, include_no_test_support: bool = False) -> list[dict[str, Any]]:
     """Apply the reviewer policy: no comparable pair means N/A, never zero."""
     grouped: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
     for row in details:
         grouped[(row["method"], row["run"])].append(row)
     output: list[dict[str, Any]] = []
     for (method, run), rows in sorted(grouped.items()):
-        evaluable = [row for row in rows if row.get("evaluation_status") == "evaluated"]
+        evaluable = [row for row in rows if (as_number(row.get("train_support")) or 0) > 0
+                     and (include_no_test_support or (as_number(row.get("test_support")) or 0) > 0)]
         comparable = [row for row in evaluable if row.get("fragmentation_candidate_status") == "comparable"]
+        pairs = sum(int(row["num_comparable_fragment_parents"]) if row.get("num_comparable_fragment_parents") not in (None, "")
+                    else len(set(filter(None, row.get("comparable_fragment_parent_ids", "").split("|"))))
+                    for row in comparable)
         fragmented = [row for row in evaluable if row.get("is_fragmented") == "1"]
-        rate = len(fragmented) / len(evaluable) if evaluable and comparable else None
         identities: dict[tuple[str, tuple[str, ...]], int] = defaultdict(int)
         for row in rows:
             identities[pattern_identity(row.get("time_band"), row.get("sequence"))] += 1
@@ -128,10 +132,8 @@ def reviewer_eval5_rows(details: Iterable[dict[str, str]]) -> list[dict[str, Any
             "redundancy_duplicates": duplicate_records,
             "redundancy_rate": duplicate_records / len(rows) if rows else None,
             "fragmented_patterns": len(fragmented),
-            "comparable_pairs": len(comparable),
-            "fragmentation_rate": rate,
-            "fragmentation_status": "evaluated" if comparable else "N/A",
-            "fragmentation_reason": "" if comparable else "no_comparable_pairs",
+            "comparable_pairs": pairs,
+            **fragmentation_fields(len(fragmented), len(evaluable), pairs),
         })
     return output
 
