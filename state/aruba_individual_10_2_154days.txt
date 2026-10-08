@@ -1,0 +1,12 @@
+状態	Bathroom_M004	Bathroom_M024	Bathroom_M029	Bedroom_M001	Bedroom_M002	Bedroom_M003	Bedroom_M005	Bedroom_M006	Bedroom_M007	DiningRoom_M014	GuestRoom_M021	GuestRoom_M022	GuestRoom_M023	Kitchen_M015	Kitchen_M016	Kitchen_M017	Kitchen_M018	Kitchen_M019	LivingRoom_M012	LivingRoom_M013	LivingRoom_M020	LoungeChair_M009	LoungeChair_M010	OtherRoom_M008	OtherRoom_M031	OutsideDoor_D001	OutsideDoor_D002	OutsideDoor_D004	OutsideDoor_M011	OutsideDoor_M030	WorkArea_M025	WorkArea_M026	WorkArea_M027	WorkArea_M028
+状態1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態2	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0
+状態3	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態4	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態5	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態6	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態7	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態8	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+状態9	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	1	1	0	0	0	0	0	0	0	0	0	0	0	0
+状態10	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+その他	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-
