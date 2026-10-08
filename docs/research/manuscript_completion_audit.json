@@ -1,0 +1,53 @@
+{
+  "checked_on": "2026-10-08",
+  "baseline_commit": "f794e3d",
+  "scope": "Read-only comparison of manuscript tables with saved aggregates; no scoring or experiment rerun.",
+  "numeric_cell_checks": 248,
+  "preserved_source_hashes_checked": 236,
+  "all_passed": true,
+  "citations": 11,
+  "undefined_citations": 0,
+  "undefined_references": 0,
+  "llm_api_calls": 0,
+  "patterns_generated": 0,
+  "experiments_run": 0,
+  "adopted_table_source_sha256": {
+    "results/final_candidate/statistics_20261007/table_eval6_full_final.csv": "eb532c1d8876d2f6ced948855c5e2c8f12915f01b0a66e7b4c613fce1c526767",
+    "results/final_candidate/statistics_20261007/table_eval6_strict_final.csv": "58209fb2b16818fceb1a3369109900bedc63cbcf2c039a0a25beba9e02cf5bb2",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_full/evaluation6_method_comparison.csv": "5c43555189af494c912a0af1e132ad68dc0adbc7e9e37316eacbf83ed68cd375",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_strict/evaluation6_strict_ablation_summary.csv": "e31c58cc8d6534a8a1efbc45eeac703704d7df085aab17757bd6e0344db851b4",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_full/evaluation6_method_comparison.csv": "72055878b3fb867a1c7262d36708ad4ba7c6dcd1bd0a30f5f5aaac549df094e7",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_strict/evaluation6_strict_ablation_summary.csv": "19c553b1d98df8303e7e5bcb32c5f590dd8b18cc77cc1d52d0e65312c92de122",
+    "results/final_candidate/statistics_20261007/eval6_strict_paired_differences.csv": "16c2b809ec73abc9040f14a1e8037911d25e911791090a5b5dec599014e01430",
+    "results/gpt-5.6-sol/5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv": "e876b97134e3435ff91cb27e5514ec4de0d668c9c67bbc1dbce35e61645dc7f9",
+    "results/claude-fable-5/5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv": "efe3dff56955066c7daed64184dd00e02417575890651b525aad7a596bc881d7",
+    "results/gpt-5.6-sol/7_param_search_14d_5runs_individual_holdout/evaluation7_condition_summary.csv": "a31f00772be936b7a52126611d632e8b3249c819d76715017a2ee21c90e493d3",
+    "results/final_candidate/statistics_20261007/table_eval8_frequency_final.csv": "0085571f2e77c8fd406166f5368a080f0601eefd2d3e956611bd10822f943f5b",
+    "results/gpt-5.6-sol/9_hestia/duration/evaluation9_duration_summary.csv": "d749ee1b79b4ed14cbcf43540575ca8a0e3c8dc77e5c6c6bb4d4e0435272eeb5",
+    "results/claude-fable-5/9_hestia/duration_54f94fee_6ae9208d/evaluation9_duration_summary.csv": "451a9a2bdb5e1a381abe6e6ca95e571c3e775729c19025de68aede3dd7878ea3",
+    "results/gpt-5.6-sol/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary.csv": "df78b6dc7409fd1e4ee7395971453ab585724012bf58d61bd866b0c9d57d2ca9",
+    "results/gpt-5.6-sol/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary_by_run.csv": "d82fb2b7e8c4013c2772df1263b7e5fb5a803ef3c1727257a673a72a03685fba",
+    "results/claude-fable-5/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary.csv": "9177c00e1499dbb8a91c3579626e766e1732d53e0435a0b1c5108f9bd0771f0a",
+    "results/claude-fable-5/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary_by_run.csv": "0ba23d2d1320b8d68032f733f7bf16b794756c1dd7e997aa3f940ff9b016de08"
+  },
+  "build": {
+    "compiler": "XeLaTeX + BibTeX via latexmk; TeX Live 2026; acmart v2.16",
+    "command": "latexmk -xelatex -interaction=nonstopmode -halt-on-error -no-shell-escape -outdir=build main_ja.tex",
+    "pages": 11,
+    "paper": "US Letter / sigconf two-column",
+    "overfull_hbox": 0,
+    "overfull_vbox": 0,
+    "missing_glyphs": 0,
+    "visual_review": "All 11 pages rendered at 110 dpi and inspected. Final change only affects page 9; other page renders byte-identical to inspected version.",
+    "remaining_warnings": [
+      "CJK italic and bold math font fallback",
+      "ACM reference block disabled in internal draft"
+    ],
+    "page_limit_compliance": false
+  },
+  "deliverable_sha256": {
+    "iot2026_submission_ja/main_ja.tex": "69cf602a0bfd9b56d94f83c4fd04e1fed30f955056b73ddbb18f3e9aec34ed48",
+    "iot2026_submission_ja/main_ja.pdf": "698268705e24259c32dc61834e9dfc6dea843fb05d5f5bdd4ace2d2de8e813df",
+    "iot2026_submission_ja/references.bib": "0a484af06d4e5aede3c07222f8910b92ddd162ad66f8bd907a2621c0fa273ced"
+  }
+}
