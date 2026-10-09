@@ -1,0 +1,42 @@
+[
+  {
+    "evaluation": "6 Strict",
+    "model": "gpt-5.6-sol",
+    "manifest": "results/gpt-5.6-sol/6_strict_ablation/aruba_individual_10_2_14days_holdout_test/manifest.json",
+    "checks": {
+      "source_log": true,
+      "state_table": true,
+      "prompt_path": true
+    }
+  },
+  {
+    "evaluation": "10",
+    "model": "gpt-5.6-sol",
+    "manifest": "results/gpt-5.6-sol/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_manifest.json",
+    "checks": {
+      "source_log": true,
+      "state_table": true,
+      "prompt": true
+    }
+  },
+  {
+    "evaluation": "6 Strict",
+    "model": "claude-fable-5",
+    "manifest": "results/claude-fable-5/6_strict_ablation/aruba_individual_10_2_14days_holdout_test/manifest.json",
+    "checks": {
+      "source_log": true,
+      "state_table": true,
+      "prompt_path": true
+    }
+  },
+  {
+    "evaluation": "10",
+    "model": "claude-fable-5",
+    "manifest": "results/claude-fable-5/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_manifest.json",
+    "checks": {
+      "source_log": true,
+      "state_table": true,
+      "prompt": true
+    }
+  }
+]

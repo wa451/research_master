@@ -1,0 +1,57 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態9",
+      "active_sensors": [
+        "living_DoorSensor_D_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 0.333
+    },
+    {
+      "state_id": "状態14",
+      "active_sensors": [
+        "living_DoorSensor_D_bathroom"
+      ],
+      "avg_duration_minutes_per_day": 0.111
+    },
+    {
+      "state_id": "状態15",
+      "active_sensors": [
+        "bedroom_MotionSensor_M_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 329.372
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 30.183
+    }
+  ],
+  "edges": [
+    {
+      "from": "状態9",
+      "to": "状態15",
+      "probability": 0.5
+    },
+    {
+      "from": "状態9",
+      "to": "状態14",
+      "probability": 0.333
+    },
+    {
+      "from": "状態9",
+      "to": "その他",
+      "probability": 0.167
+    },
+    {
+      "from": "状態15",
+      "to": "状態9",
+      "probability": 1.0
+    },
+    {
+      "from": "状態14",
+      "to": "その他",
+      "probability": 1.0
+    }
+  ]
+}

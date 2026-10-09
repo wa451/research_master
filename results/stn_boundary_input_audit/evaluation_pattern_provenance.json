@@ -1,0 +1,146 @@
+[
+  {
+    "evaluation": "5",
+    "model": "gpt-5.6-sol",
+    "source": "results/gpt-5.6-sol/5_pattern_quality_reviewer_fixed/evaluation5_summary.json",
+    "patterns_by_run": {
+      "1": {
+        "frequency": "output/gpt-5.6-sol/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/gpt-5.6-sol/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_1.json"
+      },
+      "2": {
+        "frequency": "output/gpt-5.6-sol/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/gpt-5.6-sol/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_2.json"
+      },
+      "3": {
+        "frequency": "output/gpt-5.6-sol/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/gpt-5.6-sol/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_3.json"
+      },
+      "4": {
+        "frequency": "output/gpt-5.6-sol/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/gpt-5.6-sol/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_4.json"
+      },
+      "5": {
+        "frequency": "output/gpt-5.6-sol/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/gpt-5.6-sol/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/gpt-5.6-sol/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_5.json"
+      }
+    },
+    "state_definition": "state/aruba_individual_10_2_154days.txt",
+    "proposed_stn": "picture/aruba_individual_10_2_154days/state_transition_{band}.json"
+  },
+  {
+    "evaluation": "8",
+    "model": "gpt-5.6-sol",
+    "frequency_mode": "tertile",
+    "source": "results/gpt-5.6-sol/8_vs_llm_own_id_fixed/tertile/evaluation8_summary.json",
+    "evaluation6_details": "/Users/wataru/Desktop/master-research/results/gpt-5.6-sol/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv",
+    "input_summary": {
+      "evaluation6_details": "/Users/wataru/Desktop/master-research/results/gpt-5.6-sol/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv"
+    },
+    "n_states": 10,
+    "hamming_threshold": 2,
+    "days": 14,
+    "proposed_stn": "picture/aruba_individual_10_2_14days/state_transition_{band}.json"
+  },
+  {
+    "evaluation": "8",
+    "model": "gpt-5.6-sol",
+    "frequency_mode": "fixed",
+    "source": "results/gpt-5.6-sol/8_vs_llm_own_id_fixed/fixed/evaluation8_summary.json",
+    "evaluation6_details": "/Users/wataru/Desktop/master-research/results/gpt-5.6-sol/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv",
+    "input_summary": {
+      "evaluation6_details": "/Users/wataru/Desktop/master-research/results/gpt-5.6-sol/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv"
+    },
+    "n_states": 10,
+    "hamming_threshold": 2,
+    "days": 14,
+    "proposed_stn": "picture/aruba_individual_10_2_14days/state_transition_{band}.json"
+  },
+  {
+    "evaluation": "5",
+    "model": "claude-fable-5",
+    "source": "results/claude-fable-5/5_pattern_quality_reviewer_fixed/evaluation5_summary.json",
+    "patterns_by_run": {
+      "1": {
+        "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_1.json"
+      },
+      "2": {
+        "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_2.json"
+      },
+      "3": {
+        "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_3.json"
+      },
+      "4": {
+        "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_4.json"
+      },
+      "5": {
+        "frequency": "output/claude-fable-5/aruba_individual_10_2_154days/state_sequence_counts_10_2_154days.json",
+        "rule_light": "output/claude-fable-5/5_rule_filter/frequency_rule_light.csv",
+        "rule_medium": "output/claude-fable-5/5_rule_filter/frequency_rule_medium.csv",
+        "rule_strong": "output/claude-fable-5/5_rule_filter/frequency_rule_strong.csv",
+        "proposed": "results/claude-fable-5/aruba_individual_10_2_154days/llm_sequences_modes_10_2_154days_5.json"
+      }
+    },
+    "state_definition": "state/aruba_individual_10_2_154days.txt",
+    "proposed_stn": "picture/aruba_individual_10_2_154days/state_transition_{band}.json"
+  },
+  {
+    "evaluation": "8",
+    "model": "claude-fable-5",
+    "frequency_mode": "tertile",
+    "source": "results/claude-fable-5/8_vs_llm_own_id_fixed/tertile/evaluation8_summary.json",
+    "evaluation6_details": "/Users/wataru/Desktop/master-research/results/claude-fable-5/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv",
+    "input_summary": {
+      "evaluation6_details": "/Users/wataru/Desktop/master-research/results/claude-fable-5/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv"
+    },
+    "n_states": 10,
+    "hamming_threshold": 2,
+    "days": 14,
+    "proposed_stn": "picture/aruba_individual_10_2_14days/state_transition_{band}.json"
+  },
+  {
+    "evaluation": "8",
+    "model": "claude-fable-5",
+    "frequency_mode": "fixed",
+    "source": "results/claude-fable-5/8_vs_llm_own_id_fixed/fixed/evaluation8_summary.json",
+    "evaluation6_details": "/Users/wataru/Desktop/master-research/results/claude-fable-5/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv",
+    "input_summary": {
+      "evaluation6_details": "/Users/wataru/Desktop/master-research/results/claude-fable-5/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv"
+    },
+    "n_states": 10,
+    "hamming_threshold": 2,
+    "days": 14,
+    "proposed_stn": "picture/aruba_individual_10_2_14days/state_transition_{band}.json"
+  }
+]

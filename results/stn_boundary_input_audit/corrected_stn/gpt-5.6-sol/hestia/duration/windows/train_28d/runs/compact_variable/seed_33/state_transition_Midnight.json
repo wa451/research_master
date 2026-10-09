@@ -1,0 +1,126 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [
+        "living_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.012
+    },
+    {
+      "state_id": "状態2",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.213
+    },
+    {
+      "state_id": "状態3",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.012
+    },
+    {
+      "state_id": "状態6",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_MotionSensor_M_living"
+      ],
+      "avg_duration_minutes_per_day": 0.199
+    },
+    {
+      "state_id": "状態13",
+      "active_sensors": [
+        "living_DoorSensor_D_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 0.304
+    },
+    {
+      "state_id": "状態14",
+      "active_sensors": [
+        "living_DoorSensor_D_bathroom"
+      ],
+      "avg_duration_minutes_per_day": 0.089
+    },
+    {
+      "state_id": "状態15",
+      "active_sensors": [
+        "bedroom_MotionSensor_M_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 333.334
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 25.837
+    }
+  ],
+  "edges": [
+    {
+      "from": "状態15",
+      "to": "状態13",
+      "probability": 1.0
+    },
+    {
+      "from": "状態13",
+      "to": "その他",
+      "probability": 0.216
+    },
+    {
+      "from": "状態13",
+      "to": "状態15",
+      "probability": 0.529
+    },
+    {
+      "from": "状態13",
+      "to": "状態14",
+      "probability": 0.255
+    },
+    {
+      "from": "状態14",
+      "to": "その他",
+      "probability": 0.933
+    },
+    {
+      "from": "状態14",
+      "to": "状態1",
+      "probability": 0.067
+    },
+    {
+      "from": "その他",
+      "to": "状態14",
+      "probability": 0.5
+    },
+    {
+      "from": "その他",
+      "to": "状態1",
+      "probability": 0.25
+    },
+    {
+      "from": "その他",
+      "to": "状態6",
+      "probability": 0.25
+    },
+    {
+      "from": "状態1",
+      "to": "状態2",
+      "probability": 1.0
+    },
+    {
+      "from": "状態2",
+      "to": "状態3",
+      "probability": 1.0
+    },
+    {
+      "from": "状態3",
+      "to": "状態6",
+      "probability": 1.0
+    }
+  ]
+}

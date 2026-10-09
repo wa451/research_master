@@ -1,0 +1,998 @@
+[
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_14d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_28d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_3d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "duration/windows/train_7d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "full/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "full/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "full/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "gpt-5.6-sol",
+    "condition": "full/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_14d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_28d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_3d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "duration_54f94fee_6ae9208d/windows/train_7d/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/branched_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/branched_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/branched_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/branched_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/branched_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/branched_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/compact_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/compact_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/compact_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/compact_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/compact_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/compact_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/corridor_base/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/corridor_base/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/corridor_base/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/corridor_variable/seed_11",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/corridor_variable/seed_22",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  },
+  {
+    "model": "claude-fable-5",
+    "condition": "full_4d35fa98_e4a41f40/runs/corridor_variable/seed_33",
+    "all_prepared_artifacts_verified": true,
+    "mismatches": []
+  }
+]

@@ -1,0 +1,153 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [
+        "A001"
+      ],
+      "avg_duration_minutes_per_day": 8.587
+    },
+    {
+      "state_id": "状態2",
+      "active_sensors": [
+        "A001",
+        "L001"
+      ],
+      "avg_duration_minutes_per_day": 256.988
+    },
+    {
+      "state_id": "状態3",
+      "active_sensors": [
+        "A001",
+        "M003"
+      ],
+      "avg_duration_minutes_per_day": 0.133
+    },
+    {
+      "state_id": "状態4",
+      "active_sensors": [
+        "A001",
+        "L001",
+        "M003"
+      ],
+      "avg_duration_minutes_per_day": 7.456
+    },
+    {
+      "state_id": "状態5",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 13.111
+    },
+    {
+      "state_id": "状態6",
+      "active_sensors": [
+        "L001"
+      ],
+      "avg_duration_minutes_per_day": 71.066
+    },
+    {
+      "state_id": "状態8",
+      "active_sensors": [
+        "L001",
+        "M003"
+      ],
+      "avg_duration_minutes_per_day": 2.576
+    },
+    {
+      "state_id": "状態9",
+      "active_sensors": [
+        "A001",
+        "M001"
+      ],
+      "avg_duration_minutes_per_day": 0.055
+    },
+    {
+      "state_id": "状態10",
+      "active_sensors": [
+        "M002"
+      ],
+      "avg_duration_minutes_per_day": 0.028
+    }
+  ],
+  "edges": [
+    {
+      "from": "状態2",
+      "to": "状態4",
+      "probability": 0.991
+    },
+    {
+      "from": "状態4",
+      "to": "状態2",
+      "probability": 1.0
+    },
+    {
+      "from": "状態1",
+      "to": "状態2",
+      "probability": 0.538
+    },
+    {
+      "from": "状態5",
+      "to": "状態1",
+      "probability": 0.333
+    },
+    {
+      "from": "状態5",
+      "to": "状態10",
+      "probability": 0.667
+    },
+    {
+      "from": "状態10",
+      "to": "状態1",
+      "probability": 0.5
+    },
+    {
+      "from": "状態2",
+      "to": "状態1",
+      "probability": 0.005
+    },
+    {
+      "from": "状態1",
+      "to": "状態9",
+      "probability": 0.154
+    },
+    {
+      "from": "状態9",
+      "to": "状態1",
+      "probability": 1.0
+    },
+    {
+      "from": "状態1",
+      "to": "状態3",
+      "probability": 0.308
+    },
+    {
+      "from": "状態3",
+      "to": "状態1",
+      "probability": 1.0
+    },
+    {
+      "from": "状態2",
+      "to": "状態6",
+      "probability": 0.005
+    },
+    {
+      "from": "状態6",
+      "to": "状態8",
+      "probability": 0.986
+    },
+    {
+      "from": "状態8",
+      "to": "状態6",
+      "probability": 1.0
+    },
+    {
+      "from": "状態6",
+      "to": "状態5",
+      "probability": 0.014
+    },
+    {
+      "from": "状態10",
+      "to": "状態6",
+      "probability": 0.5
+    }
+  ]
+}

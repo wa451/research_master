@@ -1,0 +1,248 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 346.296
+    },
+    {
+      "state_id": "状態2",
+      "active_sensors": [
+        "LoungeChair_M009"
+      ],
+      "avg_duration_minutes_per_day": 0.015
+    },
+    {
+      "state_id": "状態4",
+      "active_sensors": [
+        "DiningRoom_M014"
+      ],
+      "avg_duration_minutes_per_day": 0.008
+    },
+    {
+      "state_id": "状態5",
+      "active_sensors": [
+        "LivingRoom_M020"
+      ],
+      "avg_duration_minutes_per_day": 0.118
+    },
+    {
+      "state_id": "状態6",
+      "active_sensors": [
+        "Bedroom_M007"
+      ],
+      "avg_duration_minutes_per_day": 0.82
+    },
+    {
+      "state_id": "状態8",
+      "active_sensors": [
+        "Bedroom_M003"
+      ],
+      "avg_duration_minutes_per_day": 6.664
+    },
+    {
+      "state_id": "状態12",
+      "active_sensors": [
+        "LivingRoom_M013",
+        "LivingRoom_M020",
+        "LoungeChair_M009"
+      ],
+      "avg_duration_minutes_per_day": 0.001
+    },
+    {
+      "state_id": "状態13",
+      "active_sensors": [
+        "LivingRoom_M013"
+      ],
+      "avg_duration_minutes_per_day": 0.002
+    },
+    {
+      "state_id": "状態14",
+      "active_sensors": [
+        "Bedroom_M005",
+        "Bedroom_M007"
+      ],
+      "avg_duration_minutes_per_day": 0.402
+    },
+    {
+      "state_id": "状態15",
+      "active_sensors": [
+        "LivingRoom_M013",
+        "LivingRoom_M020"
+      ],
+      "avg_duration_minutes_per_day": 0.012
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 5.66
+    }
+  ],
+  "edges": [
+    {
+      "from": "状態1",
+      "to": "状態8",
+      "probability": 0.885
+    },
+    {
+      "from": "状態1",
+      "to": "状態6",
+      "probability": 0.084
+    },
+    {
+      "from": "状態1",
+      "to": "その他",
+      "probability": 0.022
+    },
+    {
+      "from": "状態1",
+      "to": "状態5",
+      "probability": 0.006
+    },
+    {
+      "from": "状態1",
+      "to": "状態4",
+      "probability": 0.002
+    },
+    {
+      "from": "状態1",
+      "to": "状態15",
+      "probability": 0.002
+    },
+    {
+      "from": "状態8",
+      "to": "状態1",
+      "probability": 0.929
+    },
+    {
+      "from": "状態8",
+      "to": "その他",
+      "probability": 0.017
+    },
+    {
+      "from": "状態8",
+      "to": "状態6",
+      "probability": 0.054
+    },
+    {
+      "from": "その他",
+      "to": "状態6",
+      "probability": 0.268
+    },
+    {
+      "from": "その他",
+      "to": "状態8",
+      "probability": 0.073
+    },
+    {
+      "from": "その他",
+      "to": "状態14",
+      "probability": 0.195
+    },
+    {
+      "from": "その他",
+      "to": "状態1",
+      "probability": 0.268
+    },
+    {
+      "from": "その他",
+      "to": "状態5",
+      "probability": 0.146
+    },
+    {
+      "from": "その他",
+      "to": "状態12",
+      "probability": 0.024
+    },
+    {
+      "from": "その他",
+      "to": "状態15",
+      "probability": 0.024
+    },
+    {
+      "from": "状態6",
+      "to": "状態8",
+      "probability": 0.297
+    },
+    {
+      "from": "状態6",
+      "to": "状態14",
+      "probability": 0.339
+    },
+    {
+      "from": "状態6",
+      "to": "状態1",
+      "probability": 0.322
+    },
+    {
+      "from": "状態6",
+      "to": "その他",
+      "probability": 0.042
+    },
+    {
+      "from": "状態14",
+      "to": "状態6",
+      "probability": 0.708
+    },
+    {
+      "from": "状態14",
+      "to": "その他",
+      "probability": 0.167
+    },
+    {
+      "from": "状態14",
+      "to": "状態8",
+      "probability": 0.104
+    },
+    {
+      "from": "状態14",
+      "to": "状態1",
+      "probability": 0.021
+    },
+    {
+      "from": "状態5",
+      "to": "状態1",
+      "probability": 0.385
+    },
+    {
+      "from": "状態5",
+      "to": "その他",
+      "probability": 0.462
+    },
+    {
+      "from": "状態5",
+      "to": "状態2",
+      "probability": 0.154
+    },
+    {
+      "from": "状態4",
+      "to": "状態5",
+      "probability": 1.0
+    },
+    {
+      "from": "状態2",
+      "to": "状態5",
+      "probability": 1.0
+    },
+    {
+      "from": "状態12",
+      "to": "その他",
+      "probability": 1.0
+    },
+    {
+      "from": "状態15",
+      "to": "状態13",
+      "probability": 0.5
+    },
+    {
+      "from": "状態15",
+      "to": "状態5",
+      "probability": 0.5
+    },
+    {
+      "from": "状態13",
+      "to": "状態1",
+      "probability": 1.0
+    }
+  ]
+}

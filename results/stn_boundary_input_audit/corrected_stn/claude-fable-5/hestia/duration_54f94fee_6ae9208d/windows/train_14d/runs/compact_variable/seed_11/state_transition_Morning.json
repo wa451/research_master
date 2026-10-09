@@ -1,0 +1,193 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [
+        "living_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.226
+    },
+    {
+      "state_id": "状態2",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 34.427
+    },
+    {
+      "state_id": "状態3",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.226
+    },
+    {
+      "state_id": "状態6",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_MotionSensor_M_living"
+      ],
+      "avg_duration_minutes_per_day": 11.018
+    },
+    {
+      "state_id": "状態7",
+      "active_sensors": [
+        "living_MotionSensor_M_living"
+      ],
+      "avg_duration_minutes_per_day": 47.575
+    },
+    {
+      "state_id": "状態8",
+      "active_sensors": [
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 72.811
+    },
+    {
+      "state_id": "状態9",
+      "active_sensors": [
+        "living_DoorSensor_D_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 0.012
+    },
+    {
+      "state_id": "状態10",
+      "active_sensors": [
+        "living_Light_L_living",
+        "living_MotionSensor_M_living",
+        "living_SmartPlug_pc"
+      ],
+      "avg_duration_minutes_per_day": 35.961
+    },
+    {
+      "state_id": "状態11",
+      "active_sensors": [
+        "living_DoorSensor_D_kitchen",
+        "living_Light_L_living",
+        "living_SmartPlug_pc"
+      ],
+      "avg_duration_minutes_per_day": 0.333
+    },
+    {
+      "state_id": "状態14",
+      "active_sensors": [
+        "living_DoorSensor_D_bathroom"
+      ],
+      "avg_duration_minutes_per_day": 0.143
+    },
+    {
+      "state_id": "状態15",
+      "active_sensors": [
+        "bedroom_MotionSensor_M_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 0.652
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 36.615
+    }
+  ],
+  "edges": [
+    {
+      "from": "その他",
+      "to": "状態14",
+      "probability": 0.333
+    },
+    {
+      "from": "その他",
+      "to": "状態11",
+      "probability": 0.424
+    },
+    {
+      "from": "その他",
+      "to": "状態6",
+      "probability": 0.242
+    },
+    {
+      "from": "状態14",
+      "to": "状態1",
+      "probability": 0.417
+    },
+    {
+      "from": "状態14",
+      "to": "その他",
+      "probability": 0.583
+    },
+    {
+      "from": "状態1",
+      "to": "状態2",
+      "probability": 0.263
+    },
+    {
+      "from": "状態1",
+      "to": "状態10",
+      "probability": 0.737
+    },
+    {
+      "from": "状態2",
+      "to": "状態3",
+      "probability": 0.263
+    },
+    {
+      "from": "状態2",
+      "to": "状態8",
+      "probability": 0.737
+    },
+    {
+      "from": "状態3",
+      "to": "状態6",
+      "probability": 0.263
+    },
+    {
+      "from": "状態3",
+      "to": "状態2",
+      "probability": 0.737
+    },
+    {
+      "from": "状態6",
+      "to": "状態3",
+      "probability": 1.0
+    },
+    {
+      "from": "状態8",
+      "to": "状態1",
+      "probability": 1.0
+    },
+    {
+      "from": "状態10",
+      "to": "状態11",
+      "probability": 0.519
+    },
+    {
+      "from": "状態10",
+      "to": "状態7",
+      "probability": 0.481
+    },
+    {
+      "from": "状態11",
+      "to": "その他",
+      "probability": 0.5
+    },
+    {
+      "from": "状態11",
+      "to": "状態10",
+      "probability": 0.5
+    },
+    {
+      "from": "状態15",
+      "to": "状態9",
+      "probability": 1.0
+    },
+    {
+      "from": "状態9",
+      "to": "状態14",
+      "probability": 1.0
+    }
+  ]
+}

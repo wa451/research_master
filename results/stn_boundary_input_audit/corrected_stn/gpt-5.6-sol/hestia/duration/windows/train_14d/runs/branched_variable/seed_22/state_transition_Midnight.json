@@ -1,0 +1,153 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [
+        "hallway_DoorSensor_D_living"
+      ],
+      "avg_duration_minutes_per_day": 0.119
+    },
+    {
+      "state_id": "状態3",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.231
+    },
+    {
+      "state_id": "状態4",
+      "active_sensors": [
+        "hallway_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.012
+    },
+    {
+      "state_id": "状態5",
+      "active_sensors": [
+        "hallway_DoorSensor_D_living",
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.012
+    },
+    {
+      "state_id": "状態9",
+      "active_sensors": [
+        "hallway_DoorSensor_D_kitchen",
+        "hallway_MotionSensor_M_hallway"
+      ],
+      "avg_duration_minutes_per_day": 0.048
+    },
+    {
+      "state_id": "状態10",
+      "active_sensors": [
+        "hallway_MotionSensor_M_hallway",
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.61
+    },
+    {
+      "state_id": "状態11",
+      "active_sensors": [
+        "hallway_DoorSensor_D_kitchen",
+        "hallway_MotionSensor_M_hallway",
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.036
+    },
+    {
+      "state_id": "状態12",
+      "active_sensors": [
+        "hallway_DoorSensor_D_living",
+        "hallway_MotionSensor_M_hallway",
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.024
+    },
+    {
+      "state_id": "状態14",
+      "active_sensors": [
+        "hallway_DoorSensor_D_living",
+        "hallway_MotionSensor_M_hallway"
+      ],
+      "avg_duration_minutes_per_day": 0.048
+    },
+    {
+      "state_id": "状態15",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_MotionSensor_M_living"
+      ],
+      "avg_duration_minutes_per_day": 0.065
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 358.796
+    }
+  ],
+  "edges": [
+    {
+      "from": "状態1",
+      "to": "その他",
+      "probability": 1.0
+    },
+    {
+      "from": "その他",
+      "to": "状態9",
+      "probability": 0.8
+    },
+    {
+      "from": "その他",
+      "to": "状態4",
+      "probability": 0.2
+    },
+    {
+      "from": "状態9",
+      "to": "状態10",
+      "probability": 1.0
+    },
+    {
+      "from": "状態10",
+      "to": "状態11",
+      "probability": 1.0
+    },
+    {
+      "from": "状態11",
+      "to": "状態12",
+      "probability": 0.667
+    },
+    {
+      "from": "状態11",
+      "to": "状態5",
+      "probability": 0.333
+    },
+    {
+      "from": "状態12",
+      "to": "その他",
+      "probability": 1.0
+    },
+    {
+      "from": "状態14",
+      "to": "その他",
+      "probability": 1.0
+    },
+    {
+      "from": "状態4",
+      "to": "状態3",
+      "probability": 1.0
+    },
+    {
+      "from": "状態5",
+      "to": "状態15",
+      "probability": 1.0
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [
+        "hallway_DoorSensor_D_living"
+      ],
+      "avg_duration_minutes_per_day": 0.119
+    },
+    {
+      "state_id": "状態14",
+      "active_sensors": [
+        "hallway_DoorSensor_D_living",
+        "hallway_MotionSensor_M_hallway"
+      ],
+      "avg_duration_minutes_per_day": 0.048
+    },
+    {
+      "state_id": "状態15",
+      "active_sensors": [
+        "hallway_DoorSensor_D_bedroom"
+      ],
+      "avg_duration_minutes_per_day": 0.286
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 359.548
+    }
+  ],
+  "edges": [
+    {
+      "from": "状態1",
+      "to": "状態15",
+      "probability": 1.0
+    },
+    {
+      "from": "状態15",
+      "to": "その他",
+      "probability": 1.0
+    },
+    {
+      "from": "その他",
+      "to": "状態15",
+      "probability": 1.0
+    },
+    {
+      "from": "状態14",
+      "to": "状態15",
+      "probability": 0.5
+    },
+    {
+      "from": "状態14",
+      "to": "その他",
+      "probability": 0.5
+    }
+  ]
+}

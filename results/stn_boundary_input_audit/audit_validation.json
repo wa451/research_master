@@ -1,0 +1,21 @@
+{
+  "unittest_command": "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s tests -p test_stn_boundary_input_audit.py -v",
+  "tests_passed": 10,
+  "tests_failed": 0,
+  "tests_skipped": 0,
+  "protected_files_verified": 33874,
+  "all_saved_state_definitions_preserved": true,
+  "legacy_saved_stn_byte_matches": 808,
+  "eval10_corrected_saved_stn_byte_matches": 8,
+  "hestia_prepared_conditions_verified": 166,
+  "historical_request_verdict": "INDETERMINATE for all 2872 rows",
+  "api_calls": 0,
+  "production_modified": false,
+  "code_sha256": {
+    "scripts/audit_stn_boundary_inputs.py": "e47e04cf4ac335bf2fa5592b5cc56c3a95ec77e43117bf173da6aeda0f0d8966",
+    "scripts/audit_support/stn_boundary.py": "08d61a8c7c39b40ae2e08ef3c11433aa658c3040cc751f0707fbc73f2cbde4e4",
+    "scripts/audit_support/report_stn_boundary.py": "17266c611aedfe8dc01fb04244da1e71d72e89708daa369fa685accc4c9896b3",
+    "tests/test_stn_boundary_input_audit.py": "a37d8debbc7be987622a90cd13707dd3e50337e45f8f2d7c34bc8faed091a59b"
+  },
+  "postprocessing_validated": "LF CSV formatting and Eval10 legacy-artificial-count exclusion; final 10 tests passed; no comparison/STN values changed"
+}

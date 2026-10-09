@@ -1,0 +1,183 @@
+{
+  "nodes": [
+    {
+      "state_id": "状態1",
+      "active_sensors": [
+        "living_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.28
+    },
+    {
+      "state_id": "状態2",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 30.719
+    },
+    {
+      "state_id": "状態3",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_DoorSensor_D_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 0.28
+    },
+    {
+      "state_id": "状態4",
+      "active_sensors": [
+        "living_Light_L_living",
+        "living_MotionSensor_M_living",
+        "living_Television_tv"
+      ],
+      "avg_duration_minutes_per_day": 33.565
+    },
+    {
+      "state_id": "状態5",
+      "active_sensors": [
+        "living_DoorSensor_D_kitchen",
+        "living_Light_L_living",
+        "living_Television_tv"
+      ],
+      "avg_duration_minutes_per_day": 0.333
+    },
+    {
+      "state_id": "状態6",
+      "active_sensors": [
+        "kitchen_CoffeeMachine_coffee",
+        "kitchen_Light_L_kitchen",
+        "living_MotionSensor_M_living"
+      ],
+      "avg_duration_minutes_per_day": 12.27
+    },
+    {
+      "state_id": "状態7",
+      "active_sensors": [
+        "kitchen_MotionSensor_M_kitchen"
+      ],
+      "avg_duration_minutes_per_day": 41.29
+    },
+    {
+      "state_id": "状態8",
+      "active_sensors": [
+        "living_MotionSensor_M_living"
+      ],
+      "avg_duration_minutes_per_day": 160.035
+    },
+    {
+      "state_id": "状態11",
+      "active_sensors": [
+        "kitchen_MotionSensor_M_kitchen",
+        "living_Light_L_living",
+        "living_Television_tv"
+      ],
+      "avg_duration_minutes_per_day": 11.447
+    },
+    {
+      "state_id": "状態12",
+      "active_sensors": [
+        "living_DoorSensor_D_outside"
+      ],
+      "avg_duration_minutes_per_day": 0.167
+    },
+    {
+      "state_id": "その他",
+      "active_sensors": [],
+      "avg_duration_minutes_per_day": 69.613
+    }
+  ],
+  "edges": [
+    {
+      "from": "その他",
+      "to": "状態12",
+      "probability": 0.757
+    },
+    {
+      "from": "その他",
+      "to": "状態6",
+      "probability": 0.243
+    },
+    {
+      "from": "状態12",
+      "to": "状態1",
+      "probability": 0.679
+    },
+    {
+      "from": "状態12",
+      "to": "その他",
+      "probability": 0.321
+    },
+    {
+      "from": "状態1",
+      "to": "状態2",
+      "probability": 0.404
+    },
+    {
+      "from": "状態1",
+      "to": "状態4",
+      "probability": 0.596
+    },
+    {
+      "from": "状態2",
+      "to": "状態3",
+      "probability": 0.404
+    },
+    {
+      "from": "状態2",
+      "to": "状態7",
+      "probability": 0.532
+    },
+    {
+      "from": "状態2",
+      "to": "状態1",
+      "probability": 0.064
+    },
+    {
+      "from": "状態3",
+      "to": "状態6",
+      "probability": 0.404
+    },
+    {
+      "from": "状態3",
+      "to": "状態2",
+      "probability": 0.596
+    },
+    {
+      "from": "状態6",
+      "to": "状態3",
+      "probability": 1.0
+    },
+    {
+      "from": "状態7",
+      "to": "状態1",
+      "probability": 1.0
+    },
+    {
+      "from": "状態4",
+      "to": "状態5",
+      "probability": 0.5
+    },
+    {
+      "from": "状態4",
+      "to": "状態8",
+      "probability": 0.5
+    },
+    {
+      "from": "状態5",
+      "to": "状態11",
+      "probability": 0.5
+    },
+    {
+      "from": "状態5",
+      "to": "状態4",
+      "probability": 0.5
+    },
+    {
+      "from": "状態11",
+      "to": "状態5",
+      "probability": 1.0
+    }
+  ]
+}
