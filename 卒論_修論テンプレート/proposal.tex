@@ -1,0 +1,117 @@
+% 最新日本語稿から移植。研究内容・数値は変更しない。
+\chapter{提案手法}
+本章では，図\ref{fig:architecture}に示す，センサログを家全体の代表状態へ写像し，LLMで生活行動としての解釈候補を伴う系列を抽出する手法を述べる．
+\begin{figure}[t]
+    \centering
+    \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[
+      box/.style={draw,rounded corners=2pt,align=center,text width=3.45cm,
+        minimum height=1.25cm,inner sep=5pt,font=\small},
+      flow/.style={-{Stealth[length=2mm]},thick},node distance=0.65cm and 0.55cm]
+      \node[box] (sensor) {Smart-home sensors\\timestamp, sensor ID, value};
+      \node[box,right=of sensor] (pre) {Preprocessing\\1 s sample-and-hold\\5-sample rolling max};
+      \node[box,right=of pre] (binary) {Binary states\\$\boldsymbol{x}_t\in\{0,1\}^{34}$\\run-length compression};
+      \node[box,right=of binary] (rep) {Representative states\\shared table ($K=10$)\\exact / Hamming ($h=2$)};
+      \node[box,below=of rep] (band) {Time-band STNs\\Morning / Daytime\\Night / Midnight};
+      \node[box,left=of band] (json) {STN JSON\\nodes: sensors, duration\\edges: transition probability};
+      \node[box,left=of json] (llm) {LLM interpretation\\prompt + one time-band JSON};
+      \node[box,left=of llm] (out) {Sequence pattern\\+ ADL labels + rationale\\merge by state sequence};
+      \draw[flow] (sensor)--(pre); \draw[flow] (pre)--(binary);
+      \draw[flow] (binary)--(rep); \draw[flow] (rep)--(band);
+      \draw[flow] (band)--(json); \draw[flow] (json)--(llm); \draw[flow] (llm)--(out);
+    \end{tikzpicture}%
+    }
+    \caption{Arubaにおける提案Fullパイプライン．上段を左から右へ，下段を右から左へ読む．34個のセンサ列と代表状態表は全時間帯で共通であり，遷移集計とLLM入力を時間帯別に分ける．評価処理は含めない．}
+    \Description{Eight boxes follow sensor events through preprocessing, 34-dimensional binary vectors, a common representative-state table, four time-band networks, STN JSON, LLM interpretation, and sequence patterns with ADL labels and rationales.}
+    \label{fig:architecture}
+\end{figure}
+
+\section{システムアーキテクチャの全体像}
+図\ref{fig:architecture}の処理を，前処理，代表状態への写像，STN構築，LLMによる候補抽出の順に説明する．
+
+
+\section{データの前処理}
+本研究では，単身住宅の日常生活を記録した注釈付きのCASAS Arubaデータセットを対象とする\cite{cook2013casas,casasArubaDataset}．
+センサログは，発火タイミングが不揃いであり，そのままでは家全体の状態として扱うことが困難である．そこで，以下の手順でデータの整形を行う．
+
+今回のAruba評価では，物理センサ34個を個別特徴量として保持し，
+Bedroom\_M001のように設定ファイルの場所情報とセンサIDを併記する．
+内訳はM001--M031の31個とD001，D002，D004の3個であり，部屋単位には集約しない．
+列順は変換後のセンサ名の辞書順で固定し，代表状態表のヘッダに保存する．
+続いて，環境内に存在する全センサの反応状態（ON/OFFや検知/非検知など）を，1秒ごとに$0$または$1$の二値ベクトル（$0/1$ベクトル）として展開し，ある時刻における家全体の状態を定義する．
+各イベントはその時刻以上の最初の1秒サンプルから反映し，次のイベントまで値を保持する（初期値は0）．
+次に，現在を含む過去5サンプルの最大値を各列へ適用して短いOFFを平滑化する．すなわち，生の二値値を$b_{t,j}$とすると，$x_{t,j}=\max_{u=0,\ldots,4}b_{t-u,j}$である（開始端では存在するサンプルだけを使う）．
+最後に，同じセンサ状態ベクトルが連続している期間を1つの状態区間としてまとめ，各状態の滞在時間を算出することで，時間方向のデータ圧縮を行う．
+
+\section{代表状態検出と代表状態へのマッピング}
+二値状態の組合せはセンサ数に対して指数的に増えるため，観測された状態を少数の代表状態へまとめる．
+
+本手法では，パターン生成用の学習期間における圧縮後の出現回数が多い上位$K$個の状態ベクトルを「代表状態」として採用し，それぞれに「状態1」「状態2」といった一意のラベルを付与する．
+その後，頻度が低く代表状態に選ばれなかった残りの各時刻の状態ベクトルに対して，代表状態群とのハミング距離（ベクトルの非一致要素数）を計算する．
+完全一致する代表状態があればその状態へ割り当て，完全一致がない場合は，最小ハミング距離が閾値$h$以下である最も近い代表状態へ割り当てる．閾値を満たす代表状態がない場合は，いずれの代表状態にも属さない\textit{Other}という状態としてマッピングする．
+最小距離が同じ場合は代表状態表で先に現れる状態を採用する．
+これにより，データのノイズや微小な変動を吸収し，家全体の状況を少数のマクロな代表状態で表現することが可能となる．代表状態表は学習期間だけから作成して固定し，後続期間にも同じ写像を適用する．Arubaでは後述の感度分析で$K=10,h=2$を選定し，合成ログでは別途固定した条件を用いる．
+
+\section{状態遷移ネットワークの構築}
+マッピングされた代表状態の時系列データをもとに，代表状態間の遷移関係をモデル化する．
+居住者の生活パターンは時間帯によって大きく変化するため，データをMorning（6--10時），Daytime（10--18時），Night（18--24時），Midnight（0--6時）の各時間帯に分割して処理を行う．
+これらは開始を含み終了を含まない区間である．34次元の列定義と代表状態表は全時間帯で共通である．評価6では生成用14日間の全時間帯から一度だけ代表状態を選ぶ．時間帯別に状態を再学習したり，状態IDを振り直したりはしない．
+時間帯ごとに，ある代表状態から別の代表状態へ遷移した回数を集計し，各代表状態間の遷移確率（エッジの重み）を計算する．
+写像後の連続同一状態を除いた列について，時間帯$m$の隣接対の回数を$N_m(i,j)$とし，$p_m(j\mid i)=N_m(i,j)/\sum_v N_m(i,v)$を用いる．
+
+
+これを1次マルコフ連鎖モデルとして表現し，ノード（代表状態）とエッジ（遷移確率）からなる状態遷移ネットワークを構築する．ノードには活性センサと1日当たりの平均滞在時間を付与する．
+構築されたネットワーク構造は，後続のLLMで処理しやすいようJSON形式に変換して出力する．
+
+\section{LLMを用いたパターン検出}
+構築された状態遷移ネットワークをLLMに入力し，統計的な系列パターンに対する生活行動としての解釈候補を生成する．
+LLMは入力データに基づかない解釈も生成し得るため，センサ構成，滞在時間，遷移確率，時間帯に基づく候補を求める．以下はFullパイプラインで用いた指示であり，Strictの共通条件とは区別する（第\ref{sec:strict}節）．指示だけで遵守や根拠の忠実性を保証するものではない．
+
+\begin{itemize}
+    \item \textbf{遷移確率の重点化}: 遷移確率が20\%以上のエッジを中心に候補系列を検討する．20\%は硬い除外閾値ではなく，それ未満のエッジを含む系列も，他の入力情報から生活行動として自然に説明できる場合は候補になり得る．
+    \item \textbf{パターン長制限}: 候補空間を限定するため，抽出する系列の長さを2--4状態とする．
+    \item \textbf{機械的な反復の除外}: 自己遷移のみの系列や，$A\!\rightarrow\!B\!\rightarrow\!A\!\rightarrow\!B$のような機械的な交互反復を除外する．一方，$B$がトイレ，浴室，玄関，キッチンなどの明確な目的地である$A\!\rightarrow\!B\!\rightarrow\!A$は，生活行動として説明できる場合に限り許容する．
+    \item \textbf{生活文脈と根拠の確認}: センサ構成，滞在時間，遷移確率，時間帯のいずれからも生活行動として説明できない系列を除外する．活性センサが空の状態は単独で意味を断定せず，前後の具体的な状態と合わせて解釈する．
+\end{itemize}
+
+これらの指示の下で，生活行動として説明できる候補系列を抽出させる．各パターンにはSleep，Wake-up，Meal，Relax，Outing，Hygiene，Toileting，Housework，Work，Otherから1つ以上を選んだADL集合，パターン名，解釈根拠を付与させる．ADL集合は付与カテゴリを機械評価するために用い，根拠には入力中の活性センサ，滞在時間，遷移確率，時間帯との対応を記述させる．
+さらに，本手法では前段で分割した各時間帯のネットワークごとにLLMによる推論を独立して実行する．最終的に，全時間帯から検出された結果を集約し，同じ状態系列を1つにまとめながら時間帯ごとのパターン名，ADL系列ラベル，および解釈の根拠を保持する．
+
+本稿の解釈可能性は，モデル内部の推論過程の可視化ではなく，入力要約と生成根拠を照合できることを指す．ADL集合整合性は付与カテゴリの対応を定量化するが，名前や自然言語根拠の正しさを直接検証しない．
+
+\section{センサeventから解釈までの具体例}
+\label{sec:worked-example}
+保存済みのAruba $K=10,h=2$，14日生成，Sol Full run 1のP002を例とする．
+\textbf{event列だけは前処理を示す説明用の構成例}であり，実測エピソードを再現したものではない．状態表，遷移確率，P002の出力は保存成果物から取得した．
+全センサが0の初期状態から，Morning内で07:00:00にM019 ON，07:00:10にM015 ON，07:00:20にM019 OFF，07:00:30にM015 OFFが発生し，他のeventはないとする．
+設定上の名称はそれぞれ\texttt{Kitchen\_M019}と\texttt{Kitchen\_M015}であり，機器の用途や具体的な調理動作は仮定しない．
+
+34次元の保存列順ではM015が第14成分，M019が第18成分である．$e_j$を第$j$成分だけが1の34次元ベクトルとすると，平滑化後の対応は表\ref{tab:worked-vector}となる．
+例えば両方がONの$x_t=e_{14}+e_{18}=[0,\ldots,1,0,0,0,1,\ldots,0]$は，保存された状態3と完全一致する．M001，M002，D001を含む他の32成分は0である．
+\begin{table}[htbp]
+\centering\small
+\caption{説明用event列の34次元ベクトルと実際の代表状態表との対応．OFFは過去5サンプル窓からONが消えた時点で反映される．}
+\label{tab:worked-vector}
+\begin{tabular}{lll}
+\toprule
+変化時刻 & 平滑化後の$x_t$ & 完全一致先\\
+\midrule
+07:00:00 & $e_{18}$ & 状態7\\
+07:00:10 & $e_{14}+e_{18}$ & 状態3\\
+07:00:24 & $e_{14}$ & 状態9\\
+07:00:34 & $\boldsymbol{0}$ & 状態1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+最初のON event以降の説明用の列は$7\rightarrow3\rightarrow9\rightarrow1$となる．
+一方，保存済みMorning STNの確率は，生成用14日間の集計値であり，この4 eventから計算した値ではない．
+対応する3エッジの\texttt{probability}は順に0.387，0.284，0.443である．
+STN JSONでは，例えばノードが\texttt{state\_id: 状態3}，\texttt{active\_sensors: [Kitchen\_M015, Kitchen\_M019]}を持ち，エッジが\texttt{from: 状態7, to: 状態3, probability: 0.387}を持つ．
+実ファイルには滞在時間の属性\path{avg_duration_minutes_per_day}も含む．
+
+このSTNを入力した保存済みP002は，\texttt{sequence}に上記4状態を持ち，\path{time_band_interpretations}のMorning要素に，名前「キッチン内での朝食準備と退出」，\texttt{ADL系列ラベル: [Meal]}を保存している．
+根拠は，2個のキッチンセンサの反応と上記3確率から，キッチン内での移動・準備後の退出と解釈する内容である（要約）．
+これはLLMによる仮説であり，朝食や退出の直接観測，あるいはADL正解を示すものではない．
+また，エッジを連結した候補が同じ4状態の実測エピソードとして存在するとは限らない．
+出力キーの「系列」は状態列を指し，ADLラベルは後段の評価では順序なしの集合として扱う．成果物の特定方法は付録\ref{app:reproducibility}に示す．

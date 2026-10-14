@@ -15,6 +15,7 @@
 | 設定・既定値 | [設定の注意](../docs/architecture/code_inventory.md#共通設定の注意) → [default.yaml](../configs/default.yaml) → [config.py](../src/behavior_pattern_mining/config.py) → [experiment_config.py](../experiment_config.py)。全CLIに伝播するとは限らない | [test_core_logic.py](../tests/test_core_logic.py) |
 | 成果物・再現手順 | [artifact_policy](../docs/operations/artifact_policy.md)、[experiment_reproduction](../docs/operations/experiment_reproduction.md)、[paper_parameters](../docs/research/paper_parameters.md) | 対象producer/consumerのテスト |
 | 人向け結果閲覧・論文執筆 | [引継ぎ](RESULTS_AND_WRITING.md) → [人向け入口](../docs/research/README.md)、[catalog](../docs/research/result_catalog.json)、[viewer](../support/research_browser.py)、[HTML](../assets/research_browser.html) | [test_research_browser.py](../tests/test_research_browser.py)、`python3 support/research_browser.py --check` |
+| 修士論文の本文・組版 | [修論README](../卒論_修論テンプレート/README.md) → [main.tex](../卒論_修論テンプレート/main.tex)と章別TeX。最新日本語論文を移植、A4・12pt・元テンプレートの書式を維持 | READMEのpLaTeX＋pBibTeX＋dvipdfmxビルド、引用・参照・図表の確認。研究実験は不要 |
 | Hestia・合成データ接続 | 評価9ルート → 必要時 [hestia_dataset_integration](../docs/integrations/hestia_dataset_integration.md)。`Hestia/` は親Git管理外の独立repo、通常探索に含めない | 評価9ルート |
 | SwitchBot実宅ログ | 評価10ルート → [switchbot_logger](../docs/integrations/switchbot_logger.md)。`data/switchbot/` と派生成果物はGit管理外 | 評価10ルート |
 

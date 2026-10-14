@@ -1,0 +1,196 @@
+%#! platex main.tex
+\documentclass[a4paper,12pt]{jreport}
+\usepackage{jgraduate}          % 卒論・修論用スタイル
+
+%% 索引作成
+%\usepackage{makeidx}
+% dvipdfmxを使用しない場合はオプションを変更すること
+\usepackage[dvipdfmx]{graphicx}
+% 数字付きリストでラベルを使う
+\usepackage{enumerate}
+% 数学記号など
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\emergencystretch}{1em}
+% 段落の先頭・末尾の1行だけが別ページへ送られるのを防ぐ。
+\clubpenalty=10000
+\widowpenalty=10000
+% ACM専用の図説明はソース内に保持する。
+\newcommand{\Description}[1]{}
+% URLをいい感じにする
+\usepackage{xurl}
+\usepackage{cite}
+% captionの文字の大きさ設定
+\usepackage[font=footnotesize]{caption}
+
+%------------------------------
+% 余白設定
+%------------------------------
+\usepackage[left=27mm,right=27mm,top=45mm,bottom=45mm,%
+ headheight=5mm,headsep=10mm,%
+ footskip=12mm%
+ ]{geometry}
+
+%------------------------------
+% hyperref
+%  日本語の文字コード設定が分からない人はコメントアウトすること．
+%------------------------------
+% PDF化したときにしおりが作成され，図表へのジャンプも可能となる．
+\usepackage{atbegshi}
+% Mac/Linuxの場合
+%   ※Ubuntuの場合はEUC-UCS2を自分で入れないとダメ．
+% 日本語PDFしおりはhyperref読込後のpxjahyperで設定する。
+%% Winの場合
+%\AtBeginShipoutFirst{\special{pdf:tounicode 90ms-RKSJ-UCS2}}
+% 以下は共通
+\usepackage[dvipdfmx,bookmarks,bookmarksnumbered,hypertexnames=false,%
+ hidelinks,% 目次やリンクテキストの周囲の赤枠を消す
+ bookmarksopen=false,pdfstartview={FitH},%
+ bookmarkstype=toc,%
+ setpagesize=false,%
+]{hyperref}
+\usepackage{pxjahyper}
+\hypersetup{pdfauthor={福田 航},%
+ pdftitle={状態遷移ネットワークと大規模言語モデルによる長期スマートホームログからの生活行動系列候補の抽出と解釈}}
+
+%----------------------------------------------------------------------
+% 設定
+%----------------------------------------------------------------------
+% 目次の深さはsubsubsectionまで
+\setcounter{tocdepth}{3}
+
+% 基準となる図の幅
+\newlength\figurewidth
+\setlength{\figurewidth}{0.8\textwidth}
+% 縦に並べた図の間の基準となるスペース
+\newlength\figuresep
+\setlength{\figuresep}{0.8\floatsep}
+
+%----------------------------------------------------------------------
+% 文書基本情報
+%----------------------------------------------------------------------
+\newcommand{\repofile}[2]{\href{https://github.com/wa451/research_master/blob/f449aa500aa423f2da5c410bc4bfac1bf5237bf2/#1}{#2}}
+\newcommand{\FullSolDirectFOne}{0.645\pm0.042}
+\newcommand{\FullSolProposedFOne}{0.784\pm0.077}
+\newcommand{\FullFableDirectFOne}{0.602\pm0.031}
+\newcommand{\FullFableProposedFOne}{0.770\pm0.043}
+\newcommand{\StrictSolDirectFOne}{0.662\pm0.074}
+\newcommand{\StrictSolProposedFOne}{0.864\pm0.031}
+\newcommand{\StrictFableDirectFOne}{0.586\pm0.072}
+\newcommand{\StrictFableProposedFOne}{0.759\pm0.055}
+
+% タイトル
+\title{\LARGE 状態遷移ネットワークと大規模言語モデルによる\\
+長期スマートホームログからの\\
+生活行動系列候補の抽出と解釈}
+
+% 著者
+\author{福田 航}
+
+% 所属
+% 学部
+%\university{九州大学}
+%\department{工学部}
+%\major{電気情報工学科}
+%% 修士・博士
+\university{九州大学大学院}
+\department{システム情報科学府}
+\course{修士課程}
+\major{情報理工学専攻}
+\submajor{}
+
+% 提出日
+% 提出期限: 2027年2月15日（ユーザー指定）。
+\date{令和9年2月15日}
+
+%% 書いている途中では以下のようにしておくと一部だけをタイプセットできる
+%\includeonly{intro}
+
+%======================================================================
+% テキスト開始
+%======================================================================
+\begin{document}
+% 表紙
+\maketitle
+% 表紙はページ番号を出力しない
+\thispagestyle{empty}
+
+%----------------------------------------------------------------------
+% 概要
+%----------------------------------------------------------------------
+\begin{abstract}
+% 最新稿の概要全文を1ページに収めるため、概要内だけ文字サイズを調整する。
+\small
+長期スマートホームセンサログをLLMで解釈する際，
+時系列をどのような入力表現へ要約するかが重要となる．
+本研究では，センサ状態を代表状態へ写像し，時間帯別の状態遷移
+ネットワーク（STN）へ要約した後，大規模言語モデル（LLM）に
+生活行動系列，日常生活動作（ADL）のラベル集合，解釈根拠を生成させる手法を提案する．
+CASAS Arubaにおいて生成・条件選定・testの期間を分離し，
+GPT-5.6 SolとClaude Fable 5（fable5）で評価した．
+処理系全体を比較するFullと，入力表現の寄与を調べるStrictを分ける．
+Fullの平均ADL集合F1の改善量は，Solで0.139，fable5で0.169であった．
+共通プロンプト・出力形式によるStrict比較のADL集合F1は，
+SolでLLM-onlyの$\StrictSolDirectFOne$に対して提案手法が$\StrictSolProposedFOne$，
+fable5で$\StrictFableDirectFOne$に対して$\StrictFableProposedFOne$であった．
+さらに，パラメータ・頻度依存性，Hestiaによる制御された合成環境での系列回収，
+正解ADLのないSwitchBot実宅ログでの将来再出現を調べた．
+合成ログでは多くの条件で頻度法を下回り，実宅ではfable5の再出現率が高く，
+Arubaの解釈整合性におけるモデル順位は一様に維持されなかった．
+保存済み結果では，代表状態時系列を直接入力する場合に比べ，
+STNとして構造化した入力は両モデルで候補選択とADL付与を合わせた集合整合性の改善を示した．
+ただし，固定系列へのラベル付与の改善，根拠文の忠実性，
+別住宅への汎化を示す結果ではない．
+\end{abstract}
+
+%----------------------------------------------------------------------
+% 目次のページ番号は1から
+\setcounter{page}{0}
+% 目次
+\tableofcontents
+
+% 本文のページ番号はアラビア数字
+\pagenumbering{arabic}
+
+%======================================================================
+% 本文ここから
+%======================================================================
+
+% 章ごとのファイルを読み込む
+% YaTeXなら各ファイルを読み込む行でC-c gでジャンプできる
+\include{intro} % 1章
+\include{research} % 2章
+\include{proposal} % 3章
+\include{experiment} % 4章
+\include{analysis} % 5章
+\include{conclu}
+
+% 謝辞
+\include{ack}
+
+%----------------------------------------------------------------------
+% 参考文献
+%----------------------------------------------------------------------
+\bibliographystyle{sieicej}
+\bibliography{bib/my}
+% 書き終えたら，↑の2行をコメントアウトして，BibTeXが生成したmain.bbl
+% をref.texという名前に変更して
+% ↓を有効化するとよい．必要があれば手動で修正する．
+%\include{ref}
+
+%----------------------------------------------------------------------
+% 発表文献
+%----------------------------------------------------------------------
+% \include{public}
+
+\appendix
+\include{appendix}
+
+\end{document}

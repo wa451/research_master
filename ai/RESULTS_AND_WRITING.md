@@ -6,6 +6,7 @@
 
 ## 作業の範囲と入口
 
+- 修論の執筆先（2026-10-14、ユーザー指定）: [修論README](../卒論_修論テンプレート/README.md) → [main.tex](../卒論_修論テンプレート/main.tex)と6章・付録。最新の日本語論文から内容・数値・引用・助成謝辞を移し、元のA4・12pt・表紙/章/余白を維持。情報理工学専攻・コースなし、提出期限2027-02-15。`iot2026_submission_ja/main_ja.tex`は移植元として保持。
 - ユーザー方針: `state/`・`artifacts/` の整理は優先しない。既存評価結果を削除せず、人が全体像・結果を読み、考察・論文執筆へ進める導線を整える。
 - 人向け正本: [入口](../docs/research/README.md) → [評価結果の読み方](../docs/research/results_guide.md)、[考察メモ](../docs/research/discussion_notes.md)、[執筆作業表](../docs/research/manuscript_plan.md)。考察は観測・仮説・追加確認を分けてあり、最終論文ではない。
 - 資料追加・変更: [result_catalog.json](../docs/research/result_catalog.json) の `items`（既存MD・表示列・定義文書）と `resources`（明示許可するmetadata）。22資料の確認時点はcatalogの `checked_on`。
