@@ -1,5 +1,5 @@
-\documentclass[sigconf,anonymous]{acmart}
-\setkeys{acmart.cls}{balance=false}
+% 修士論文の日本語稿は1段組で作成する。
+\documentclass[manuscript,anonymous]{acmart}
 
 % 日本語確認稿は LuaLaTeX を想定する。英訳時にはこの条件分岐を削除する。
 \usepackage{iftex}
@@ -25,7 +25,6 @@
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{xurl}
-\usepackage{stfloats}
 \setlength{\emergencystretch}{1em}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
@@ -206,8 +205,9 @@ Peña-Cáceresらは，スマートホームにおける自律システムの説
 
 \section{提案手法}
 本章では，図\ref{fig:architecture}に示す，センサログを家全体の代表状態へ写像し，LLMで生活行動としての解釈候補を伴う系列を抽出する手法を述べる．
-\begin{figure*}[t]
+\begin{figure}[t]
     \centering
+    \resizebox{\linewidth}{!}{%
     \begin{tikzpicture}[
       box/.style={draw,rounded corners=2pt,align=center,text width=3.45cm,
         minimum height=1.25cm,inner sep=5pt,font=\small},
@@ -223,11 +223,12 @@ Peña-Cáceresらは，スマートホームにおける自律システムの説
       \draw[flow] (sensor)--(pre); \draw[flow] (pre)--(binary);
       \draw[flow] (binary)--(rep); \draw[flow] (rep)--(band);
       \draw[flow] (band)--(json); \draw[flow] (json)--(llm); \draw[flow] (llm)--(out);
-    \end{tikzpicture}
+    \end{tikzpicture}%
+    }
     \caption{Arubaにおける提案Fullパイプライン．上段を左から右へ，下段を右から左へ読む．34個のセンサ列と代表状態表は全時間帯で共通であり，遷移集計とLLM入力を時間帯別に分ける．評価処理は含めない．}
     \Description{Eight boxes follow sensor events through preprocessing, 34-dimensional binary vectors, a common representative-state table, four time-band networks, STN JSON, LLM interpretation, and sequence patterns with ADL labels and rationales.}
     \label{fig:architecture}
-\end{figure*}
+\end{figure}
 
 \subsection{システムアーキテクチャの全体像}
 図\ref{fig:architecture}の処理を，前処理，代表状態への写像，STN構築，LLMによる候補抽出の順に説明する．
@@ -615,7 +616,7 @@ Fullの結果だけからSTN入力表現単独の効果を導かない．
 提案手法の平均抽出数は両モデルでLLM-onlyより少なかった．
 候補集合が異なるため，この差は候補選択とADL付与を合わせた整合性の差である．
 
-\begin{table*}[!tb]
+\begin{table}[!tb]
   % RESULT_SLOT: eval6_full; replace only with the same verified track.
   \caption{評価6 Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
   \label{tab:adl-comparison}
@@ -632,7 +633,7 @@ Fullの結果だけからSTN入力表現単独の効果を導かない．
     fable5 & 提案手法 & 18.6/18.4 & $0.792\pm0.042$ & $0.802\pm0.045$ & $\FullFableProposedFOne$ \\
     \bottomrule
   \end{tabular}
-\end{table*}
+\end{table}
 
 \subsubsection{補助分析：パターン品質と断片化}
 % RESULT_SLOT: eval5_quality_reviewer_fixed; N/A excludes no-comparable-pair runs.
@@ -646,7 +647,7 @@ Transitionは有用数30件で提案手法より多く，率と絶対数の順�
 すなわちN/A (no comparable pairs)であり，有効runは0，N/Aは5 runである．
 比較可能対があるRule-M/Sの断片化率0とは区別する．
 
-\begin{table*}[!tb]
+\begin{table}[!tb]
   \caption{評価5：修正版仕様のパターン品質．提案手法は5 runの平均$\pm$標本標準偏差，その他は1回（両モデルで同値）．件数は出力数/評価可能数の平均．提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run．}
   \label{tab:quality}
   \centering
@@ -667,7 +668,7 @@ Transitionは有用数30件で提案手法より多く，率と絶対数の順�
     提案手法 (fable5) & 22.0/21.8 & 15.8 & 0 & $0.725\pm0.052$ & N/A & $0.101\pm0.017$ \\
     \bottomrule
   \end{tabular}
-\end{table*}
+\end{table}
 
 \subsection{Strict Ablation：STN入力表現の寄与}
 \label{sec:strict}
@@ -690,7 +691,7 @@ $s_d$はrun差の標本標準偏差である．差の独立性と近似正規性
 RQ2について，現行実装の下で入力をSTNへ構造化する寄与が示唆されるが，
 特定のSTN要素や固定された個々の系列へのラベル付与だけの因果効果は分離しない．
 
-\begin{table*}[!tb]
+\begin{table}[!tb]
   % RESULT_SLOT: eval6_strict; replace only with the same verified track.
   \caption{評価6 Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
   \label{tab:adl-strict}
@@ -707,7 +708,7 @@ RQ2について，現行実装の下で入力をSTNへ構造化する寄与が�
     fable5 & 提案手法 & 28.0/28.0 & $0.798\pm0.050$ & $0.782\pm0.048$ & $\StrictFableProposedFOne$ \\
     \bottomrule
   \end{tabular}
-\end{table*}
+\end{table}
 
 \subsection{パラメータ・頻度依存性}
 \label{sec:parameter-frequency}
@@ -762,7 +763,7 @@ Low，Middle，Highの3帯へ分割する（within-method frequency stratificati
 ただし，例えばSolのLowはLLM-onlyが1--40回，提案手法が0--544回であり，
 同じ絶対頻度で調整した優位性は示していない．
 
-\begin{table*}[!tb]
+\begin{table}[!tb]
   \caption{評価8：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}
   \label{tab:frequency}
   \centering\small
@@ -788,7 +789,7 @@ Low，Middle，Highの3帯へ分割する（within-method frequency stratificati
     fable5 & 提案手法 & High & $6.000\pm0.707$ & 2447--30399 & $0.923\pm0.025$ \\
     \bottomrule
   \end{tabular}
-\end{table*}
+\end{table}
 
 \subsection{合成環境の頑健性と実宅の将来再出現}
 \label{sec:robustness}
@@ -805,7 +806,7 @@ Hestiaはcontrolled synthetic robustness evaluationとして位置付ける．
 14日条件のtestでOtherへ写像された時間割合は条件平均で0.205--0.745であり，
 代表状態化の段階にも情報損失が残る．
 
-\begin{table*}[!tb]
+\begin{table}[!tb]
   \caption{評価9：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}
   \label{tab:hestia}
   \label{tab:hestia-duration}
@@ -829,7 +830,7 @@ Hestiaはcontrolled synthetic robustness evaluationとして位置付ける．
     28日 (overall) & $0.226\pm0.001$ & $0.066\pm0.011$ & $0.051\pm0.012$ & $0.204\pm0.048$ & $0.390\pm0.042$ \\
     \bottomrule
   \end{tabular}
-\end{table*}
+\end{table}
 
 表\ref{tab:hestia-duration}下段に6条件の期間別overallを示す．
 提案手法の系列F1はSolでは7日，fable5では14日で最大となり，
@@ -853,7 +854,7 @@ FRRと日単位再現率のSol平均は4 runに対する値であり，
 抽出数の5 run平均とは分母が異なる．
 この差をADL解釈能力の差と直接結び付けることはできない．
 
-\begin{table*}[!tb]
+\begin{table}[!tb]
   \caption{評価10：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}
   \label{tab:home-recurrence}
   \centering
@@ -867,7 +868,7 @@ FRRと日単位再現率のSol平均は4 runに対する値であり，
     fable5 & $9.400\pm0.894$ & 5 & $0.389\pm0.089$ & $0.249\pm0.063$ \\
     \bottomrule
   \end{tabular}
-\end{table*}
+\end{table}
 
 \subsection{説明評価：測定範囲と未完了項目}
 \label{sec:explanation}
