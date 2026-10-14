@@ -15,9 +15,16 @@
 ```sh
 latexmk -xelatex -interaction=nonstopmode -halt-on-error -no-shell-escape -outdir=build main_ja.tex
 cp build/main_ja.pdf main_ja.pdf
+latexmk -c -bibtex-cond1 -outdir=build main_ja.tex
 ```
 
 既存のLuaLaTeX用分岐も維持していますが、今回の検証はXeLaTeXのみです。別環境では日本語フォントとTeX依存パッケージが必要です。ビルドは評価や生成処理を呼びません。
+
+## 論文ファイルの整理
+
+2026-10-14に、原稿と過去の査読版に付随する再生成可能なビルド補助ファイル（`.aux`、`.log`、`.bbl`、`.blg`、`.fls`、`.fdb_latexmk`、`.out`、`.xdv`）、PDF確認用PNG、図のPNGプレビュー、`.DS_Store`を削除しました。原稿の`.tex`と`.pdf`は内容を変えず保持しています。上記の最後のコマンドは、PDF保存後に`build/`内の補助ファイルを削除します。
+
+`references.bib`は参考文献の再生成に必要です。英語稿・旧査読稿が使う`img/`内のPDF・EPS画像、図の再生成スクリプト、執筆・出典・TODOの記録も保持します。`.bbl`はBibTeXで再生成できるため保存不要です。
 
 ## 検証結果と投稿制約
 
