@@ -49,6 +49,23 @@ latexmk -c -bibtex-cond1 -outdir="$thesis_build_dir" main.tex
 
 元のスタイル・余白・表紙・ビルド設定、助成謝辞、付録A、参考文献ファイル、および`iot2026_submission_ja/`の原稿・PDF・参考文献・画像は今回変更していません。STN境界処理と生成時入力の証跡、全行動の網羅性、名称・根拠の人手評価などは未解決であり、保存数値を修正後の確定性能とはしません。必要な追加検証は[レビュー報告の優先順位](../docs/research/thesis_story_review_2026-10-14.md#6-追加で改善すべき点)を参照してください。
 
+## 箇条書き版
+
+2026-10-18に、文章版（commit `8d7c9fc`）を基に[箇条書き版PDF](main_bullets.pdf)と[編集用ソース](main_bullets.tex)を別ファイルで作成しました。概要・6章・謝辞・両付録の説明を、原則として一つの論点ごとの項目へ分けています。既存のRQ・比較手法等のリストを保持し、468項目を追加しました。数式のみの部分は直前の説明項目に含めています。
+
+全ての説明内容・限定条件・引用を保持し、10表・構成図・表示数式と、本文に現れる数値の並びが一致することを確認しました。研究結果の再計算や追加実験は行っていません。参考文献は共通の`bib/my.bib`を使います。文章版の原稿・PDF・章別ソースは変更していません。箇条書き版はこの時点の独立した原稿であり、その後の文章版との自動同期は行いません。
+
+A4・12pt・1段組・元の余白を引き継ぎ、箇条書き用に行間・項目間隔・折り返しと、表紙・概要の配置を調整しました。PDFは58ページで、全ページを描画確認済みです。未解決の引用・参照、コンパイルエラー、Overfull hbox/vboxはありません。元と同じ`caption`の独自クラスに関する警告は残ります。原稿で明示されているSTN境界等の未解決事項も保持しています。
+
+このディレクトリ内で以下を実行すると、箇条書き版だけを再ビルドできます。
+
+```sh
+bullet_build_dir="$(mktemp -d "${TMPDIR:-/tmp}/master-thesis-bullets.XXXXXX")"
+latexmk -interaction=nonstopmode -halt-on-error -no-shell-escape -outdir="$bullet_build_dir" main_bullets.tex
+cp "$bullet_build_dir/main_bullets.pdf" main_bullets.pdf
+latexmk -c -bibtex-cond1 -outdir="$bullet_build_dir" main_bullets.tex
+```
+
 ## Copyright, License
 
 Copyright (c) 2015-2020, Shigemi ISHIDA
