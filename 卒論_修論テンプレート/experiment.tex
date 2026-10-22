@@ -4,31 +4,35 @@
 
 \section{リサーチクエスチョンと評価プロトコル}
 \label{sec:protocol}
-RQ1は出力候補の選択とADL付与を合わせた処理系の比較，RQ2は共通条件下の入力表現の比較である．
-RQ3(a)はAruba内の条件依存性，RQ3(b)は合成環境の正解系列回収，RQ3(c)は実宅の将来再出現を調べる．表\ref{tab:rq-evaluation-map}に
-リポジトリの評価番号との対応を示す．
+\RevisionText{RQ1はSTN入力と時刻順系列の直接入力を，FullとStrictの二つの条件で比較する．
+どちらも，候補選択とADL付与を合わせたADL集合整合性を測る．
+RQ2はArubaの代表状態化条件と相対頻度による違い，RQ3(a)は合成環境の正解系列回収，
+RQ3(b)は同一実宅の将来再出現を調べる．
+表\ref{tab:rq-evaluation-map}にリポジトリの評価番号との対応を示す．}
 評価5の品質・断片化診断は主要RQとは区別し，付録\ref{app:quality}に示す．
 旧評価1--3の系列一致，評価4のADL区間検出も異なる指標であり，
 今回のADL集合F1へ混在させない．
 
 \begin{table}[t]
-  \caption{RQとリポジトリの評価番号・主張の範囲}
+  \caption{\RevisionText{RQと評価番号・測定する内容の対応}}
   \label{tab:rq-evaluation-map}
   \centering
+  {\color{revisiongreen}
   \begin{adjustbox}{max width=\linewidth}
   \begin{tabular}{@{}llp{0.49\columnwidth}@{}}
     \toprule
-    区分 & 評価番号 & 評価内容 \\
+    問い & 評価番号 & 測定する内容 \\
     \midrule
-    RQ1 & 6 Full & パイプライン全体のADL集合整合性 \\
-    RQ2 & 6 Strict & 共通条件下のSTN入力表現の寄与 \\
-    RQ3(a) & 7・8 & validation条件選定・相対頻度依存性 \\
-    RQ3(b) & 9 & canonical正解系列の回収 \\
-    RQ3(c) & 10 & 同一実宅の将来期間での再出現 \\
+    RQ1 & 6 Full & 手法ごとの指示・処理を含むADL集合整合性 \\
+    RQ1 & 6 Strict & 共通の指示・出力処理でのADL集合整合性 \\
+    RQ2 & 7 & 代表状態化条件による違い・validationでの条件選定 \\
+    RQ2 & 8 & 候補の相対頻度と整合性の関係（事後分析） \\
+    RQ3(a) & 9 & 正解系列の回収・合成環境や学習期間による違い \\
+    RQ3(b) & 10 & 同一実宅の将来期間での再出現 \\
     付録B & 5 & 別生成条件の出力集合の品質診断 \\
     \bottomrule
   \end{tabular}
-  \end{adjustbox}
+  \end{adjustbox}}
 \end{table}
 
 ArubaのLLM比較は各5 runの平均と標本標準偏差を報告し，
@@ -43,7 +47,8 @@ ArubaのLLM比較は各5 runの平均と標本標準偏差を報告し，
 以下の主張は採用した成果物と評価条件の範囲に限り，投稿用の確定性能とはしない．
 共通STNの境界処理に関する監査では保存入力と修正候補に差があり，生成時の完全な送信要求も復元できていない．
 したがって，保存結果の整合性比較と，境界処理を含む提案手法の妥当性が確定した性能を区別する．
-本章では指標を定義した後，validationの条件選定を先に示し，固定条件でのtest比較へ進む．
+\RevisionText{結果は実験の流れに沿って，RQ2のvalidation条件選定，選定条件を固定したRQ1のFull・Strict比較，
+RQ2の頻度の事後分析，RQ3の合成ログ・実宅ログの順に示す．}
 
 
 \section{データセットと実験条件}
@@ -226,7 +231,7 @@ ADLの順序や個々の活動の境界も評価しないため，「生活行�
 同時に生成したパターン名の妥当性，根拠文の事実忠実性，利用者にとっての有用性は測定していない．
 
 
-\section{RQ3(a)：validationによる条件選定}
+\section{\RevisionText{RQ2：代表状態化条件とvalidationでの条件選定}}
 \label{sec:selection}
 \label{sec:parameter-frequency}
 % RESULT_SLOT: eval7_validation; reselect before updating dependent test results.
@@ -270,12 +275,14 @@ fable5の正式な全28条件評価は確認されておらず，同モデルで
 Solの提案法で選んだ条件であるため，全手法やfable5にとって個別に最適な条件を比較したとはしない．
 この制約の下で同じ表現条件を使い，候補生成・入力形式の差を比較する．
 
-\section{RQ1：Fullによる出力集合のADL整合性比較}
+\section{\RevisionText{RQ1：STN入力によるADL集合整合性の比較}}
+\label{sec:rq1-comparison}
+\subsection{\RevisionText{Full：処理全体の比較}}
 \label{sec:full}
 評価6のFull-pipeline comparison（以下Full）は，STNを用いる提案手法と，
 同じ状態表で写像した時刻順代表状態系列を用いるLLM-onlyの処理系全体の比較である．
 両者を4時間帯に分け，系列と時間帯の組を採点し，手法別プロンプトと後処理を維持する．
-これはRQ1に対する比較であり，プロンプトや後処理も含む処理系が出力した候補集合の整合性を測る．
+\RevisionText{FullはRQ1に対する比較の一つとして，プロンプトや後処理も含む処理系が出力した候補集合の整合性を測る．}
 Fullの結果だけからSTN入力表現単独の効果を導かない．
 表\ref{tab:adl-comparison}にFullの結果を示す．
 提案手法とLLM-onlyの平均F1差はSolで0.139，fable5で0.169であった．
@@ -309,7 +316,7 @@ Fullの結果だけからSTN入力表現単独の効果を導かない．
 件数が少ないことだけを良好な抽出とせず，正解未定義による除外を含む分母と併読する．
 抽出しなかった行動の件数はこの表に含まれないため，抽出の網羅性が改善したとは結論しない．
 
-\section{RQ2：Strictによる入力表現の比較}
+\subsection{\RevisionText{Strict：共通条件下での比較}}
 \label{sec:strict}
 Strict Ablation（以下Strict）は，Fullに残るプロンプトと後処理の違いを統制し，入力表現としてのSTNの寄与を調べる比較である．モデル，入力期間，状態表，時間帯，
 共通プロンプト，5キーJSON形式，正規化・重複除去を揃え，STNと時刻順状態列を切り替える．
@@ -327,7 +334,7 @@ $s_d$はrun差の標本標準偏差である．差の独立性と近似正規性
 5 runでは仮定を確証できず，runの対応付けにも依存する．
 同一データ上の生成変動を記述するものであり，住宅・居住者への汎化や未知期間の不確実性を保証しない．
 提案手法の平均抽出数はStrictでもLLM-onlyより少なかった．
-RQ2について，現行実装の下で入力をSTNへ構造化する寄与が示唆されるが，
+\RevisionText{RQ1について，Strictでも，現行実装の下で入力をSTNへ構造化する寄与が示唆された．ただし，}
 特定のSTN要素や固定された個々の系列へのラベル付与だけの因果効果は分離しない．
 
 \begin{table}[!tb]
@@ -358,7 +365,7 @@ Strictは，固定系列をSTNあり／なしで分類する実験ではなく�
 候補選択の改善量と固定候補へのラベル付与の改善量へは分解できない．
 また，STNのグラフ構造，遷移確率，滞在時間のどれが寄与したかは個別に操作していない．
 
-\section{RQ3(a)：手法内の相対頻度による事後分析}
+\section{\RevisionText{RQ2：候補の相対頻度との関係（事後分析）}}
 \label{sec:frequency}
 % RESULT_SLOT: eval8_tertile; source statistics_20261007/table_eval8_frequency_final.csv.
 条件選定とtest比較の後に，出力した候補のどの層でADL集合整合性が高いかを診断する．
@@ -408,7 +415,7 @@ Low，Middle，Highの3帯へ分割する（within-method frequency stratificati
   \end{adjustbox}
 \end{table}
 
-\section{RQ3(b)：合成環境でのcanonical系列回収}
+\section{\RevisionText{RQ3(a)：合成環境での正解系列の回収}}
 \label{sec:robustness}
 \label{sec:hestia}
 % RESULT_SLOT: eval9_controlled_synthetic; keep duration and seed aggregation.
@@ -461,7 +468,7 @@ Hestiaでは，ADL集合の対応が高いことと正解状態系列を回収�
 系列F1や活動区間被覆率の差をそのまま意味解釈精度の差とはみなせない．
 学習期間ごとに状態表とcanonical正解が変わる点にも注意が必要である．
 
-\section{RQ3(c)：実宅での将来再出現}
+\section{\RevisionText{RQ3(b)：同一実宅での将来再出現}}
 \label{sec:home}
 % RESULT_SLOT: eval10_temporal_recurrence; revisit K/h dependency after Eval7.
 SwitchBotはreal-home temporal recurrence evaluationとして位置付ける．
