@@ -16,7 +16,12 @@
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{adjustbox}
+\usepackage{xcolor}
 \usepackage{tikz}
+% 今回の本文修正を濃い緑で表示する（推敲コメントの赤とは区別）。
+\definecolor{revisiongreen}{RGB}{0,110,55}
+\newcommand{\RevisionText}[1]{\leavevmode{\color{revisiongreen}#1}}
+
 \usetikzlibrary{arrows.meta,positioning}
 \setlength{\emergencystretch}{1em}
 % 段落の先頭・末尾の1行だけが別ページへ送られるのを防ぐ。
@@ -57,6 +62,7 @@
  setpagesize=false,%
 ]{hyperref}
 \usepackage{pxjahyper}
+\pdfstringdefDisableCommands{\def\RevisionText#1{#1}}
 \hypersetup{pdfauthor={福田 航},%
  pdftitle={状態遷移ネットワークと大規模言語モデルによる長期スマートホームログからの生活行動系列候補の抽出と解釈}}
 
