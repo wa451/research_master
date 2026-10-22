@@ -160,7 +160,7 @@
   \vspace{3pt}}
 \newcommand{\ReviewGuide}{%
  {\small\noindent
- 黒字は既存の本文，緑字は2026年10月22日に修正した本文，赤字は各項目への推敲コメントである．
+ 黒字は既存の本文，緑字は今回（第2回）の修正本文，赤字は各項目への推敲コメントである．
  「このままでよい」「説明を足す」「はっきり書く」「まとめる」「確認が必要」
  「表現を変える」「削ってもよい」の7種類と，番号（R001～R488のうち，削除した7項目は欠番）を付けた．
  各コメントでは，残す理由や，何をどう直すとよいかを説明している．
@@ -648,7 +648,7 @@ STN、LLM、説明生成という各要素を、初めて使ったことが本�
 
 % SOURCE: proposal.tex
 
-% 2026-10-22 第3章改訂。緑字は今回の本文修正、赤字は推敲コメント。
+% 2026-10-22 第2回改訂。前回の緑字を黒へ戻し、今回の修正だけを緑字で表示。
 
 \chapter{提案手法}
 
@@ -668,31 +668,31 @@ STNのノードにはセンサ状態の情報を、エッジには繰り返し�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-生成した出力は、観測した生活行動として確定したものではない。ログと活動注釈に照らして評価する候補である。
-\ReviewNote{R079}{このままでよい}{「生成した候補」と「実際に観測した行動」を分ける定義は大切です。第1章と同じ呼び方にそろえて残してください。}
+\RevisionText{LLMが生成した系列と解釈を候補として扱い、実際の出現とADLの対応を、ログと活動注釈に照らして評価する。}
+\ReviewNote{R079}{このままでよい}{生成した候補を何と照合するかを肯定形でまとめました。観測した行動との対応を調べるという範囲は保っています。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{STNに経路があるだけでは、その系列が実際に続けて現れたとは限らない。例えば、月曜日に$A\rightarrow B$、火曜日に$B\rightarrow C$が現れると、集計したSTNには$A\rightarrow B\rightarrow C$という経路ができる。しかし、どちらの日にも3状態が続けて現れたとは限らない。また、系列に付けたADLも、その順に実行したことを保証しない。}
-\ReviewNote{R080}{このままでよい}{別々の日の二つの遷移から、3状態の経路ができる例を加えました。経路と実際の連続出現を分けて読む説明として残せます。}
+\RevisionText{STNは、隣接する2状態の遷移を集計したものである。そこから得た長い系列の出現は、元の状態時系列との照合で確認する。この性質と今後の検証は、第\ref{sec:sequence-observation}節と結論で述べる。}
+\ReviewNote{R080}{このままでよい}{第3章にはSTNの性質を短く残し、曜日の例は第5章の考察へ移しました。結論には、出現時刻までたどれる構成を今後の課題として加えました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{本章では、センサログの前処理、代表状態への変換、STNの構築、LLMによる候補抽出の順に説明する。全体の流れを図\ref{fig:architecture}に示す。}
+本章では、センサログの前処理、代表状態への変換、STNの構築、LLMによる候補抽出の順に説明する。全体の流れを図\ref{fig:architecture}に示す。
 \ReviewNote{R081}{このままでよい}{全体の案内をこの項目と図にまとめ、旧3.1の重複した案内を削除しました。}
 \end{minipage}
 
 \end{itemize}
 
 \begin{figure}[htbp]
-\centering\color{revisiongreen}
+\centering\color{black}
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
-box/.style={draw=revisiongreen,rounded corners=2pt,align=center,text width=3.15cm,
-minimum height=1.45cm,inner sep=5pt,font=\small,text=revisiongreen},
-flow/.style={-{Stealth[length=2mm]},thick,draw=revisiongreen},node distance=.7cm and .5cm]
+box/.style={draw=black,rounded corners=2pt,align=center,text width=3.15cm,
+minimum height=1.45cm,inner sep=5pt,font=\small,text=black},
+flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5cm]
 \node[box] (sensor) {センサのイベント記録\\時刻・センサ名・値};
 \node[box,right=of sensor] (pre) {時刻を1秒刻みにそろえる\\必要に応じて平滑化};
 \node[box,right=of pre] (binary) {全センサの$0/1$ベクトル\\同じ状態の連続を圧縮};
@@ -704,7 +704,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=revisiongreen},node distance=.7cm
 \draw[flow] (sensor)--(pre);\draw[flow] (pre)--(binary);\draw[flow] (binary)--(rep);
 \draw[flow] (rep)--(band);\draw[flow] (band)--(input);\draw[flow] (input)--(llm);\draw[flow] (llm)--(out);
 \end{tikzpicture}}
-\caption{\RevisionText{提案手法の全体の流れ。上段を左から右へ、下段を右から左へ読む。対象ログによってセンサ数は異なるが、一つの実験内ではセンサ列と代表状態表を全時間帯で共用する。}}
+\caption{提案手法の全体の流れ。上段を左から右へ、下段を右から左へ読む。対象ログによってセンサ数は異なるが、一つの実験内ではセンサ列と代表状態表を全時間帯で共用する。}
 \label{fig:architecture}
 \end{figure}
 
@@ -714,30 +714,30 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=revisiongreen},node distance=.7cm
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{本研究では、評価の目的に応じて、活動注釈付きのCASAS Arubaデータセット\cite{cook2013casas,casasArubaDataset}、Hestiaで生成した合成センサログ、SwitchBotで収集した実住宅のログを使う。Arubaと合成実験は単身住宅を対象とする。複数人が住む家では、異なる人の反応が重なり、誰の行動による変化かを分ける必要が生じるため、まず一人の生活を対象に方法を検証する。複数人が住む場合の性能は、今回の評価範囲に含めない。}
+本研究では、評価の目的に応じて、活動注釈付きのCASAS Arubaデータセット\cite{cook2013casas,casasArubaDataset}、Hestiaで生成した合成センサログ、SwitchBotで収集した実住宅のログを使う。Arubaと合成実験は単身住宅を対象とする。複数人が住む家では、異なる人の反応が重なり、誰の行動による変化かを分ける必要が生じるため、まず一人の生活を対象に方法を検証する。複数人が住む場合の性能は、今回の評価範囲に含めない。
 \ReviewNote{R083}{このままでよい}{評価によって使うログが違うことと、まず単身住宅を対象にする理由を加えました。複数人への有効性を確かめた結果とは分けて読めます。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{生のログには、通常「何時に、どのセンサがどの値を記録したか」が1行ずつ並ぶ。例えば、台所のセンサが7時にON、その後に寝室のセンサが7時1分にONになっても、寝室の記録だけからは、その時点の台所の値は分からない。家全体の状態を比べるには、各センサの直前の値を保ち、全センサの値を同じ時刻に並べる必要がある。}
+生のログには、通常「何時に、どのセンサがどの値を記録したか」が1行ずつ並ぶ。例えば、台所のセンサが7時にON、その後に寝室のセンサが7時1分にONになっても、寝室の記録だけからは、その時点の台所の値は分からない。家全体の状態を比べるには、各センサの直前の値を保ち、全センサの値を同じ時刻に並べる必要がある。
 \ReviewNote{R084}{このままでよい}{一つのイベント行だけでは他のセンサの値が分からない、という問題を例で示しました。直前の値を保つ必要性が伝わる説明です。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{図\ref{fig:preprocessing}に、時刻の不揃いな記録を、1秒ごとの状態へそろえ、同じ状態が続く区間をまとめる例を示す。以下では、それぞれの処理を説明する。}
+図\ref{fig:preprocessing}に、時刻の不揃いな記録を、1秒ごとの状態へそろえ、同じ状態が続く区間をまとめる例を示す。以下では、それぞれの処理を説明する。
 \ReviewNote{R085}{このままでよい}{前処理の図へ案内する役割に変えました。時刻をそろえる処理と、同じ状態をまとめる処理を図で確認できます。}
 \end{minipage}
 
 \end{itemize}
 
 \begin{figure}[htbp]
-\centering\color{revisiongreen}
+\centering\color{black}
 \begin{tikzpicture}[
-panel/.style={draw=revisiongreen,rounded corners=2pt,text=revisiongreen,align=left,
+panel/.style={draw=black,rounded corners=2pt,text=black,align=left,
 text width=.90\linewidth,inner sep=8pt,font=\small},
-flow/.style={-{Stealth[length=2mm]},thick,draw=revisiongreen},node distance=.8cm]
+flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.8cm]
 \node[panel] (raw) {\textbf{(1) 時刻の不揃いなイベント記録}\\[3pt]
 \begin{tabular}{lll}
 07:00:00.2 & センサA & ON\\
@@ -758,7 +758,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 開始時刻と次の変化時刻の差は2秒。};
 \draw[flow] (raw)--(grid);\draw[flow] (grid)--(compressed);
 \end{tikzpicture}
-\caption{\RevisionText{前処理の説明用の例。初期値は全て0とする。平滑化を使う場合は(2)と(3)の間に行うが、この例にはOFFがないため値は変わらない。}}
+\caption{前処理の説明用の例。初期値は全て0とする。平滑化を使う場合は(2)と(3)の間に行うが、この例にはOFFがないため値は変わらない。}
 \label{fig:preprocessing}
 \end{figure}
 
@@ -766,49 +766,49 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Arubaでは、34個の物理センサをそれぞれ別の列で表す。例えば、寝室のM001には\texttt{Bedroom\_M001}という名前を付け、設置場所とセンサIDの両方が分かるようにする。}
+Arubaでは、34個の物理センサをそれぞれ別の列で表す。例えば、寝室のM001には\texttt{Bedroom\_M001}という名前を付け、設置場所とセンサIDの両方が分かるようにする。
 \ReviewNote{R086}{このままでよい}{場所とセンサ番号を組にした名前の意味を説明しました。設置場所から具体的な行動を決め付けないようにします。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Arubaの34個の内訳は、M001--M031の31個と、D001、D002、D004の3個である。センサの数と名前は、対象の住宅のログに合わせて定める。}
+Arubaの34個の内訳は、M001--M031の31個と、D001、D002、D004の3個である。センサの数と名前は、対象の住宅のログに合わせて定める。
 \ReviewNote{R087}{このままでよい}{Arubaのセンサの内訳だけを説明し、以前の論文の条件を前提とする比較は削除しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{ベクトルの各成分が常に同じセンサを指すよう、変換後のセンサ名を文字列として辞書順に並べ、列順を固定する。例えば、\texttt{Bathroom\_M004}は\texttt{Bedroom\_M001}より先に置かれる。これはセンサ番号だけを小さい順に並べたものではない。代表状態表の先頭行（ヘッダ）に全センサ名をこの順で保存し、各成分に対応するセンサは、そのヘッダで確認できるようにする。}
-\ReviewNote{R088}{このままでよい}{文字列の辞書順の例と、実際の列対応を確認するヘッダの役割を加えました。センサ番号だけで列順を推測せずに読めます。}
+\RevisionText{ベクトルの各成分が常に同じセンサを指すよう、変換後のセンサ名を文字列として辞書順に並べ、列順を固定する。例えば、\texttt{Bathroom\_M004}は\texttt{Bedroom\_M001}より先に置かれる。設置場所を含む名前全体で並べるため、番号の大小よりも場所名の順序が優先される。代表状態表の先頭行（ヘッダ）に全センサ名をこの順で保存し、各成分に対応するセンサは、そのヘッダで確認できるようにする。}
+\ReviewNote{R088}{このままでよい}{列順を決める規則を肯定形で説明しました。センサ名全体の辞書順と、番号だけの大小の違いを読み取れます。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{各センサの値を、ON・OPEN・PRESENT・数値1なら$1$、OFF・CLOSE・ABSENT・数値0なら$0$に変換する。例えば、人感センサのONは検知側、OFFは非検知側、開閉センサのOPENは開、CLOSEは閉に対応する。全センサの値を固定した列順で並べたものを二値ベクトル（$0/1$ベクトル）と呼び、1秒ごとの家全体の状態として扱う。値が$0$だからといって、住宅内に人がいないと断定するものではない。}
-\ReviewNote{R089}{このままでよい}{ONやOPENが1、OFFやCLOSEが0に対応すると明記しました。0が住宅内の無人を意味するとは限らない点も残しています。}
+\RevisionText{各センサの値を、ON・OPEN・PRESENT・数値1なら$1$、OFF・CLOSE・ABSENT・数値0なら$0$に変換する。例えば、人感センサのONは検知側、OFFは非検知側、開閉センサのOPENは開、CLOSEは閉に対応する。全センサの値を固定した列順で並べたものを二値ベクトル（$0/1$ベクトル）と呼び、1秒ごとの家全体の状態として扱う。住人の所在や活動は、これらの値と前後の変化を合わせて解釈する。}
+\ReviewNote{R089}{このままでよい}{0と1の対応を保ち、住人の所在は前後の変化と合わせて解釈するとまとめました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{毎秒ちょうどの時刻に、その時刻までに記録された各センサの最新値を読む。例えば、07:00:00.2のONは07:00:01の行から、07:00:01ちょうどのOFFは07:00:01の行から反映する。値は次の更新まで保ち、まだ記録がないセンサは$0$とする。イベントは時刻順に扱い、同じ1秒の行に同じセンサの更新が複数入る場合は、処理へ渡された順で最後の値を採用する。異なるセンサの更新は、それぞれ別の列へ反映する。同一センサに全く同じ時刻の相反する記録がある場合は、読み込み時の並べ替えで元の行順が保証されないため、どちらを優先するかは未確定である。}
+毎秒ちょうどの時刻に、その時刻までに記録された各センサの最新値を読む。例えば、07:00:00.2のONは07:00:01の行から、07:00:01ちょうどのOFFは07:00:01の行から反映する。値は次の更新まで保ち、まだ記録がないセンサは$0$とする。イベントは時刻順に扱い、同じ1秒の行に同じセンサの更新が複数入る場合は、処理へ渡された順で最後の値を採用する。異なるセンサの更新は、それぞれ別の列へ反映する。同一センサに全く同じ時刻の相反する記録がある場合は、読み込み時の並べ替えで元の行順が保証されないため、どちらを優先するかは未確定である。
 \ReviewNote{R090}{確認が必要}{秒の境界への反映と、同じ行に入る更新の順序は実装で確認しました。ただし、同じセンサの全く同じ時刻の相反する記録は、元の行順が保証されません。この場合の優先規則は未確定です。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{ArubaとSwitchBotの評価では、各列について現在を含む過去5サンプルの最大値を使い、短時間だけOFFになる反応をならす。この処理では、過去5サンプル内に一つでも$1$があれば、現在の値を$1$にする。Hestiaの掲載済み実験では、この平滑化を無効にしている。}
-\ReviewNote{R091}{このままでよい}{5サンプルの具体的な計算と、Hestiaでは平滑化しないことを加えました。すべての評価が同じ前処理だと読まないようにします。}
+\RevisionText{前処理は、\textbf{1秒刻みの状態を作る、平滑化する、同じ状態の連続を圧縮する}、という順で行う。ArubaとSwitchBotでは、圧縮前の各センサ列について、現在と1、2、3、4秒前の計5サンプルの最大値を使う。この5点の中に一つでも$1$があれば、現在の値を$1$にし、短いOFFによる細かな状態変化を抑える。したがって、窓が参照するのは毎秒の5行である。Hestiaの掲載済み実験では、設定値が0のため平滑化を行わず、1秒刻みの状態をそのまま圧縮する。}
+\ReviewNote{R091}{このままでよい}{実装では1秒刻みの状態を平滑化した後に圧縮します。現在と4秒前までの5行を見るため、圧縮した5区間を見る処理にはなっていません。Hestiaは設定値0で平滑化を省略します。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-処理前の二値を$b_{t,j}$とすると、処理後の値は$x_{t,j}=\max_{u=0,\ldots,4}b_{t-u,j}$で求める。ログの開始直後は、存在するサンプルだけを使う。
-\ReviewNote{R092}{このままでよい}{ログの開始直後をどう処理するかまで分かる式なので残してください。未来の値も使って平滑化する方法と混同しないようにします。}
+\RevisionText{圧縮前の時刻$t$、センサ$j$の値を$b_{t,j}$とする。平滑化後は$x_{t,j}=\max_{u=0,\ldots,4}b_{t-u,j}$で求める。$t-u$は$u$秒前を指し、ログの開始直後は存在するサンプルだけを使う。例えば、07:00:20の値は07:00:16から07:00:20までの5点から求める。}
+\ReviewNote{R092}{このままでよい}{式の時刻が秒単位であることと、参照する5点の具体例を加えました。OFFをちょうど5秒遅らせるという説明とは区別できます。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{同じベクトルが連続する間は、各秒の行をすべて残す代わりに、その状態が始まった時刻だけを残す。次に状態が変わった時刻との差から、直前の状態が続いた長さ（滞在時間）を求められる。例えば、07:00:01から07:00:03の直前まで$(1,0)$が続けば、1秒と2秒の2行を一つにまとめ、開始07:00:01、次の変化07:00:03から滞在時間2秒を得る。後で同じベクトルが再び現れた場合は、別の出現として残す。}
+同じベクトルが連続する間は、各秒の行をすべて残す代わりに、その状態が始まった時刻だけを残す。次に状態が変わった時刻との差から、直前の状態が続いた長さ（滞在時間）を求められる。例えば、07:00:01から07:00:03の直前まで$(1,0)$が続けば、1秒と2秒の2行を一つにまとめ、開始07:00:01、次の変化07:00:03から滞在時間2秒を得る。後で同じベクトルが再び現れた場合は、別の出現として残す。
 \ReviewNote{R093}{このままでよい}{開始時刻を残し、次の変化時刻との差から長さを求めると説明しました。圧縮処理が終了時刻まで直接保存するとは書いていません。}
 \end{minipage}
 
@@ -826,8 +826,8 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-候補の生成に使う学習期間で、圧縮後の出現回数が多い上位$K$個の状態を代表状態に選ぶ。それぞれに「状態1」「状態2」など、重複しない名前を付ける。
-\ReviewNote{R095}{説明を足す}{上位K個を選ぶとき、出現回数が同じ状態をどう並べるか確認してください。その規則も書くと、同じ代表状態を選び直せます。}
+\RevisionText{候補の生成に使う学習期間で、圧縮後の出現回数が多い上位$K$個の状態を代表状態に選ぶ。表には出現回数の多い順に並べ、同じ回数なら学習ログで最初に現れた順にする。この順で「状態1」「状態2」などのIDを付ける。}
+\ReviewNote{R095}{このままでよい}{代表状態の抽出は圧縮後の出現回数で順位を決め、同数なら最初の出現順を使うことを確認しました。表の順序と状態IDの関係が分かります。}
 \end{minipage}
 
 \item
@@ -844,14 +844,14 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{距離の条件を満たす代表状態がない場合は、「状態Other」に割り当てる。状態Otherは、代表状態表に対応先がないことを示す呼び名であり、生活行動の分類で使うADLのOtherとは意味が異なる。}
-\ReviewNote{R098}{このままでよい}{代表状態に対応しない場合を「状態Other」と呼び、活動カテゴリのOtherと区別しました。}
+\RevisionText{距離の条件を満たす代表状態がない場合は、「状態Other」に割り当てる。}
+\ReviewNote{R098}{このままでよい}{状態Otherという呼び名で区別できるため、ADLのOtherとの詳しい比較を省きました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-最も近い代表状態が複数ある場合は、代表状態表で先に載っているものを選ぶ。
-\ReviewNote{R099}{このままでよい}{同じ距離の候補が複数ある場合の規則は、再現に必要なので残してください。代表状態の並び順をどう決めるかの説明ともそろえます。}
+\RevisionText{最小ハミング距離が同じ代表状態が複数ある場合は、代表状態表の上の行にあるものを選ぶ。この行順は、学習時の出現回数が多い順であり、同数なら最初の出現が早い順である。例えば、状態3と状態7の距離がどちらも1なら、表の上にある状態3を選ぶ。一度作った表の行順は、後の期間にも固定して使う。}
+\ReviewNote{R099}{このままでよい}{「先に載っている」を、出現回数で並べた表の上の行と説明しました。距離が同じ状態3と状態7なら状態3を選ぶ例も加えています。}
 \end{minipage}
 
 \item
@@ -868,8 +868,8 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Arubaでは、GPT-5.6 Solを用いた評価7の条件比較で$K=10,h=2$を選び、Full・Strictのtest比較に固定して用いた。SwitchBotの評価も同じ$K=10,h=2$である。一方、Hestiaの設定と掲載結果に対応する実行記録では$K=15,h=0$が確認されたため、現稿の全評価が評価7の選定条件に統一済みとは扱わない。各実験の適用条件は第\ref{sec:datasets}節に示す。}
-\ReviewNote{R102}{確認が必要}{Hestiaの設定、実装への引数、両モデルの保存済み実行記録はいずれもK=15・h=0でした。全評価をK=10・h=2へ統一した結果は確認できていないため、掲載値を条件だけ変更して扱うことはできません。}
+\RevisionText{Arubaでは、GPT-5.6 Solを用いた評価7で$K=10,h=2$を選び、Full・Strictのtest比較に固定して用いた。SwitchBotも同じ$K=10,h=2$である。Hestiaの掲載済み実験は、独立した設定の$K=15,h=0$、平滑化なしで実行されている。各実験の条件を第\ref{sec:datasets}節に示す。ArubaとHestiaの比較では、この前処理条件の違いも考慮する。}
+\ReviewNote{R102}{確認が必要}{HestiaはK=15・h=0・平滑化なしの設定が実装へ渡されています。設定どおりの動作ですが、全評価で共通条件を使う研究方針とは不一致です。統一条件で比較する場合は、再生成・再評価が必要です。}
 \end{minipage}
 
 \end{itemize}
@@ -898,19 +898,19 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{センサ列の定義と代表状態表は、全時間帯で共通にする。同じ状態IDは、朝でも夜でも同じセンサの組合せを指す。時間帯によって分けるのは、状態間の遷移の集計とLLMへの入力である。}
+センサ列の定義と代表状態表は、全時間帯で共通にする。同じ状態IDは、朝でも夜でも同じセンサの組合せを指す。時間帯によって分けるのは、状態間の遷移の集計とLLMへの入力である。
 \ReviewNote{R106}{このままでよい}{全時間帯で同じ状態IDを使い、時間帯別に変えるのは遷移と入力だと整理しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{例えば評価6では、生成用14日間の全時間帯をまとめて、一つの代表状態表を一度だけ作る。この表を各時間帯で共用するため、時間帯別の代表状態の学習やIDの付け直しは不要である。}
+例えば評価6では、生成用14日間の全時間帯をまとめて、一つの代表状態表を一度だけ作る。この表を各時間帯で共用するため、時間帯別の代表状態の学習やIDの付け直しは不要である。
 \ReviewNote{R107}{このままでよい}{代表状態表を一度作って共用する説明へまとめました。重複していたR108は削除し、共通表を使う条件は残しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{時間帯ごとに、ある代表状態から別の代表状態へ移った回数を数える。その回数から遷移確率を求め、エッジの重みとする。集計時の時間的な連続性に関する制約は、第\ref{sec:limitations}節で扱う。}
+時間帯ごとに、ある代表状態から別の代表状態へ移った回数を数える。その回数から遷移確率を求め、エッジの重みとする。集計時の時間的な連続性に関する制約は、第\ref{sec:limitations}節で扱う。
 \ReviewNote{R109}{確認が必要}{集計の説明を残し、保存結果の時間的な連続性に関する制約は考察へ参照しました。第3章から詳細を削除しても、問題が解決したという意味にはなりません。}
 \end{minipage}
 
@@ -934,7 +934,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{LLMに渡す入力には、各状態で反応するセンサと滞在時間、および状態間の遷移確率を含める。これらを、項目名と値の対応が分かるJSON形式にまとめる。具体的にどの情報から行動を解釈するかは、第\ref{sec:worked-example}節で示す。}
+LLMに渡す入力には、各状態で反応するセンサと滞在時間、および状態間の遷移確率を含める。これらを、項目名と値の対応が分かるJSON形式にまとめる。具体的にどの情報から行動を解釈するかは、第\ref{sec:worked-example}節で示す。
 \ReviewNote{R113}{このままでよい}{LLMに渡す情報の種類を説明し、具体例へ参照を付けました。JSONの項目名を知らなくても入力の意味が分かります。}
 \end{minipage}
 
@@ -964,8 +964,8 @@ LLMは入力に根拠がない解釈も作り得る。そのため、センサ�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-この指示を与えただけで、規則を守ることや、根拠文が入力に忠実であることを保証できるわけではない。
-\ReviewNote{R122}{まとめる}{直前の指示の説明に続けて書けます。ここでは注意を短く述べ、実際の説明品質を人が評価していない点は、評価の節で詳しく示してください。}
+\RevisionText{指示への遵守と、生成した根拠が入力に基づいているかは、生成後に検証する事項とする。}
+\ReviewNote{R122}{このままでよい}{指示文の効き方と根拠の忠実性を、生成後の検証事項として短く示しました。今回その検証を追加実施したという意味ではありません。}
 \end{minipage}
 
 \end{itemize}
@@ -974,8 +974,8 @@ LLMは入力に根拠がない解釈も作り得る。そのため、センサ�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\textbf{遷移確率が高い箇所を重視する}：遷移確率が20\%以上のエッジを中心に候補を考える。ただし20\%未満を必ず除く規則ではない。他の入力情報から自然な生活行動として説明できれば、低い確率のエッジを含む系列も候補にできる。
-\ReviewNote{R123}{このままでよい}{20\%を下回っても候補になり得ることが、はっきり書かれています。LLMへの重点化の指示と、機械的な除外規則の違いは残してください。}
+\RevisionText{\textbf{遷移確率が高い箇所を重視する}：遷移確率が20\%以上のエッジを中心に候補を考える。20\%は検討時の重点を示す目安とし、これを下回るエッジを含む系列も、他の入力情報から自然な生活行動として説明できれば候補にできる。}
+\ReviewNote{R123}{このままでよい}{20\%は重点化の目安であると肯定形で整理しました。低い確率のエッジも候補になり得る条件は保持しています。}
 \end{minipage}
 
 \item
@@ -1008,8 +1008,8 @@ LLMは入力に根拠がない解釈も作り得る。そのため、センサ�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{各候補には、Sleep、Wake-up、Meal、Relax、Outing、Hygiene、Toileting、Housework、Work、Otherから1つ以上を選んだADL集合を付ける。加えて、候補の名前と、解釈の根拠も生成させる。ここでのOtherは活動カテゴリであり、代表状態の割当先である状態Otherとは区別する。}
-\ReviewNote{R128}{このままでよい}{ADLのOtherと状態Otherの違いを明記しました。活動のラベル一覧はそのまま保持しています。}
+\RevisionText{各候補には、Sleep、Wake-up、Meal、Relax、Outing、Hygiene、Toileting、Housework、Work、Otherから1つ以上を選んだADL集合を付ける。加えて、候補の名前と、解釈の根拠も生成させる。}
+\ReviewNote{R128}{このままでよい}{ADL一覧は残し、状態Otherとの重複した比較文は削除しました。}
 \end{minipage}
 
 \item
@@ -1020,31 +1020,31 @@ ADL集合は、付けたカテゴリを機械的に採点するために使う�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{LLMには、Morning、Daytime、Night、Midnightごとに、共通の指示文とその時間帯のSTNを一組として、別々に要求を送る。例えば、Daytimeの要求にMorningの回答は含めない。前の時間帯の回答を会話履歴として引き継がず、それぞれの時間帯の入力だけから候補を生成させる。}
+LLMには、Morning、Daytime、Night、Midnightごとに、共通の指示文とその時間帯のSTNを一組として、別々に要求を送る。例えば、Daytimeの要求にMorningの回答は含めない。前の時間帯の回答を会話履歴として引き継がず、それぞれの時間帯の入力だけから候補を生成させる。
 \ReviewNote{R130}{このままでよい}{時間帯ごとに別の要求を送り、前の回答を含めないことを実装で確認しました。「独立した処理」が何を意味するか読める説明です。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{同じ状態系列が複数の時間帯から得られた場合は、系列そのものを一度だけ記録し、その下に時間帯別の解釈を並べる。例えば、朝と昼の両方で$7\rightarrow3\rightarrow9\rightarrow1$が得られれば、一つの系列に「朝の名前・ADL集合・根拠」と「昼の名前・ADL集合・根拠」をそれぞれ付ける。朝と昼のADLを一つの解釈へ混ぜることはしない。後の評価では、保存時の系列のまとめ方とは別に、「状態系列と時間帯の組」を1件として数える。}
-\ReviewNote{R131}{このままでよい}{一つの系列の下に朝と昼の解釈を別々に置く例を加えました。保存時のまとめ方と、評価で数える単位も区別しています。}
+\RevisionText{同じ状態系列が複数の時間帯から得られた場合は、系列そのものを一度だけ記録し、その下に時間帯別の解釈を並べる。例えば、朝と昼の両方で$7\rightarrow3\rightarrow9\rightarrow1$が得られれば、一つの系列に「朝の名前・ADL集合・根拠」と「昼の名前・ADL集合・根拠」をそれぞれ付ける。朝と昼の解釈は、それぞれの時間帯に対応付けて保持する。後の評価では、「状態系列と時間帯の組」を1件として数える。}
+\ReviewNote{R131}{このままでよい}{朝と昼の解釈をそれぞれの時間帯へ対応付けて保持する、と短くしました。評価の単位は引き続き系列と時間帯の組です。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-本稿でいう解釈可能性は、入力の要約と、生成した根拠文を照らし合わせられることである。モデル内部でどのように考えたかを可視化する意味ではない。
-\ReviewNote{R132}{このままでよい}{解釈可能性の意味を、入力と根拠文を照らし合わせられることに絞って説明できています。人にとって理解しやすいかは未評価、という点と区別して残してください。}
+\RevisionText{本稿でいう解釈可能性は、LLMが系列の選択理由として生成した説明を、入力のセンサ状態や遷移確率と並べて確認できることである。読者は、どの観測情報を根拠として挙げたかを読み取れる。説明がモデルの実際の内部計算を忠実に表すかどうかは、今後の検証課題である。}
+\ReviewNote{R132}{このままでよい}{LLMが言語化した選択理由を可視化する、と説明しました。生成された説明が実際の内部計算に忠実かは未検証なので、今後の課題として残しています。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-ADL集合の評価では、付けたカテゴリと正解の対応を数値にする。候補名や根拠文が正しいかを、直接確かめる評価ではない。
-\ReviewNote{R133}{このままでよい}{ADLの集合が合うことと、自由文の説明が正しいことを分けた注意は残してください。評価の節でも同じ呼び方にそろえると読みやすくなります。}
+\RevisionText{ADL集合の評価では、付けたカテゴリと正解の対応を数値にする。候補名の適切さと根拠文の正しさには、別途、説明品質の評価が必要である。}
+\ReviewNote{R133}{このままでよい}{カテゴリの採点と、説明品質に必要な別評価を、短く整理しました。}
 \end{minipage}
 
 \end{itemize}
 
-\section{\RevisionText{センサの記録から解釈までの具体例}}
+\section{センサの記録から解釈までの具体例}
 
 \label{sec:worked-example}
 
@@ -1052,63 +1052,106 @@ ADL集合の評価では、付けたカテゴリと正解の対応を数値に�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{CASAS Arubaデータセットを用いた実験で生成・保存したLLM出力の一例を示す。目的は、センサの記録から状態系列を作り、LLMが名前とADLを付けるまでの流れを説明することであり、典型的な出力や平均的な成績を示すものではない。}
-\ReviewNote{R134}{このままでよい}{Aruba実験の出力を使い、処理の理解のために選んだ例だと説明しました。代表的な性能を示す例とはしていません。}
+\RevisionText{CASAS Arubaデータセットを用いた実験で生成・保存したLLM出力の一例を示す。図\ref{fig:worked-flow}で、センサの記録、平滑化後の状態系列、STNの入力情報、LLMの回答を順に追う。}
+\ReviewNote{R134}{このままでよい}{具体例の流れを一枚の図で追えるようにしました。説明用イベントと実験の保存値の出典も図に明記しています。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{まず、前処理を理解するため、キッチンの二つのセンサだけが反応する簡単な記録を考える。このイベント列は説明用に作った例であり、実際の一場面を再現したものではない。}
-\ReviewNote{R135}{このままでよい}{説明用に作ったイベントと実測結果を分けています。この区別は図表の説明でも残してください。}
+\RevisionText{前処理の説明には、キッチンの二つのセンサだけが反応する仮想のイベント列を使う。図\ref{fig:worked-flow}の上半分で、この説明用の記録がどの状態系列に変わるかを示す。}
+\ReviewNote{R135}{このままでよい}{仮想のイベント列であることを短く明記し、図のどこを見ればよいか案内しました。}
 \end{minipage}
 
+\end{itemize}
+
+\clearpage
+\begin{figure}[p]
+\centering\color{revisiongreen}
+\begin{tikzpicture}[
+panel/.style={draw=revisiongreen,rounded corners=2pt,text=revisiongreen,align=left,
+text width=.90\linewidth,inner sep=6pt,font=\small},
+flow/.style={-{Stealth[length=2mm]},thick,draw=revisiongreen},node distance=.55cm]
+\node[panel] (events) {\textbf{(1) 説明用に作ったイベント列}\\[3pt]
+\begin{tabular}{lll}
+07:00:00 & キッチンM019 & ON\\
+07:00:10 & キッチンM015 & ON\\
+07:00:20 & キッチンM019 & OFF\\
+07:00:30 & キッチンM015 & OFF
+\end{tabular}};
+\node[panel,below=of events] (states) {\textbf{(2) 1秒刻みの状態を平滑化し、その後に圧縮}\\[3pt]
+\begin{tabular}{lcccc}
+開始時刻 & 07:00:00 & 07:00:10 & 07:00:24 & 07:00:34\\
+M015 & 0 & 1 & 1 & 0\\
+M019 & 1 & 1 & 0 & 0\\
+代表状態 & 状態7 & 状態3 & 状態9 & 状態1
+\end{tabular}\\[3pt]
+初期値と残り32列は0。1はON、0はOFF。\\
+平滑化の窓にONが残るため、20秒のOFFは24秒から現れる。};
+\node[panel,below=of states] (network) {\textbf{(3) LLMに渡すSTNの情報（Arubaの14日集計）}\\[4pt]
+$\underbrace{7}_{\text{M019のみ}}\xrightarrow{\ 38.7\%\ }\underbrace{3}_{\text{M015とM019}}\xrightarrow{\ 28.4\%\ }\underbrace{9}_{\text{M015のみ}}\xrightarrow{\ 44.3\%\ }\underbrace{1}_{\text{反応なし}}$\\[4pt]
+各状態のセンサ情報と、遷移確率、時間帯Morningを提示する。};
+\node[panel,below=of network] (answer) {\textbf{(4) 保存されたLLMの回答}\\[3pt]
+名前：キッチン内での朝食準備と退出\\
+ADL：Meal\\
+根拠の要約：二つのキッチンセンサの反応と遷移確率から、\\
+キッチン内を移動しながら準備し、その後に離れる流れと解釈。};
+\draw[flow] (events)--(states);\draw[flow] (states)--(network);\draw[flow] (network)--(answer);
+\end{tikzpicture}
+\caption{\RevisionText{センサの記録からLLMの解釈まで。(1)(2)は前処理を説明する仮想例、(3)(4)はArubaの実験で保存された情報を使う。(3)の確率は14日間の集計値である。(4)の行動名と根拠はLLMの解釈として示す。}}
+\label{fig:worked-flow}
+\end{figure}
+\clearpage
+
+\begin{itemize}
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{この例で照合する代表状態表と遷移確率、および後で示すLLMの回答は、Arubaの生成用14日間、$K=10,h=2$の実験で保存されたものを使う。保存ファイルを特定する情報は付録\ref{app:reproducibility}に示す。}
+この例で照合する代表状態表と遷移確率、および後で示すLLMの回答は、Arubaの生成用14日間、$K=10,h=2$の実験で保存されたものを使う。保存ファイルを特定する情報は付録\ref{app:reproducibility}に示す。
 \ReviewNote{R136}{このままでよい}{実験の期間と条件を本文で示し、ファイルの識別情報は付録へ案内しました。保存名を知らない読者でも例の出典が分かります。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{初期状態は全センサ$0$とする。07:00:00にM019がON、07:00:10にM015がON、07:00:20にM019がOFF、07:00:30にM015がOFFになり、その後も別の記録はないと仮定する。新しい記録がない間は、直前の値を保つ。}
+初期状態は全センサ$0$とする。07:00:00にM019がON、07:00:10にM015がON、07:00:20にM019がOFF、07:00:30にM015がOFFになり、その後も別の記録はないと仮定する。新しい記録がない間は、直前の値を保つ。
 \ReviewNote{R137}{このままでよい}{初期値と更新時刻、記録がない間の値の保ち方を明記しました。このイベント列は説明用の仮定です。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{M015とM019は、どちらもキッチンに設置されたセンサである。ここでは「キッチンのどのセンサが反応したか」だけを読み取り、センサ名から調理や食事があったと決め付けない。}
-\ReviewNote{R138}{このままでよい}{センサの設置場所と、具体的な生活行動の推測を分けています。観測と解釈の違いを保つために残せます。}
+\RevisionText{M015とM019は、どちらもキッチンに設置されたセンサである。この例で直接扱う観測は、二つのセンサの反応の変化である。そこから考えられる行動名は、後段でLLMが付ける。}
+\ReviewNote{R138}{このままでよい}{直接観測する反応と、後で付ける行動名を、処理の順に説明しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{家全体の状態は34個の値を持つが、この例では変化する二つの列だけを表\ref{tab:worked-vector}に示す。残り32個のセンサの値はすべて$0$である。}
+家全体の状態は34個の値を持つが、この例では変化する二つの列だけを表\ref{tab:worked-vector}に示す。残り32個のセンサの値はすべて$0$である。
 \ReviewNote{R139}{このままでよい}{全34成分の数式の代わりに、変化する二つの列だけを示しました。省略した32列はすべて0と明記しています。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{平滑化後は、M019だけが$1$、両方が$1$、M015だけが$1$、両方が$0$の順に状態が変わる。これらは実際の代表状態表にある状態7、状態3、状態9、状態1に、それぞれ完全一致する。番号は状態を識別するための名前であり、大小や行動の順序を表さない。}
-\ReviewNote{R140}{このままでよい}{状態番号の意味と、二つのセンサの値との対応を文章と表で示しました。状態番号を行動の順番と誤読しない説明です。}
+\RevisionText{平滑化後は、M019だけが$1$、両方が$1$、M015だけが$1$、両方が$0$の順に状態が変わる。これらは代表状態表の状態7、状態3、状態9、状態1に、それぞれ完全一致する。各番号は、固定した代表状態を識別するIDである。}
+\ReviewNote{R140}{このままでよい}{状態の変化とIDの対応を残し、IDの役割を肯定形で説明しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{例えば、両方の値が$1$なら、二つのキッチンセンサが反応している状態3へ割り当てる。どちらも$0$の状態1は「反応中のセンサがない」ことを示し、外出や睡眠などの行動を、それだけで意味するものではない。}
-\ReviewNote{R141}{このままでよい}{反応がない状態だけでは行動を確定できない点を、具体的な状態に結び付けました。}
+\RevisionText{例えば、両方の値が$1$なら、二つのキッチンセンサが反応している状態3へ割り当てる。両方が$0$の状態1は、反応中のセンサがない状態に対応する。この状態の行動上の意味は、前後の状態と時間帯を合わせて解釈する。}
+\ReviewNote{R141}{このままでよい}{反応がない状態の解釈に使う情報を、前後の状態と時間帯として示しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{過去5サンプルの最大値を使うため、07:00:20のM019のOFFは、平滑化後には07:00:24から現れる。07:00:23までは、07:00:19のONの値が窓内に残る。同じ理由で、M015のOFFは07:00:34から現れる。}
+過去5サンプルの最大値を使うため、07:00:20のM019のOFFは、平滑化後には07:00:24から現れる。07:00:23までは、07:00:19のONの値が窓内に残る。同じ理由で、M015のOFFは07:00:34から現れる。
 \ReviewNote{R142}{このままでよい}{OFFが表の時刻に現れる理由を、過去5サンプルに残るONの値で説明しました。}
 \end{minipage}
 
 \end{itemize}
 
+
+
 \begin{table}[htbp]
-\centering\small\color{revisiongreen}
-\caption{\RevisionText{説明用イベントを平滑化した後の状態と、Arubaの代表状態表との対応。表示していない32個のセンサの値は全て0。}}
+\centering\small\color{black}
+\caption{説明用イベントを平滑化した後の状態と、Arubaの代表状態表との対応。表示していない32個のセンサの値は全て0。}
 \label{tab:worked-vector}
 \begin{tabular}{lccc}
 \toprule
@@ -1126,51 +1169,51 @@ ADL集合の評価では、付けたカテゴリと正解の対応を数値に�
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{最初のON以降に注目すると、圧縮後の状態系列は$7\rightarrow3\rightarrow9\rightarrow1$となる。表の最初を07:00:00としたため、それより前の全$0$の初期状態は、この説明用系列には含めていない。}
+最初のON以降に注目すると、圧縮後の状態系列は$7\rightarrow3\rightarrow9\rightarrow1$となる。表の最初を07:00:00としたため、それより前の全$0$の初期状態は、この説明用系列には含めていない。
 \ReviewNote{R143}{このままでよい}{説明する系列をどの時刻から切り出したかを加えました。初期の全0状態を省いた理由が分かります。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{次に、この系列の各遷移に、保存されたMorningのSTNの値を対応させる。このSTNは生成用14日間の集計結果であり、説明用の4イベントから作ったネットワークではない。}
-\ReviewNote{R144}{このままでよい}{遷移確率は14日間の保存集計であり、説明用の4イベントから求めたものではないと区別しました。}
+\RevisionText{次に、この系列の各遷移に、生成用14日間を集計したMorningのSTNの保存値を対応させる。図\ref{fig:worked-flow}では、説明用のイベント列と、実験で保存されたネットワーク・回答の出典を分けて示す。}
+\ReviewNote{R144}{このままでよい}{STNの確率は14日集計の保存値であると明記しました。図でも、説明用イベントと保存集計を分けて示しています。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{保存された遷移確率は、状態7から状態3が$0.387$、状態3から状態9が$0.284$、状態9から状態1が$0.443$である。例えば$0.387$は、集計された状態7からの遷移のうち、状態3へ向かうものの割合を表す。}
+保存された遷移確率は、状態7から状態3が$0.387$、状態3から状態9が$0.284$、状態9から状態1が$0.443$である。例えば$0.387$は、集計された状態7からの遷移のうち、状態3へ向かうものの割合を表す。
 \ReviewNote{R145}{確認が必要}{保存値と、その割合の意味を示しています。保存STNの境界処理に関する制約は残るため、修正後の確定値としては扱いません。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{LLMには、例えば「状態3ではキッチンのM015とM019が反応する」というノードの情報と、「状態7から状態3への遷移確率は$0.387$」というエッジの情報が、一緒に渡される。こうして、状態番号だけでは分からない場所や、移りやすい先を解釈の手掛かりにできる。}
+LLMには、例えば「状態3ではキッチンのM015とM019が反応する」というノードの情報と、「状態7から状態3への遷移確率は$0.387$」というエッジの情報が、一緒に渡される。こうして、状態番号だけでは分からない場所や、移りやすい先を解釈の手掛かりにできる。
 \ReviewNote{R146}{このままでよい}{ノードとエッジの意味を、キッチンのセンサと遷移確率で説明しました。入力ファイルの書式を知らなくても読めます。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{LLMには時間帯も与える。同じキッチンの状態系列でも、朝の入力なら朝の生活として、昼の入力なら昼の生活として、名前や根拠を付ける材料になる。ただし、時間帯だけで活動を確定するものではない。}
-\ReviewNote{R147}{このままでよい}{時間帯が解釈の手掛かりになることを説明しました。時間帯から活動が確定するとは書いていません。}
+\RevisionText{LLMには時間帯も与える。同じキッチンの状態系列でも、朝の入力なら朝の生活として、昼の入力なら昼の生活として、センサ情報と時間帯を合わせて名前や根拠を付ける。}
+\ReviewNote{R147}{このままでよい}{場所と時間帯を合わせて名前や根拠を付ける、と説明をまとめました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{表\ref{tab:llm-output-example}に、この系列に対して保存されたMorningのLLM出力を示す。パターン名、ADLラベル、根拠文は、著者が新たに付けた正解ではなく、LLMが生成した回答である。}
-\ReviewNote{R148}{このままでよい}{保存されたLLMの回答を、名前・ADL・根拠の表として追加しました。著者が認定した正解とは区別しています。}
+\RevisionText{表\ref{tab:llm-output-example}に、この系列に対して保存されたMorningのLLM回答を示す。パターン名、ADLラベル、根拠文を、保存出力から引用する。}
+\ReviewNote{R148}{このままでよい}{表に載せた内容が保存されたLLM回答からの引用であると、短く明記しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{根拠文では、二つのキッチンセンサの反応と3本の遷移確率を使い、「キッチン内の移動を伴う朝食準備と、その後の退出」と解釈している。表には、解釈に至る説明が分かるよう、保存された根拠文も掲載する。}
+根拠文では、二つのキッチンセンサの反応と3本の遷移確率を使い、「キッチン内の移動を伴う朝食準備と、その後の退出」と解釈している。表には、解釈に至る説明が分かるよう、保存された根拠文も掲載する。
 \ReviewNote{R149}{このままでよい}{要約だけでなく元の根拠文も表に載せました。入力の数値をどう使った回答かを読み取れますが、根拠の正しさを検証済みという意味ではありません。}
 \end{minipage}
 
 \end{itemize}
 
 \begin{table}[htbp]
-\centering\small\color{revisiongreen}
-\caption{\RevisionText{CASAS Arubaの実験で保存されたLLM出力の一例（GPT-5.6 Sol、Full、run 1、P002）。各値と根拠文は保存出力からの引用であり、正解を示すものではない。}}
+\centering\small\color{black}
+\caption{CASAS Arubaの実験で保存されたLLM出力の一例（GPT-5.6 Sol、Full、run 1、P002）。\RevisionText{各値と根拠文は保存されたLLM回答からの引用である。}}
 \label{tab:llm-output-example}
 \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
 \toprule
@@ -1189,25 +1232,25 @@ ADL系列ラベル & [Meal]\\
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{この回答はLLMによる仮説である。センサが直接記録したのは反応の変化であり、朝食を準備したことや、キッチンを離れたことまで確認できたわけではない。}
-\ReviewNote{R150}{このままでよい}{LLMが付けた意味と、センサが直接記録した内容を分ける説明は残してください。}
+\RevisionText{この回答は、センサの反応に生活行動としての意味を付けた仮説である。朝食準備や退出という解釈の妥当性は、活動注釈などとの照合を通じて評価する。}
+\ReviewNote{R150}{このままでよい}{回答を生活行動としての仮説と位置付け、どの情報と照合して確かめるかを示しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{また、この4状態の経路がSTNにあることと、実測ログに同じ4状態が連続して現れることは別である。実際の出現は、元の状態時系列と照合して確認する。}
-\ReviewNote{R151}{このままでよい}{この例の経路も、実際の連続出現とは別に確認が必要であることを短く示しました。}
+\RevisionText{この系列が実測ログのどの時刻に続けて現れるかは、元の状態時系列と照合する。系列の出現と、付けたADLの対応を、それぞれ確認する。}
+\ReviewNote{R151}{このままでよい}{系列の出現とADLの対応を、それぞれ確かめる流れにまとめました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{ADLラベルのMealは、食事に関係するという解釈のカテゴリを表す。保存項目の名称は「ADL系列ラベル」だが、評価では順序を持たない集合として扱う。}
+ADLラベルのMealは、食事に関係するという解釈のカテゴリを表す。保存項目の名称は「ADL系列ラベル」だが、評価では順序を持たない集合として扱う。
 \ReviewNote{R152}{このままでよい}{ADLラベルは活動カテゴリであり、評価では順序のない集合とすることを説明しました。}
 \end{minipage}
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{同じ系列のDaytimeの保存出力には、「キッチンでの食事準備と作業終了」という名前と、ADLのMealが付いている。朝と昼の回答は同じ系列の下に別々に残るため、時間帯による名前や根拠の違いを失わずに整理できる。}
+同じ系列のDaytimeの保存出力には、「キッチンでの食事準備と作業終了」という名前と、ADLのMealが付いている。朝と昼の回答は同じ系列の下に別々に残るため、時間帯による名前や根拠の違いを失わずに整理できる。
 \ReviewNote{R153}{このままでよい}{実際の昼の出力名も示し、時間帯別の解釈を残す仕組みを具体例で確かめられるようにしました。}
 \end{minipage}
 
@@ -2605,6 +2648,7 @@ SolのLowでtestに出現した候補の割合は、提案手法が0.653、LLM-o
 \end{itemize}
 
 \section{RQ3(b)・RQ3(c)：整合性と実現性を同一視しない}
+\label{sec:sequence-observation}
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -2636,9 +2680,9 @@ ArubaのADL集合F1は、出力した候補を対象にする。出力されな�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-STNは隣接する状態の遷移をまとめるが、長い状態系列が一続きに現れたという記録は残さない。
-  \ReviewNote{R361}{このままでよい}{STNが長い状態順序を十分に保持しないという説明は残せます。ただし、低いF1の原因がこれだけだと、今回の結果から決めることはできません。}
-  \end{minipage}
+\RevisionText{STNは隣接する2状態の遷移を集計するため、別々の場面の遷移が一つの経路につながることがある。例えば、月曜日に$A\rightarrow B$、火曜日に$B\rightarrow C$が現れると、STNには$A\rightarrow B\rightarrow C$の経路ができる。この経路と、一つの場面で3状態が続いたという観測を区別し、候補系列の出現は元ログで確かめる。付与したADL集合の対応も、活動注釈との照合で評価する。}
+\ReviewNote{R361}{このままでよい}{曜日の例を第3章からここへ移しました。STNの経路と実際の連続出現を区別する説明として使えますが、低い系列回収率の原因をこの性質だけに決めるものではありません。}
+\end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 LLMが正解ADLと対応しやすい候補を選んでも、学習側で選んだcanonical系列に、完全一致するとは限らない。
@@ -2992,9 +3036,9 @@ validationの集合F1は、代表状態の作り方で変わった（表\ref{tab
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-今後はまず、日・時間帯で区切った入力と、生成時に何を送ったかを確定する。その後、必要な再生成と、条件の選び直しを行う。
-  \ReviewNote{R418}{はっきり書く}{入力の変更で影響を受ける実験を確かめてから、必要な再生成を行うと書いてください。STNを使わない対照まで、理由なく一律に再生成するわけではありません。}
-  \end{minipage}
+\RevisionText{今後はまず、日・時間帯で区切った入力と生成時の記録を確定し、必要な再生成と条件の選び直しを行う。加えて、候補系列と元ログの出現時刻を対応付け、実際に連続した区間を確認できる構成へ発展させる。}
+\ReviewNote{R418}{このままでよい}{入力・実行記録の確定に加え、候補と元ログの出現時刻を対応付ける構成を今後の課題に加えました。現在実装済みという意味ではありません。}
+\end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 次に、同じ候補系列へのADL付与を比べる。また、出力されなかった行動も含めて、回収や見逃しを評価する。これにより、候補選択と意味付けの効果を分けて調べる。
