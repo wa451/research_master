@@ -305,6 +305,10 @@
 \begin{itemize}
   \item AgrawalとSrikantは、時刻順の取引や出来事の記録（トランザクション）から、繰り返し現れる部分系列を探す方法を定式化した。これは逐次パターンマイニングと呼ばれる\cite{agrawal1995sequential}。
 
+  \item \RevisionText{PeiらのPrefixSpanは、同じ接頭辞を持つ系列の後続部分に探索範囲を絞り、頻出する部分系列を再帰的に探す\cite{pei2001prefixspan}。}
+
+  \item \RevisionText{原著では、途中の要素を飛ばして部分系列を対応させてよい。支持度は、その部分系列を含むデータベース中の系列数に基づく。本稿の頻度法が数える、連続部分系列の出現回数とは違う。}
+
   \item HanらのFP-Growthは、同じトランザクションによく現れるアイテムの集合を、FP-treeという構造で探す方法である。状態が時間的にどの順に並ぶかを、それ自体で表す方法ではない\cite{han2000fpgrowth}。
 
   \item GanらのProUMは、順序と効用の情報を持つutility-arrayという構造と、探索対象を絞る射影を使う。これにより、効用の高い系列を探す\cite{gan2020proum}。
@@ -321,6 +325,10 @@
 \begin{itemize}
   \item CASASは、スマートホームのセンサ観測や、生活活動の認識を研究するための基盤を提供する\cite{cook2013casas}。
 
+  \item \RevisionText{RashidiらのADMは、センサイベント列の反復を発見してクラスタにまとめ、得られた活動を隠れマルコフモデルで認識・追跡する。活動発見では、系列の中断や順序の変動も考慮する\cite{rashidi2011discovering}。}
+
+  \item \RevisionText{先に活動を分類せず、センサ系列から活動候補を得る考え方には先行研究がある。本研究では、代表状態の遷移を集約したSTNからLLMが候補を選び、ADL集合と根拠を付ける点を扱う。}
+
   \item Wuらは、1D U-Netで行動を分類し、FP-Growthを基に時間に依存する関連規則を調べる方法を組み合わせた。これにより生活習慣を抽出した\cite{wu2025habits}。
 
   \item このように、「何の活動かを推定する処理」と「推定した活動の間に習慣的な関係を見つける処理」は、別の段階である。
@@ -331,9 +339,23 @@
 
 \end{itemize}
 
+\section{\RevisionText{センサ情報の言語表現・グラフ表現}}
+\begin{itemize}
+  \item \RevisionText{ThukralらのTDOSTは、センサの種類や設置場所を含む文章へイベントを変換し、その文章の埋め込みを活動認識に使う\cite{thukral2025tdost}。}
+
+  \item \RevisionText{TDOSTは、元の住宅の注釈付きデータで認識モデルを学習し、移転先では再学習せずに共通の活動を認識する。住宅間でのモデルの転用を目的とし、LLMが長期履歴から系列候補を選ぶ本研究とは目的が違う。}
+
+  \item \RevisionText{FioriらのGNN-XARは、時間窓内のセンサイベントや活性状態をノードとするグラフを作り、教師ありのグラフニューラルネットワークで活動を分類する。予測に重要なノードとエッジを抽出し、説明へ変換する\cite{fiori2026gnnxar}。}
+
+  \item \RevisionText{本研究のSTNは、長期履歴の代表状態と隣接遷移を時間帯ごとに集約し、LLMへ渡す要約である。窓ごとに活動を分類するGNN-XARとは、グラフのノード・エッジの単位と出力が違う。}
+
+\end{itemize}
+
 \section{スマートホーム推薦・個人化}
 \begin{itemize}
   \item Raschは、利用者の現在の状況を読み取り、学習した習慣に合うサービスを勧める、教師なしの仕組みを示した\cite{rasch2014unsupervised}。
+
+  \item \RevisionText{HuaらのrIoTは、文脈の類似性と決定木に似た適応的な分割を使い、利用者とのやり取りから好みを学ぶ。これによって、IoT機器との相互作用を個人に合わせる\cite{hua2019riot}。}
 
   \item Dilekhらは、教師なし学習と教師あり学習を組み合わせた。現在の状態と、その場面での利用者の好みに応じて、住宅の自動化を推薦する方法を扱った\cite{dilekh2024dynamic}。
 
@@ -347,6 +369,18 @@
 
 \section{スマートホームでのLLM利用と説明生成}
 \begin{itemize}
+  \item \RevisionText{CivitareseらのADL-LLMは、センサの活性区間を固定時間窓に分け、窓内の出来事を文章にしてLLMへ渡す。あらかじめ定めた活動の中から、一つのADLを推定する\cite{civitarese2025adlllm}。}
+
+  \item \RevisionText{ADL-LLMは、注釈付きの例を使わないzero-shotと、少数の例を使うfew-shotを扱う。本研究は、長期履歴から選んだ状態系列候補へADL集合を付けるため、評価する単位が違う。}
+
+  \item \RevisionText{Fioriらは、時間で区切る代わりに、イベントに基づいて入力を区切り、LLMによるzero-shot ADL認識の改善を調べた\cite{fiori2026eventcontext}。}
+
+  \item \RevisionText{この研究は、LLMへ渡す文脈の作り方が活動認識に影響する例である。本研究は、長期の反復をSTNで渡す効果を、同じモデルへの時刻順入力と比べる。イベント単位の活動認識と、候補単位のADL集合整合性の点数は直接比較できない。}
+
+  \item \RevisionText{Fioriらは、活動認識と説明を同時に生成するLLMe2eと、既存の説明可能な認識器の出力から説明文を作るLLMExplainerを検討した\cite{fiori2025explainable}。}
+
+  \item \RevisionText{この研究では、説明を利用者に評価してもらうとともに、説得力があっても観測に裏付けられない文章が生じる問題を論じている。本研究でも、ADL集合の対応と、根拠文の忠実性・理解しやすさを分けて評価する必要がある。}
+
   \item Rey-Jouanchicotらは、スマートホームを個人や状況に合わせるために、LLMを利用した\cite{reyjouanchicot2025llm}。
 
   \item Peña-Cáceresらは、スマートホームの自律システムが、動作についての説明を生成する方法を扱った\cite{penacaceres2025explanations}。
@@ -368,7 +402,7 @@
 \end{itemize}
 
 \begin{itemize}
-  \item 先行研究には、頻出・高効用の構造を探すもの、活動を分類して習慣を求めるもの、サービスを推薦・制御するもの、説明を生成するものがある。
+  \item \RevisionText{先行研究には、頻出・高効用の構造や活動を発見するもの、文章やグラフでセンサ情報を表して活動を分類するもの、習慣を求めてサービスを推薦・制御するもの、説明を生成・評価するものがある。}
 
   \item 本研究は、活動分類器の出力を先に用意せず、センサ状態の反復からADLの解釈候補につなげる。そのために、LLMへ情報をどう渡すかを設計する。
 
@@ -384,6 +418,8 @@
   \item STN、LLM、説明生成という各要素を、初めて使ったことが本研究の新しさだとは主張しない。
 
   \item 本研究では、この組合せで得た候補とADL集合の対応を調べる。同じモデルへの時刻順入力との差を、処理全体のFullと、条件をそろえたStrictに分けて確かめる点を貢献とする。
+
+  \item \RevisionText{本稿のLLM-onlyは、代表状態表などを共有して入力の表し方を比較するための対照である。ADL-LLMやイベントに基づく活動認識法を再実装したものではない。これらの先行研究と直接性能を比べることは、今後の課題である。}
 
   \item 候補の選び方を補足的に比べる実験は、意味付けの評価とは分け、付録\ref{app:quality}に示す。
 

@@ -160,9 +160,9 @@
   \vspace{3pt}}
 \newcommand{\ReviewGuide}{%
  {\small\noindent
- 黒字は既存の本文，緑字は今回のRQ推敲による修正本文，赤字は各項目への推敲コメントである．
+ 黒字は既存の本文，緑字はRQ推敲と関連研究追加による修正本文，赤字は各項目への推敲コメントである．
  「このままでよい」「説明を足す」「はっきり書く」「まとめる」「確認が必要」
- 「表現を変える」「削ってもよい」の7種類と，番号（R001～R488のうち，削除した8項目は欠番）を付けた．
+ 「表現を変える」「削ってもよい」の7種類と，番号（R001～R504のうち，削除した8項目は欠番）を付けた．
  各コメントでは，残す理由や，何をどう直すとよいかを説明している．
  「このままでよい」は説明を残すという助言であり，実験の正しさを新しく確認した意味ではない．\par
  \noindent まず「確認が必要」の項目と，結果から言える範囲を確認し，
@@ -458,7 +458,17 @@ FullでもStrictでも、両手法が選ぶ候補は同じではない。その�
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 AgrawalとSrikantは、時刻順の取引や出来事の記録（トランザクション）から、繰り返し現れる部分系列を探す方法を定式化した。これは逐次パターンマイニングと呼ばれる\cite{agrawal1995sequential}。
-  \ReviewNote{R046}{説明を足す}{何を1回の出現と数えるか、途中の状態を飛ばしてよいかを補ってください。本稿の「連続する部分系列」との違いが分かると比較しやすくなります。}
+  \ReviewNote{R046}{このままでよい}{次のPrefixSpanの説明で、途中の要素を飛ばす部分系列と支持度の単位を補いました。本稿の連続部分系列の出現回数とは区別して読めます。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{PeiらのPrefixSpanは、同じ接頭辞を持つ系列の後続部分に探索範囲を絞り、頻出する部分系列を再帰的に探す\cite{pei2001prefixspan}。}
+  \ReviewNote{R489}{このままでよい}{2001年の会議版を引用しています。2004年の拡張版とは区別し、探索の仕組みを説明する文献として使います。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{原著では、途中の要素を飛ばして部分系列を対応させてよい。支持度は、その部分系列を含むデータベース中の系列数に基づく。本稿の頻度法が数える、連続部分系列の出現回数とは違う。}
+  \ReviewNote{R490}{このままでよい}{PrefixSpanと本稿の頻度法では、系列の一致条件と数える単位が異なるという区別を残してください。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -478,7 +488,7 @@ GanらのProUMは、順序と効用の情報を持つutility-arrayという構�
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 本研究では、頻出系列や高効用系列を探すアルゴリズム自体を提案するのではない。長期の状態履歴をSTNにまとめ、候補を選んでADLの解釈を付ける点を扱う。
-  \ReviewNote{R050}{はっきり書く}{研究対象の説明としては使えます。新しさを示すには、既存のSTNやLLMを使う研究と、入力・出力・評価のどこが違うかを具体的に足してください。}
+  \ReviewNote{R050}{このままでよい}{言語表現・グラフ表現とLLMによる活動認識の節で、入力・出力・評価単位の違いを補いました。各先行研究より性能が高いことを示す説明ではありません。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -493,6 +503,16 @@ GanらのProUMは、順序と効用の情報を持つutility-arrayという構�
   \begin{minipage}[t]{\linewidth}\raggedright
 CASASは、スマートホームのセンサ観測や、生活活動の認識を研究するための基盤を提供する\cite{cook2013casas}。
   \ReviewNote{R052}{説明を足す}{CASAS全体の紹介から、今回使ったArubaの説明へつながる参照を付けてください。どのデータを使った研究なのか追いやすくなります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{RashidiらのADMは、センサイベント列の反復を発見してクラスタにまとめ、得られた活動を隠れマルコフモデルで認識・追跡する。活動発見では、系列の中断や順序の変動も考慮する\cite{rashidi2011discovering}。}
+  \ReviewNote{R491}{このままでよい}{センサ系列から活動を発見する直接的な先行研究です。発見したパターンをADLの名称へ自動対応させることまで実証した、とは読み替えません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{先に活動を分類せず、センサ系列から活動候補を得る考え方には先行研究がある。本研究では、代表状態の遷移を集約したSTNからLLMが候補を選び、ADL集合と根拠を付ける点を扱う。}
+  \ReviewNote{R492}{このままでよい}{教師なしの活動発見そのものを新規性とせず、STN入力とLLMによる候補選択・意味付与に研究対象を絞ります。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -516,12 +536,41 @@ Wuらは、1D U-Netで行動を分類し、FP-Growthを基に時間に依存す�
   \end{minipage}
 \end{itemize}
 
+\section{\RevisionText{センサ情報の言語表現・グラフ表現}}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{ThukralらのTDOSTは、センサの種類や設置場所を含む文章へイベントを変換し、その文章の埋め込みを活動認識に使う\cite{thukral2025tdost}。}
+  \ReviewNote{R493}{このままでよい}{センサIDを意味のある情報へ変換する先行研究として引用しています。文章化そのものを本研究だけの貢献としない説明につながります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{TDOSTは、元の住宅の注釈付きデータで認識モデルを学習し、移転先では再学習せずに共通の活動を認識する。住宅間でのモデルの転用を目的とし、LLMが長期履歴から系列候補を選ぶ本研究とは目的が違う。}
+  \ReviewNote{R494}{このままでよい}{移転先で再学習しないことと、どの住宅でも注釈付き学習が不要であることを区別してください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{FioriらのGNN-XARは、時間窓内のセンサイベントや活性状態をノードとするグラフを作り、教師ありのグラフニューラルネットワークで活動を分類する。予測に重要なノードとエッジを抽出し、説明へ変換する\cite{fiori2026gnnxar}。}
+  \ReviewNote{R495}{このままでよい}{グラフによる活動認識・説明生成の先行研究です。会議名はMobiQuitous 2024ですが、参考文献の年は正式掲載版の2026年です。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{本研究のSTNは、長期履歴の代表状態と隣接遷移を時間帯ごとに集約し、LLMへ渡す要約である。窓ごとに活動を分類するGNN-XARとは、グラフのノード・エッジの単位と出力が違う。}
+  \ReviewNote{R496}{このままでよい}{グラフを使う点だけで同じ手法とせず、何を一つのノードとし、どの期間を集約するかの違いを残してください。}
+  \end{minipage}
+\end{itemize}
+
 \section{スマートホーム推薦・個人化}
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 Raschは、利用者の現在の状況を読み取り、学習した習慣に合うサービスを勧める、教師なしの仕組みを示した\cite{rasch2014unsupervised}。
   \ReviewNote{R057}{説明を足す}{先行研究が何を推薦するのか、例えば機器操作や行動支援など、原著に沿った短い説明を加えてください。本稿の履歴解釈との違いが伝わります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{HuaらのrIoTは、文脈の類似性と決定木に似た適応的な分割を使い、利用者とのやり取りから好みを学ぶ。これによって、IoT機器との相互作用を個人に合わせる\cite{hua2019riot}。}
+  \ReviewNote{R497}{このままでよい}{2019年のMASS会議版を引用します。機器の選択・操作を個人に合わせる研究であり、ADL解釈の正しさを検証する本稿とは評価対象が違います。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -536,7 +585,7 @@ AliらのREADYは、新居では過去の情報が不足する問題（コール
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 本研究が評価するのは、履歴から得た状態系列を、生活行動としてどう解釈するかである。利用者へ勧めるサービスや機器操作の選び方は評価しない。
-  \ReviewNote{R060}{まとめる}{推薦研究三件のまとめとして使えます。次の「推薦の成功は評価していない」という注意と一緒にすると、短く整理できます。}
+  \ReviewNote{R060}{まとめる}{推薦研究四件のまとめとして使えます。次の「推薦の成功は評価していない」という注意と一緒にすると、短く整理できます。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -547,6 +596,36 @@ ADL集合F1や実宅での再出現率だけでは、推薦を利用者が受け
 
 \section{スマートホームでのLLM利用と説明生成}
 \begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{CivitareseらのADL-LLMは、センサの活性区間を固定時間窓に分け、窓内の出来事を文章にしてLLMへ渡す。あらかじめ定めた活動の中から、一つのADLを推定する\cite{civitarese2025adlllm}。}
+  \ReviewNote{R498}{このままでよい}{本研究に近い、環境センサからLLMでADLを推定する先行研究です。窓ごとの単一活動分類という出力単位を明記します。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{ADL-LLMは、注釈付きの例を使わないzero-shotと、少数の例を使うfew-shotを扱う。本研究は、長期履歴から選んだ状態系列候補へADL集合を付けるため、評価する単位が違う。}
+  \ReviewNote{R499}{このままでよい}{zero-shotという言葉だけで両者を同じ課題としないため、候補の選択も本研究の評価に含まれることを残します。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{Fioriらは、時間で区切る代わりに、イベントに基づいて入力を区切り、LLMによるzero-shot ADL認識の改善を調べた\cite{fiori2026eventcontext}。}
+  \ReviewNote{R500}{このままでよい}{2026年の正式会議版を引用します。題名に「and Confidence」が付く公開原稿とは区別し、ここでは正式版の概要で確認できるイベントによる分割を述べます。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{この研究は、LLMへ渡す文脈の作り方が活動認識に影響する例である。本研究は、長期の反復をSTNで渡す効果を、同じモデルへの時刻順入力と比べる。イベント単位の活動認識と、候補単位のADL集合整合性の点数は直接比較できない。}
+  \ReviewNote{R501}{このままでよい}{入力設計という共通点と、認識・候補抽出という課題の違いをセットで述べます。先行研究に対する優越性は示していません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{Fioriらは、活動認識と説明を同時に生成するLLMe2eと、既存の説明可能な認識器の出力から説明文を作るLLMExplainerを検討した\cite{fiori2025explainable}。}
+  \ReviewNote{R502}{このままでよい}{二つの方法は、活動の予測もLLMが担うか、説明文の生成を担うかが違います。説明生成の構成を比較する先行研究として位置付けます。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{この研究では、説明を利用者に評価してもらうとともに、説得力があっても観測に裏付けられない文章が生じる問題を論じている。本研究でも、ADL集合の対応と、根拠文の忠実性・理解しやすさを分けて評価する必要がある。}
+  \ReviewNote{R503}{このままでよい}{利用者による高評価を、説明の忠実性の証明と読み替えないでください。本研究の人手評価が未完了であるという限界も保持します。}
+  \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 Rey-Jouanchicotらは、スマートホームを個人や状況に合わせるために、LLMを利用した\cite{reyjouanchicot2025llm}。
@@ -591,7 +670,7 @@ Peña-Cáceresらは、スマートホームの自律システムが、動作に
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-先行研究には、頻出・高効用の構造を探すもの、活動を分類して習慣を求めるもの、サービスを推薦・制御するもの、説明を生成するものがある。
+\RevisionText{先行研究には、頻出・高効用の構造や活動を発見するもの、文章やグラフでセンサ情報を表して活動を分類するもの、習慣を求めてサービスを推薦・制御するもの、説明を生成・評価するものがある。}
   \ReviewNote{R069}{まとめる}{関連研究のまとめとして使えます。対象・入力・出力・残る課題を表にまとめると、本文中の繰り返しを減らせます。}
   \end{minipage}
   \item
@@ -626,6 +705,11 @@ STN、LLM、説明生成という各要素を、初めて使ったことが本�
   \begin{minipage}[t]{\linewidth}\raggedright
 本研究では、この組合せで得た候補とADL集合の対応を調べる。同じモデルへの時刻順入力との差を、処理全体のFullと、条件をそろえたStrictに分けて確かめる点を貢献とする。
   \ReviewNote{R075}{このままでよい}{現時点で述べられる貢献の範囲として残せます。境界処理を確かめ直すまでは、性能改善が最終的に確定したとは書かないようにしてください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{本稿のLLM-onlyは、代表状態表などを共有して入力の表し方を比較するための対照である。ADL-LLMやイベントに基づく活動認識法を再実装したものではない。これらの先行研究と直接性能を比べることは、今後の課題である。}
+  \ReviewNote{R504}{このままでよい}{本稿の対照実装と、今回引用した既存システムを区別します。新しい引用を加えても、直接比較の実験を実施したことにはなりません。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
