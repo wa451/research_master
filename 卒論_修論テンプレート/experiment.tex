@@ -4,52 +4,37 @@
 
 \section{リサーチクエスチョンと評価プロトコル}
 \label{sec:protocol}
-\RevisionText{RQ1はSTN入力と時刻順系列の直接入力を，FullとStrictの二つの条件で比較する．
+\RevisionText{RQ1では，STN入力と時刻順系列の直接入力を比較する．
+手法ごとの指示・処理を含める比較をFull，指示・出力処理を共通にする比較をStrictと呼ぶ．
 どちらも，候補選択とADL付与を合わせたADL集合整合性を測る．
-RQ2はArubaの代表状態化条件と相対頻度による違い，RQ3(a)は合成環境の正解系列回収，
-RQ3(b)は同一実宅の将来再出現を調べる．
-表\ref{tab:rq-evaluation-map}にリポジトリの評価番号との対応を示す．}
-評価5の品質・断片化診断は主要RQとは区別し，付録\ref{app:quality}に示す．
-旧評価1--3の系列一致，評価4のADL区間検出も異なる指標であり，
-今回のADL集合F1へ混在させない．
+RQ2は代表状態化条件と相対頻度による違い，RQ3は合成ログでの正解系列回収と同一実宅の将来再出現を調べる．
+本章では結果を示す順に評価1～5とし，付録Bの品質診断を補助評価6とする（表\ref{tab:rq-evaluation-map}）．}
 
 \begin{table}[t]
-  \caption{\RevisionText{RQと評価番号・測定する内容の対応}}
+  \caption{\RevisionText{研究上の問いと論文内の評価の対応}}
   \label{tab:rq-evaluation-map}
-  \centering
+  \small\centering
   {\color{revisiongreen}
-  \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{@{}llp{0.49\columnwidth}@{}}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
     \toprule
-    問い & 評価番号 & 測定する内容 \\
+    問い & 評価 & 評価する内容 \\
     \midrule
-    RQ1 & 6 Full & 手法ごとの指示・処理を含むADL集合整合性 \\
-    RQ1 & 6 Strict & 共通の指示・出力処理でのADL集合整合性 \\
-    RQ2 & 7 & 代表状態化条件による違い・validationでの条件選定 \\
-    RQ2 & 8 & 候補の相対頻度と整合性の関係（事後分析） \\
-    RQ3(a) & 9 & 正解系列の回収・合成環境や学習期間による違い \\
-    RQ3(b) & 10 & 同一実宅の将来期間での再出現 \\
-    付録B & 5 & 別生成条件の出力集合の品質診断 \\
+    RQ1 & \RevisionText{評価1} & STN入力と直接入力のADL集合整合性（Full・Strict） \\
+    RQ2 & \RevisionText{評価2} & 代表状態化条件による違い・validationでの条件選定 \\
+    RQ2 & \RevisionText{評価3} & 候補の相対頻度と整合性の関係（事後分析） \\
+    RQ3(a) & \RevisionText{評価4} & 合成ログの正解系列回収・環境や学習期間による違い \\
+    RQ3(b) & \RevisionText{評価5} & 同一実宅の将来期間での再出現 \\
+    付録B & \RevisionText{補助評価6} & 別の生成条件による出力候補の品質診断 \\
     \bottomrule
-  \end{tabular}
-  \end{adjustbox}}
+  \end{tabularx}}
 \end{table}
 
 ArubaのLLM比較は各5 runの平均と標本標準偏差を報告し，
 決定的なベースラインは1回の値を示す．
-評価9のseedとLLM run，評価10の空出力は後述の規則で扱う．
+\RevisionText{評価4}のseedとLLM run，\RevisionText{評価5}の空出力は後述の規則で扱う．
 反復は独立した住宅や被験者を表さない．有意差検定は行わず，
 差を記述的・探索的に評価する．
 自然言語説明の人手評価は未完了であり，RQの結果として扱わない．
-
-\paragraph{結果の位置付け}
-本稿は検証待ちの内部ドラフトであり，保存済み評価結果を暫定的な実験結果として用いる．
-以下の主張は採用した成果物と評価条件の範囲に限り，投稿用の確定性能とはしない．
-共通STNの境界処理に関する監査では保存入力と修正候補に差があり，生成時の完全な送信要求も復元できていない．
-したがって，保存結果の整合性比較と，境界処理を含む提案手法の妥当性が確定した性能を区別する．
-\RevisionText{結果は実験の流れに沿って，RQ2のvalidation条件選定，選定条件を固定したRQ1のFull・Strict比較，
-RQ2の頻度の事後分析，RQ3の合成ログ・実宅ログの順に示す．}
-
 
 \section{データセットと実験条件}
 \label{sec:datasets}
@@ -58,24 +43,39 @@ RQ2の頻度の事後分析，RQ3の合成ログ・実宅ログの順に示す�
 （2010年11月4日--2011年6月11日の220日間）を用いた．
 個別センサ表現，1秒の状態保持，5秒の遅延OFF平滑化を用い，
 生成時と照合時の前処理を揃えた．
-評価6・7はDay 1--14から代表状態表，STN，候補系列を生成し，
-Day 15--154を評価7のvalidation，Day 155--220を評価6のtestとした．
-評価7は$K\in\{10,15,20,25,30,35,40\}$，$h\in\{0,1,2,3\}$の
+\RevisionText{評価1}・2はDay 1--14から代表状態表，STN，候補系列を生成し，
+Day 15--154を\RevisionText{評価2}のvalidation，Day 155--220を\RevisionText{評価1}のtestとした．
+\RevisionText{評価2}は$K\in\{10,15,20,25,30,35,40\}$，$h\in\{0,1,2,3\}$の
 全28条件を各5 runで評価し，Solの平均F1で$K=10,h=2$を選んだ．
 選定後はこの条件をFullとStrictのtest比較へ固定適用した．
 fable5も同条件を共用しており，同モデル固有の最適化条件との比較ではない．
-評価5は生成期間とADL対応付けの方法が異なるため，独立した品質診断として付録\ref{app:quality}に記載する．
+\RevisionText{補助評価6}は生成期間とADL対応付けの方法が異なるため，独立した品質診断として付録\ref{app:quality}に記載する．
 
 モデルは実行記録上のGPT-5.6 Sol（以下Sol）と
 Claude Fable 5（以下fable5）である．
-BedrockのモデルIDはそれぞれ\texttt{us.openai.gpt-5.6-sol}，
-\path{us.anthropic.claude-fable-5}であり，
-評価6 Fullの両手法およびStrict両手法の保存model metadataでは，
-providerはAmazon Bedrock（Converse），regionは\texttt{us-east-2}，
-最大出力は1リクエスト当たり8192トークン，温度は\texttt{null}（送信時に未指定）である．
-評価6では各モデル・手法を5 run，各runを4時間帯に分けて生成した．
+\RevisionText{Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す．
+温度の\texttt{null}は値を指定しなかったことを表し，温度0を指定したという意味ではない．}
+\RevisionText{評価1}では各モデル・手法を5 run，各runを4時間帯に分けて生成した．
 run番号はAPIに指定した乱数seedを意味せず，未記録の生成パラメータやprovider内部の既定値を推定して補完しない．
 FullとStrictのprompt，schema，保存metadataの参照先は付録\ref{app:reproducibility}にまとめる．
+
+\begin{table}[tb]
+  \caption{\RevisionText{LLMの生成設定（Full・Strict共通）}}
+  \label{tab:llm-settings}
+  \small\centering
+  {\color{revisiongreen}
+  \begin{tabularx}{\linewidth}{@{}p{0.22\linewidth}XX@{}}
+    \toprule
+    項目 & GPT-5.6 Sol & Claude Fable 5 \\
+    \midrule
+    モデルID & \path{us.openai.gpt-5.6-sol} & \path{us.anthropic.claude-fable-5} \\
+    提供元・API & Amazon Bedrock（Converse） & Amazon Bedrock（Converse） \\
+    リージョン & \texttt{us-east-2} & \texttt{us-east-2} \\
+    最大出力 & 8192トークン／要求 & 8192トークン／要求 \\
+    温度 & 未指定（保存値は\texttt{null}） & 未指定（保存値は\texttt{null}） \\
+    \bottomrule
+  \end{tabularx}}
+\end{table}
 
 \label{sec:additional-settings}
 \subsection{Hestia：制御された合成環境}
@@ -95,7 +95,7 @@ $K=15,h=0$，平滑化0秒，系列長2--4を固定する．
 正解は観測・代表状態写像後の候補から選び，元の行動テンプレートとは同一ではない．
 加えて，test対象活動区間のうち正解候補集合に属する抽出系列を含む割合
 （活動区間被覆率）と，testの正解活動時間領域におけるADL macro-F1を用いる．
-ADL指標は評価6の集合F1と異なる．
+ADL指標は\RevisionText{評価1}の集合F1と異なる．
 seed内3 runを平均し，3 seedの平均・標本標準偏差を算出する．
 overallは各seed内の6条件も等重みで平均する．
 欠損・invalid runのあるseedは除外する規則だが，採用結果は全て完了している．
@@ -103,7 +103,7 @@ overallは各seed内の6条件も等重みで平均する．
 \subsection{SwitchBot：実宅の時間的再出現}
 正解ADLを持たない別の実宅ログ31日を，時系列の先頭70\%に相当する
 21日（2026年8月19日--9月8日）と，後続10日（9月9日--18日）へ分割した．
-5個の個別センサ特徴量を用い，Solの評価7で選んだ$K=10,h=2$を両モデルに固定した．
+5個の個別センサ特徴量を用い，Solの\RevisionText{評価2}で選んだ$K=10,h=2$を両モデルに固定した．
 状態表，STN，候補はtrainだけから作り，testを固定写像する．
 日・時間帯境界をまたがない完全一致で照合する．
 主指標の将来再出現率（Future Recurrence Rate: FRR）は，
@@ -130,8 +130,8 @@ FRRと日単位再現率は未定義として平均・標準偏差の対象か�
     \midrule
     状態系列候補の生成 & 生成した状態列と照合結果 & 出力した候補を扱い，全候補の発見を保証しない \\
     意味のある候補の選択 & ADL集合整合性による間接的な照合 & 生活上の妥当性・有用性そのものの人手評価ではない \\
-    候補へのADL集合付与 & 評価6の集合Precision / Recall / F1 & 候補選択と組み合わさった結果で，固定候補の分類単独ではない \\
-    正解系列の回収 & 評価9のcanonical系列F1 & 合成環境の定義済み正解集合に限る \\
+    候補へのADL集合付与 & \RevisionText{評価1}の集合Precision / Recall / F1 & 候補選択と組み合わさった結果で，固定候補の分類単独ではない \\
+    正解系列の回収 & \RevisionText{評価4}のcanonical系列F1 & 合成環境の定義済み正解集合に限る \\
     行動全体の検出・網羅性 & 主要F1では未評価 & 未抽出行動を分母に持たず，合成環境の被覆率も対象活動に限る \\
     名称・自然言語根拠 & 出力の保存と照合可能な構成 & 妥当性・忠実性の人手採点は未完了 \\
     \bottomrule
@@ -155,15 +155,18 @@ Strictでは共通プロンプトと出力処理へ統一する．両トラッ�
 \subsection{パターン出現と正解ADL集合}
 圧縮済み評価系列に対し，パターンと連続部分系列が完全一致する区間を
 1状態ずつずらして検出し，開始位置が異なる重複一致は別出現とした．
-時間帯付きパターンでは，出現区間全体が当該時間帯に含まれるものだけを
-評価対象とした．
+\RevisionText{時間帯付き候補は，出現区間全体が指定時間帯に収まることを意図する．
+一方，採点に用いた現行実装が確認するのは，開始時刻と終了直前の時刻の時間帯だけである．
+区間内の全時刻，同日性，隣接区間の空白は検査しないため，日またぎや記録の空白を含む一致が残る場合がある．
+この不一致は第\ref{sec:limitations}節で述べる．}
 
 評価語彙をSleep，Wake-up，Meal，Relax，Outing，Hygiene，
 Toileting，Housework，Work，Otherの10カテゴリとした．
 CASASの正解ラベルは同じ集合へ変換し，Bed\_to\_ToiletはToileting，
 Bathroom，Personal\_Hygiene，BathingはHygiene，Wash\_DishesはMealとHouseworkへ対応付けた．
-Wake-upは生ラベルから加えず，既存の候補行動が直近のSleeping終了後30分以内に開始し，
-起床文脈に該当する場合だけ追加した．
+\RevisionText{Wake-upは生ラベルから直接加えず，Bed\_to\_Toilet，Bathroom，Personal\_Hygiene，Bathing，
+Toileting，Meal\_Preparationが直前のSleeping終了から30分以内に開始した場合に追加する．
+朝の起床と夜間の覚醒を分ける条件は設けていない．}
 ToiletingとWorkは独立カテゴリのまま保持し，HygieneやOtherへ
 変換しなかった．NoiseとAmbiguousはADLカテゴリに含めなかった．
 
@@ -225,13 +228,103 @@ $E_{m,r}=S_{m,r}\setminus U_{m,r}$が分母である．$E_{m,r}$が空でない�
 ADLの順序や個々の活動の境界も評価しないため，「生活行動系列候補の解釈整合性」と限定して呼ぶ．
 同じ候補と同じ正解集合に対する比較ではなく，出力候補に条件付いた複合処理の指標である．
 
-評価8では帯内に評価値があるrunのみからF1を平均し，空の帯を0で補完しない．
+\RevisionText{評価3}では帯内に評価値があるrunのみからF1を平均し，空の帯を0で補完しない．
 
 感度分析の主指標は平均F1とした．この評価が支持するのは出力候補と付与ADL集合を合わせた対応であり，
 同時に生成したパターン名の妥当性，根拠文の事実忠実性，利用者にとっての有用性は測定していない．
 
 
-\section{\RevisionText{RQ2：代表状態化条件とvalidationでの条件選定}}
+\section{\RevisionText{評価1：STN入力と直接入力の比較結果（RQ1）}}
+\label{sec:rq1-comparison}
+\subsection{\RevisionText{手法ごとの指示・処理を用いた比較（Full）}}
+\label{sec:full}
+\RevisionText{評価1}のFull-pipeline comparison（以下Full）は，STNを用いる提案手法と，
+同じ状態表で写像した時刻順代表状態系列を用いるLLM-onlyの処理系全体の比較である．
+両者を4時間帯に分け，系列と時間帯の組を採点し，手法別プロンプトと後処理を維持する．
+FullはRQ1に対する比較の一つとして，プロンプトや後処理も含む処理系が出力した候補集合の整合性を測る．
+Fullの結果だけからSTN入力表現単独の効果を導かない．
+表\ref{tab:adl-comparison}にFullの結果を示す．
+提案手法とLLM-onlyの平均F1差はSolで0.139，fable5で0.169であった．
+提案手法の平均抽出数は両モデルでLLM-onlyより少なかった．
+候補集合が異なるため，この差は候補選択とADL付与を合わせた整合性の差である．
+
+\begin{table}[!tb]
+  % RESULT_SLOT: eval6_full; replace only with the same verified track.
+  \caption{\RevisionText{評価1} Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
+  \label{tab:adl-comparison}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{llrrrr}
+    \toprule
+    モデル & 手法 & 件数 & Precision & Recall & F1 \\
+    \midrule
+    Sol & LLM-only & 15.6/14.2 & $0.650\pm0.034$ & $0.712\pm0.050$ & $\FullSolDirectFOne$ \\
+    Sol & 提案手法 & 10.4/10.4 & $0.852\pm0.062$ & $0.752\pm0.085$ & $\FullSolProposedFOne$ \\
+    fable5 & LLM-only & 24.8/20.8 & $0.606\pm0.036$ & $0.648\pm0.049$ & $\FullFableDirectFOne$ \\
+    fable5 & 提案手法 & 18.6/18.4 & $0.792\pm0.042$ & $0.802\pm0.045$ & $\FullFableProposedFOne$ \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+
+この結果から分かるのは，保存条件下で提案パイプラインが，出力した候補について
+より高いADL集合整合性を得たことである．
+件数が少ないことだけを良好な抽出とせず，正解未定義による除外を含む分母と併読する．
+抽出しなかった行動の件数はこの表に含まれないため，抽出の網羅性が改善したとは結論しない．
+
+\subsection{\RevisionText{指示・出力処理を共通にした比較（Strict）}}
+\label{sec:strict}
+Strict Ablation（以下Strict）は，Fullに残るプロンプトと後処理の違いを統制し，入力表現としてのSTNの寄与を調べる比較である．モデル，入力期間，状態表，時間帯，
+共通プロンプト，5キーJSON形式，正規化・重複除去を揃え，STNと時刻順状態列を切り替える．
+提案手法だけへの遷移確率20\%の候補制約は設けない．
+両手法が全時間帯で完了したrunの共通集合を用い，今回は両モデルとも5組である．
+両比較とも抽出候補は揃えず，候補選択とADL付与を合わせて測るため，
+固定系列へのラベル付与だけの因果効果は分離しない．
+表\ref{tab:adl-strict}にStrictの結果を示す．
+run対応差（提案手法$-$LLM-only）はSolで$0.201\pm0.089$，
+fable5で$0.173\pm0.073$であり，両モデルとも全5組で正だった．
+run番号は共通乱数を意味せず，この差は5組の記述統計である．
+対応run差の探索的95\%信頼区間は，Sol [0.091, 0.312]，fable5 [0.082, 0.264]である．
+これは平均差$\pm t_{0.975,4}s_d/\sqrt{5}$によるStudent-$t$区間であり，
+$s_d$はrun差の標本標準偏差である．差の独立性と近似正規性を仮定する参考値で，
+5 runでは仮定を確証できず，runの対応付けにも依存する．
+同一データ上の生成変動を記述するものであり，住宅・居住者への汎化や未知期間の不確実性を保証しない．
+提案手法の平均抽出数はStrictでもLLM-onlyより少なかった．
+RQ1について，Strictでも，現行実装の下で入力をSTNへ構造化する寄与が示唆された．ただし，
+特定のSTN要素や固定された個々の系列へのラベル付与だけの因果効果は分離しない．
+
+\begin{table}[!tb]
+  % RESULT_SLOT: eval6_strict; replace only with the same verified track.
+  \caption{\RevisionText{評価1} Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
+  \label{tab:adl-strict}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{llrrrr}
+    \toprule
+    モデル & 手法 & 件数 & Precision & Recall & F1 \\
+    \midrule
+    Sol & LLM-only & 18.2/17.2 & $0.710\pm0.067$ & $0.659\pm0.075$ & $\StrictSolDirectFOne$ \\
+    Sol & 提案手法 & 15.8/15.8 & $0.948\pm0.029$ & $0.826\pm0.033$ & $\StrictSolProposedFOne$ \\
+    fable5 & LLM-only & 33.0/28.0 & $0.566\pm0.073$ & $0.667\pm0.081$ & $\StrictFableDirectFOne$ \\
+    fable5 & 提案手法 & 28.0/28.0 & $0.798\pm0.050$ & $0.782\pm0.048$ & $\StrictFableProposedFOne$ \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+
+Strictは，固定系列をSTNあり／なしで分類する実験ではなく，
+表現を切り替えたときに候補集合とそのADL付与がどう変わるかを比較する実験である．
+したがって，観測された改善は入力表現を含む複合処理への支持であり，
+候補選択の改善量と固定候補へのラベル付与の改善量へは分解できない．
+また，STNのグラフ構造，遷移確率，滞在時間のどれが寄与したかは個別に操作していない．
+
+\section{\RevisionText{評価2：代表状態化条件による整合性の変化（RQ2）}}
 \label{sec:selection}
 \label{sec:parameter-frequency}
 % RESULT_SLOT: eval7_validation; reselect before updating dependent test results.
@@ -245,7 +338,7 @@ $K=10,h=3$の$0.776\pm0.050$が続いた．
 fable5の正式な全28条件評価は確認されておらず，同モデルで感度分析を完了したとは扱わない．
 
 \begin{table}[htbp]
-  \caption{評価7：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}
+  \caption{\RevisionText{評価2}：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}
   \label{tab:sensitivity}
   \centering
   \small
@@ -275,101 +368,11 @@ fable5の正式な全28条件評価は確認されておらず，同モデルで
 Solの提案法で選んだ条件であるため，全手法やfable5にとって個別に最適な条件を比較したとはしない．
 この制約の下で同じ表現条件を使い，候補生成・入力形式の差を比較する．
 
-\section{\RevisionText{RQ1：STN入力によるADL集合整合性の比較}}
-\label{sec:rq1-comparison}
-\subsection{\RevisionText{Full：処理全体の比較}}
-\label{sec:full}
-評価6のFull-pipeline comparison（以下Full）は，STNを用いる提案手法と，
-同じ状態表で写像した時刻順代表状態系列を用いるLLM-onlyの処理系全体の比較である．
-両者を4時間帯に分け，系列と時間帯の組を採点し，手法別プロンプトと後処理を維持する．
-\RevisionText{FullはRQ1に対する比較の一つとして，プロンプトや後処理も含む処理系が出力した候補集合の整合性を測る．}
-Fullの結果だけからSTN入力表現単独の効果を導かない．
-表\ref{tab:adl-comparison}にFullの結果を示す．
-提案手法とLLM-onlyの平均F1差はSolで0.139，fable5で0.169であった．
-提案手法の平均抽出数は両モデルでLLM-onlyより少なかった．
-候補集合が異なるため，この差は候補選択とADL付与を合わせた整合性の差である．
-
-\begin{table}[!tb]
-  % RESULT_SLOT: eval6_full; replace only with the same verified track.
-  \caption{評価6 Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
-  \label{tab:adl-comparison}
-  \centering
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{llrrrr}
-    \toprule
-    モデル & 手法 & 件数 & Precision & Recall & F1 \\
-    \midrule
-    Sol & LLM-only & 15.6/14.2 & $0.650\pm0.034$ & $0.712\pm0.050$ & $\FullSolDirectFOne$ \\
-    Sol & 提案手法 & 10.4/10.4 & $0.852\pm0.062$ & $0.752\pm0.085$ & $\FullSolProposedFOne$ \\
-    fable5 & LLM-only & 24.8/20.8 & $0.606\pm0.036$ & $0.648\pm0.049$ & $\FullFableDirectFOne$ \\
-    fable5 & 提案手法 & 18.6/18.4 & $0.792\pm0.042$ & $0.802\pm0.045$ & $\FullFableProposedFOne$ \\
-    \bottomrule
-  \end{tabular}
-  \end{adjustbox}
-\end{table}
-
-
-この結果から分かるのは，保存条件下で提案パイプラインが，出力した候補について
-より高いADL集合整合性を得たことである．
-件数が少ないことだけを良好な抽出とせず，正解未定義による除外を含む分母と併読する．
-抽出しなかった行動の件数はこの表に含まれないため，抽出の網羅性が改善したとは結論しない．
-
-\subsection{\RevisionText{Strict：共通条件下での比較}}
-\label{sec:strict}
-Strict Ablation（以下Strict）は，Fullに残るプロンプトと後処理の違いを統制し，入力表現としてのSTNの寄与を調べる比較である．モデル，入力期間，状態表，時間帯，
-共通プロンプト，5キーJSON形式，正規化・重複除去を揃え，STNと時刻順状態列を切り替える．
-提案手法だけへの遷移確率20\%の候補制約は設けない．
-両手法が全時間帯で完了したrunの共通集合を用い，今回は両モデルとも5組である．
-両比較とも抽出候補は揃えず，候補選択とADL付与を合わせて測るため，
-固定系列へのラベル付与だけの因果効果は分離しない．
-表\ref{tab:adl-strict}にStrictの結果を示す．
-run対応差（提案手法$-$LLM-only）はSolで$0.201\pm0.089$，
-fable5で$0.173\pm0.073$であり，両モデルとも全5組で正だった．
-run番号は共通乱数を意味せず，この差は5組の記述統計である．
-対応run差の探索的95\%信頼区間は，Sol [0.091, 0.312]，fable5 [0.082, 0.264]である．
-これは平均差$\pm t_{0.975,4}s_d/\sqrt{5}$によるStudent-$t$区間であり，
-$s_d$はrun差の標本標準偏差である．差の独立性と近似正規性を仮定する参考値で，
-5 runでは仮定を確証できず，runの対応付けにも依存する．
-同一データ上の生成変動を記述するものであり，住宅・居住者への汎化や未知期間の不確実性を保証しない．
-提案手法の平均抽出数はStrictでもLLM-onlyより少なかった．
-\RevisionText{RQ1について，Strictでも，現行実装の下で入力をSTNへ構造化する寄与が示唆された．ただし，}
-特定のSTN要素や固定された個々の系列へのラベル付与だけの因果効果は分離しない．
-
-\begin{table}[!tb]
-  % RESULT_SLOT: eval6_strict; replace only with the same verified track.
-  \caption{評価6 Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
-  \label{tab:adl-strict}
-  \centering
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{llrrrr}
-    \toprule
-    モデル & 手法 & 件数 & Precision & Recall & F1 \\
-    \midrule
-    Sol & LLM-only & 18.2/17.2 & $0.710\pm0.067$ & $0.659\pm0.075$ & $\StrictSolDirectFOne$ \\
-    Sol & 提案手法 & 15.8/15.8 & $0.948\pm0.029$ & $0.826\pm0.033$ & $\StrictSolProposedFOne$ \\
-    fable5 & LLM-only & 33.0/28.0 & $0.566\pm0.073$ & $0.667\pm0.081$ & $\StrictFableDirectFOne$ \\
-    fable5 & 提案手法 & 28.0/28.0 & $0.798\pm0.050$ & $0.782\pm0.048$ & $\StrictFableProposedFOne$ \\
-    \bottomrule
-  \end{tabular}
-  \end{adjustbox}
-\end{table}
-
-
-Strictは，固定系列をSTNあり／なしで分類する実験ではなく，
-表現を切り替えたときに候補集合とそのADL付与がどう変わるかを比較する実験である．
-したがって，観測された改善は入力表現を含む複合処理への支持であり，
-候補選択の改善量と固定候補へのラベル付与の改善量へは分解できない．
-また，STNのグラフ構造，遷移確率，滞在時間のどれが寄与したかは個別に操作していない．
-
-\section{\RevisionText{RQ2：候補の相対頻度との関係（事後分析）}}
+\section{\RevisionText{評価3：候補の相対頻度と整合性の関係（RQ2）}}
 \label{sec:frequency}
 % RESULT_SLOT: eval8_tertile; source statistics_20261007/table_eval8_frequency_final.csv.
 条件選定とtest比較の後に，出力した候補のどの層でADL集合整合性が高いかを診断する．
-評価8はFullのパターン別test指標を利用する．
+\RevisionText{評価3}はFullのパターン別test指標を利用する．
 各ID自身の出現を開始・終了時刻，時間帯，系列で一意化し，
 同じ物理出現が複数IDに属する場合は辞書順最小のIDへ帰属させる．
 モデル・手法・runごとに出現数の昇順へ並べ，件数がほぼ等しい
@@ -386,7 +389,7 @@ Low，Middle，Highの3帯へ分割する（within-method frequency stratificati
 同じ絶対頻度で調整した優位性は示していない．
 
 \begin{table}[!tb]
-  \caption{評価8：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}
+  \caption{\RevisionText{評価3}：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}
   \label{tab:frequency}
   \centering\small
   \setlength{\tabcolsep}{6pt}
@@ -415,7 +418,7 @@ Low，Middle，Highの3帯へ分割する（within-method frequency stratificati
   \end{adjustbox}
 \end{table}
 
-\section{\RevisionText{RQ3(a)：合成環境での正解系列の回収}}
+\section{\RevisionText{評価4：合成ログでの正解系列の回収（RQ3(a)）}}
 \label{sec:robustness}
 \label{sec:hestia}
 % RESULT_SLOT: eval9_controlled_synthetic; keep duration and seed aggregation.
@@ -428,11 +431,11 @@ Hestiaでは，ADL集合の対応が高いことと正解状態系列を回収�
 残る5条件では下回った．compact/baseではfable5の系列F1が0である一方，
 活動区間被覆率は0.556だった．完全一致するcanonical系列を回収することと，
 その活動内にある別の正解候補系列を抽出することは異なる．
-14日条件のtestでOtherへ写像された時間割合は条件平均で0.205--0.745であり，
-代表状態化の段階にも情報損失が残る．
+\RevisionText{14日条件では，状態Otherのtest滞在時間をtest全体の時間で割った割合は，
+住宅・行動条件ごとの平均で0.205--0.745であり，両モデルの保存集計で一致した．}
 
 \begin{table}[!tb]
-  \caption{評価9：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}
+  \caption{\RevisionText{評価4}：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}
   \label{tab:hestia}
   \label{tab:hestia-duration}
   \centering
@@ -468,7 +471,7 @@ Hestiaでは，ADL集合の対応が高いことと正解状態系列を回収�
 系列F1や活動区間被覆率の差をそのまま意味解釈精度の差とはみなせない．
 学習期間ごとに状態表とcanonical正解が変わる点にも注意が必要である．
 
-\section{\RevisionText{RQ3(b)：同一実宅での将来再出現}}
+\section{\RevisionText{評価5：同一実宅での将来再出現（RQ3(b)）}}
 \label{sec:home}
 % RESULT_SLOT: eval10_temporal_recurrence; revisit K/h dependency after Eval7.
 SwitchBotはreal-home temporal recurrence evaluationとして位置付ける．
@@ -483,7 +486,7 @@ FRRと日単位再現率のSol平均は4 runに対する値であり，
 この差をADL解釈能力の差と直接結び付けることはできない．
 
 \begin{table}[!tb]
-  \caption{評価10：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}
+  \caption{\RevisionText{評価5}：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}
   \label{tab:home-recurrence}
   \centering
   \small
@@ -502,7 +505,7 @@ FRRと日単位再現率のSol平均は4 runに対する値であり，
 
 
 \paragraph{別条件の補助的な品質診断}
-評価5の比較手法・操作的定義・結果は付録\ref{app:quality}へまとめる．
+\RevisionText{補助評価6}の比較手法・操作的定義・結果は付録\ref{app:quality}へまとめる．
 ADL支持の率でルール法，有用数で遷移確率法が提案手法を上回り，
 提案手法の断片化は比較可能対がないためN/Aである．
 この結果は，STNとLLMを用いるだけで出力集合のあらゆる品質が改善するとは限らないことを示す補助診断である．
