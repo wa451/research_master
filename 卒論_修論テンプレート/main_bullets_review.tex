@@ -1,4 +1,4 @@
-% 2026-10-22改訂。第3章を平易化し図と出力例を追加。今回の本文修正は緑字。
+% 2026-10-26改訂。条件選定を先行させ、住宅図と第6章の今後の課題を整理。今回の修正は緑字。
 % 文章版の8d7c9fc（2026-10-14改訂）に基づく箇条書き版。2026-10-18作成。
 % 本文は句点単位の項目に分け，図表・数式・引用・限定条件を保持する。
 %#! platex main_bullets_review.tex
@@ -194,7 +194,7 @@
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{CASAS Arubaでは、生成・条件選定・testの期間を分けた。GPT-5.6 SolとClaude Fable 5（fable5）で、STN入力と時刻順系列の直接入力（LLM-only）を比べた。手法ごとの指示・処理を含める比較をFull、指示文や出力処理を共通にする比較をStrictと呼ぶ。}
+CASAS Arubaでは、生成・条件選定・testの期間を分けた。GPT-5.6 SolとClaude Fable 5（fable5）で、STN入力と時刻順系列の直接入力（LLM-only）を比べた。手法ごとの指示・処理を含める比較をFull、指示文や出力処理を共通にする比較をStrictと呼ぶ。
   \ReviewNote{R003}{説明を足す}{ここに「一つの住宅を対象に、各条件でLLMを5回実行した」と加えると、どの程度の規模で確かめた研究かが分かります。}
   \end{minipage}
   \item
@@ -335,21 +335,21 @@ STNには、どの状態の次にどの状態が繰り返し現れるかを示�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-ADL集合の整合性、条件による違い、状態系列の回収と再出現について、次の三つの研究上の問い（RQ）を設定する。
+\RevisionText{代表状態化条件を決め、その条件で入力方法を比べ、正解系列の回収と将来の再出現を調べるため、次の三つの研究上の問い（RQ）を設定する。}
   \ReviewNote{R026}{このままでよい}{問いを三つの観点に整理しました。比較条件の名前よりも、何を明らかにしたいかを先に読める構成です。}
   \end{minipage}
 \end{itemize}
 
 \begin{description}
-  \item[RQ1:]
+  \item[\RevisionText{RQ1:}]
   \begin{minipage}[t]{\linewidth}\raggedright
-STNを入力する提案手法は、同じLLMへ代表状態の時刻順系列を直接入力する方法と比べて、出力候補のADL集合整合性を高められるか？
-  \ReviewNote{R027}{このままでよい}{FullとStrictを同じ問いに対する二つの検証にまとめました。出力候補の選択とADL付与を合わせて調べる問いとして、第4章の比較と対応させます。}
+\RevisionText{Arubaにおいて、代表状態数$K$と距離閾値$h$を変えると、出力候補のADL集合整合性はどう変わるか？}
+  \ReviewNote{R028}{このままでよい}{RQ1を代表状態化条件の問いに絞りました。評価1でvalidationから条件を選び、その後の比較では選んだ条件を固定します。}
   \end{minipage}
-  \item[RQ2:]
+  \item[\RevisionText{RQ2:}]
   \begin{minipage}[t]{\linewidth}\raggedright
-Arubaにおいて、代表状態数$K$と距離閾値$h$を変えるとADL集合整合性はどう変わり、候補の相対出現頻度とはどのような関係があるか？
-  \ReviewNote{R028}{はっきり書く}{代表状態の条件選定はvalidationで行い、頻度との関係は後から分析します。二つの結果を分け、高頻度だから精度が上がったという原因の説明にはしないでください。}
+\RevisionText{STNを入力する提案手法は、同じLLMへ代表状態の時刻順系列を直接入力する方法と比べて、出力候補のADL集合整合性を高められるか。また、出力候補の相対出現頻度によって整合性はどう異なるか？}
+  \ReviewNote{R027}{このままでよい}{RQ2に入力方法の比較と、その結果の頻度別分析をまとめました。Full・Strictは評価2、頻度別分析は評価3に対応します。}
   \end{minipage}
   \item[RQ3:]
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -373,8 +373,8 @@ Arubaにおいて、代表状態数$K$と距離閾値$h$を変えるとADL集合
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{RQ1は、手法ごとの指示・処理を含める比較（Full）と、指示文や出力処理を共通にする比較（Strict）で調べる。どちらも、STN入力と時刻順系列の直接入力を比べる。}
-  \ReviewNote{R033}{このままでよい}{FullとStrictを初めて使う箇所で、二つの比較条件の違いを説明しました。どちらもSTN入力と直接入力を比べますが、指示や処理をそろえる範囲が異なります。}
+\RevisionText{まずRQ1で代表状態化条件を選び、選定後の条件を固定してRQ2の比較を行う。RQ2では、手法ごとの指示・処理を含める比較（Full）と、指示文や出力処理を共通にする比較（Strict）で、STN入力と時刻順系列の直接入力を比べる。}
+  \ReviewNote{R033}{このままでよい}{パラメータ選定からFull・Strict比較へ進む順を説明しました。testの結果を見て条件を選び直していない点は維持してください。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -388,12 +388,12 @@ FullでもStrictでも、両手法が選ぶ候補は同じではない。その�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-RQ2はArubaの条件と頻度の分析、RQ3は合成ログの系列回収と実宅ログの将来再出現で調べる。対象や割合の分母が異なるため、各結果を別々に示す。
-  \ReviewNote{R036}{このままでよい}{RQ2とRQ3を調べるデータと指標の違いを残しました。異なる指標を一つの総合精度にまとめず、それぞれの問いに答えてください。}
+\RevisionText{RQ2では、Fullで出力した候補を相対頻度で分け、整合性の違いも後から調べる。RQ3は、合成ログの正解系列回収と実宅ログの将来再出現で調べる。対象や指標の分母が異なるため、各結果を別々に示す。}
+  \ReviewNote{R036}{このままでよい}{頻度別分析はRQ2の補足分析へ整理しました。全期間の頻度を使う事後分析なので、将来の選択規則が有効だとまでは答えません。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{候補とADL注釈の重なりや、系列の構造上の重複は、補助的な品質診断で調べる。候補を作る条件が主要比較と異なるため、詳細は付録\ref{app:quality}に示す。}
+候補とADL注釈の重なりや、系列の構造上の重複は、補助的な品質診断で調べる。候補を作る条件が主要比較と異なるため、詳細は付録\ref{app:quality}に示す。
   \ReviewNote{R037}{このままでよい}{補助評価6を付録に置く理由が分かるので残してください。提案法に不利な結果も、本文の考察で短く取り上げる必要があります。}
   \end{minipage}
   \item
@@ -436,8 +436,8 @@ RQ2はArubaの条件と頻度の分析、RQ3は合成ログの系列回収と実
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{第4章では、測る対象と実験条件を示した後、RQ1の整合性比較、RQ2の条件・頻度分析、RQ3の合成ログ・実宅ログ評価の順に結果を述べる。}
-  \ReviewNote{R044}{このままでよい}{RQ1、RQ2、RQ3の順に結果を読む構成へそろえました。条件の選び方は実験条件で先に説明し、条件による性能差はRQ2で示します。}
+\RevisionText{第4章では、RQ1のパラメータ選定、RQ2のFull・Strict比較と頻度別分析、RQ3の合成ログ・実宅ログ評価の順に結果を述べる。第5章で結果を考察し、第6章で結論と今後の課題をまとめる。}
+  \ReviewNote{R044}{このままでよい}{評価1から順に結果を示し、追加検証の計画は第6章へまとめました。章の案内と実際の見出しの順序をそろえています。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -707,7 +707,7 @@ STN、LLM、説明生成という各要素を、初めて使ったことが本�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-本稿のLLM-onlyは、代表状態表などを共有して入力の表し方を比較するための対照である。ADL-LLMやイベントに基づく活動認識法を再実装したものではない。これらの先行研究と直接性能を比べることは、今後の課題である。
+本稿のLLM-onlyは、代表状態表などを共有して入力の表し方を比較するための対照である。ADL-LLMやイベントに基づく活動認識法を再実装したものではない。\RevisionText{これらの先行研究との同条件比較は、第\ref{sec:future-selection}節の追加評価に含める。}
   \ReviewNote{R504}{このままでよい}{本稿の対照実装と、今回引用した既存システムを区別します。新しい引用を加えても、直接比較の実験を実施したことにはなりません。}
   \end{minipage}
   \item
@@ -943,7 +943,7 @@ Arubaの34個の内訳は、M001--M031の31個と、D001、D002、D004の3個で
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Arubaでは、GPT-5.6 Solを用いた条件選定（第\ref{sec:selection}節）で$K=10,h=2$を選び、Full・Strictのtest比較に固定して用いた。SwitchBotも同じ$K=10,h=2$である。Hestiaの掲載済み実験は、独立した設定の$K=15,h=0$、平滑化なしで実行されている。各実験の条件を第\ref{sec:datasets}節に示す。ArubaとHestiaの比較では、この前処理条件の違いも考慮する。}
+Arubaでは、GPT-5.6 Solを用いた条件選定（第\ref{sec:selection}節）で$K=10,h=2$を選び、Full・Strictのtest比較に固定して用いた。SwitchBotも同じ$K=10,h=2$である。Hestiaの掲載済み実験は、独立した設定の$K=15,h=0$、平滑化なしで実行されている。各実験の条件を第\ref{sec:datasets}節に示す。ArubaとHestiaの比較では、この前処理条件の違いも考慮する。
   \ReviewNote{R102}{確認が必要}{掲載済みHestiaの設定がK=15・h=0・平滑化なしであることは確認済みです。全評価で共通条件を使う研究方針との不一致が残るため、統一する場合は再生成・再評価が必要です。}
   \end{minipage}
 
@@ -979,7 +979,7 @@ Arubaの34個の内訳は、M001--M031の31個と、D001、D002、D004の3個で
 
 \item
 \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{例えば、Arubaの主要比較では、生成用14日間の全時間帯をまとめて、一つの代表状態表を一度だけ作る。この表を各時間帯で共用するため、時間帯別の代表状態の学習やIDの付け直しは不要である。}
+例えば、Arubaの主要比較では、生成用14日間の全時間帯をまとめて、一つの代表状態表を一度だけ作る。この表を各時間帯で共用するため、時間帯別の代表状態の学習やIDの付け直しは不要である。
   \ReviewNote{R107}{このままでよい}{代表状態表を一度作って共用する説明へまとめました。重複していたR108は削除し、共通表を使う条件は残しました。}
   \end{minipage}
 
@@ -1138,7 +1138,7 @@ CASAS Arubaデータセットを用いた実験で生成・保存したLLM出力
 \end{itemize}
 
 \clearpage
-\begin{figure}[p]
+\begin{figure}[!htbp]
 \centering\color{black}
 \begin{tikzpicture}[
 panel/.style={draw=black,rounded corners=2pt,text=black,align=left,
@@ -1339,22 +1339,22 @@ ADLラベルのMealは、食事に関係するという解釈のカテゴリを�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{RQ1では、STN入力と時刻順系列の直接入力を比べる。手法ごとの指示・処理を含める比較をFull、指示文や出力処理を共通にする比較をStrictと呼ぶ。どちらも、候補選択とADL付与を合わせたADL集合整合性を測る。}
-  \ReviewNote{R154}{このままでよい}{FullとStrictの意味を先に説明しました。二つの比較では候補集合も変わるため、固定した候補へのADL分類だけの効果とは区別します。}
+\RevisionText{RQ1では、代表状態数$K$と距離閾値$h$による整合性の違いを調べ、validationで後の評価に使う条件を選ぶ。RQ2では、その条件を固定し、STN入力と時刻順系列の直接入力を比べる。}
+  \ReviewNote{R154}{このままでよい}{条件を選んだ後に入力方法を比較する流れにしました。RQ1はvalidation、RQ2の主要比較は独立testを使う区別を残してください。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-RQ2ではArubaの代表状態化条件と相対頻度による違いを調べる。RQ3(a)では合成環境での正解系列の回収、RQ3(b)では同じ実宅の将来期間での再出現を調べる。
-  \ReviewNote{R155}{このままでよい}{代表状態化条件・頻度をRQ2へ移し、RQ3を系列の回収と再出現へ絞りました。第5章と第6章も同じ番号で読めます。}
+\RevisionText{RQ2の比較条件は、手法ごとの指示・処理を含めるFullと、指示文や出力処理を共通にするStrictの二つとする。Fullの候補を用いて相対頻度別の整合性も調べる。RQ3(a)は合成ログの正解系列回収、RQ3(b)は同じ実宅の将来再出現を調べる。}
+  \ReviewNote{R155}{このままでよい}{RQ2にFull・Strictと頻度別分析を対応付けました。各比較の対象候補が異なる点は指標の説明で確認できます。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{本章の評価は、結果を示す順に評価1～5とする。評価1はRQ1、評価2・3はRQ2、評価4・5はRQ3に対応する。付録Bの品質診断を補助評価6とする（表\ref{tab:rq-evaluation-map}）。}
+\RevisionText{結果を示す順に、パラメータ選定を評価1、Full・Strict比較を評価2、頻度別分析を評価3、合成ログを評価4、実宅ログを評価5とする。付録Bの品質診断は補助評価6とする（表\ref{tab:rq-evaluation-map}）。}
   \ReviewNote{R156}{このままでよい}{論文内の番号を、評価結果が出てくる順に付け直しました。実装側の番号との対応は論文外の作業記録へ分けています。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{補助評価6の品質と断片化の確認は、主要RQの評価とは分ける。詳細は付録\ref{app:quality}に示す。}
+補助評価6の品質と断片化の確認は、主要RQの評価とは分ける。詳細は付録\ref{app:quality}に示す。
   \ReviewNote{R157}{このままでよい}{品質を補足的に調べる評価と、主要なRQを分けた説明は残してください。提案法に不利な結果も、本文の考察で取り上げます。}
   \end{minipage}
 
@@ -1369,9 +1369,9 @@ RQ2ではArubaの代表状態化条件と相対頻度による違いを調べる
     \toprule
     問い & 評価 & 評価する内容 \\
     \midrule
-    RQ1 & 評価1 & STN入力と直接入力のADL集合整合性（Full・Strict） \\
-    RQ2 & 評価2 & 代表状態化条件による違い・validationでの条件選定 \\
-    RQ2 & 評価3 & 候補の相対頻度と整合性の関係（事後分析） \\
+    RQ1 & 評価1 & 代表状態化条件による違い・validationでの条件選定 \\
+    RQ2 & 評価2 & 選定条件を固定したSTN入力と直接入力の比較（Full・Strict） \\
+    RQ2 & 評価3 & 出力候補の相対頻度と整合性の関係（事後分析） \\
     RQ3(a) & 評価4 & 合成ログの正解系列回収・環境や学習期間による違い \\
     RQ3(b) & 評価5 & 同一実宅の将来期間での再出現 \\
     付録B & 補助評価6 & 別の生成条件による出力候補の品質診断 \\
@@ -1387,7 +1387,7 @@ ArubaのLLM比較では、各条件を5回実行し、平均と標本標準偏�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価4でのデータ生成seedとLLMの実行、評価5での空出力は、後で示す規則に従って集計する。}
+評価4でのデータ生成seedとLLMの実行、評価5での空出力は、後で示す規則に従って集計する。
   \ReviewNote{R160}{まとめる}{集計方法は後で詳しく説明するので、ここでは短く案内すれば十分です。データセットごとの条件表にまとめる方法もあります。}
   \end{minipage}
   \item
@@ -1426,12 +1426,12 @@ LLMやデータ生成を繰り返しても、別の住宅や別の被験者を�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価1・2では、Day 1--14から代表状態表、STN、候補系列を作る。Day 15--154を評価2のvalidation、Day 155--220を評価1のtestに使う。}
+\RevisionText{評価1・2}では、Day 1--14から代表状態表、STN、候補系列を作る。Day 15--154を\RevisionText{評価1}のvalidation、Day 155--220を\RevisionText{評価2}のtestに使う。
   \ReviewNote{R171}{説明を足す}{生成に14日、条件選定に140日、最終評価に66日を使うことを、横長の期間図で示すとよいです。期間が分かれていることを一目で確認できます。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価2では、$K\in\{10,15,20,25,30,35,40\}$と$h\in\{0,1,2,3\}$の組合せ、全28条件を各5回実行した。Solの平均F1を基に、$K=10,h=2$を選んだ。}
+\RevisionText{評価1}では、$K\in\{10,15,20,25,30,35,40\}$と$h\in\{0,1,2,3\}$の組合せ、全28条件を各5回実行した。Solの平均F1を基に、$K=10,h=2$を選んだ。
   \ReviewNote{R172}{このままでよい}{探索した条件・実行回数・条件選定に使ったモデルは具体的なので残してください。testを見て条件を選んだように書かないことが大切です。}
   \end{minipage}
   \item
@@ -1446,7 +1446,7 @@ fable5にも、Solで選んだ同じ条件を使った。fable5に最も合う�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{補助評価6は、生成に使う期間とADLの対応付け方が異なる。独立した品質の確認として、付録\ref{app:quality}に示す。}
+補助評価6は、生成に使う期間とADLの対応付け方が異なる。独立した品質の確認として、付録\ref{app:quality}に示す。
   \ReviewNote{R175}{まとめる}{補助評価6の条件は、条件表の一行にまとめられます。ただし、候補の生成日数と、学習側の注釈でADLを付け直す点は省かないでください。}
   \end{minipage}
 \end{itemize}
@@ -1459,11 +1459,11 @@ fable5にも、Solで選んだ同じ条件を使った。fable5に最も合う�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Full・Strictに共通するモデルの生成設定を表\ref{tab:llm-settings}に示す。温度の\texttt{null}は、値を指定せずに送信したことを表し、温度0を指定したという意味ではない。}
+Full・Strictに共通するモデルの生成設定を表\ref{tab:llm-settings}に示す。温度の\texttt{null}は、値を指定せずに送信したことを表し、温度0を指定したという意味ではない。
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価1では、各モデル・各手法を5回実行した。各実行では4つの時間帯に分けて候補を生成した。}
+\RevisionText{評価2}では、各モデル・各手法を5回実行した。各実行では4つの時間帯に分けて候補を生成した。
   \ReviewNote{R178}{説明を足す}{1回の実行の中で、各時間帯に何回ずつ要求するかを図で示せます。ただし、再試行を含めた総API回数は、この図だけから計算しないようにします。}
   \end{minipage}
   \item
@@ -1479,10 +1479,10 @@ FullとStrictで使う指示文、出力形式、保存された設定情報の�
 \end{itemize}
 
 \begin{table}[tb]
-  \caption{\RevisionText{LLMの生成設定（Full・Strict共通）}}
+  \caption{LLMの生成設定（Full・Strict共通）}
   \label{tab:llm-settings}
   \small\centering
-  {\color{revisiongreen}
+  {\color{black}
   \begin{tabularx}{\linewidth}{@{}p{0.22\linewidth}XX@{}}
     \toprule
     項目 & GPT-5.6 Sol & Claude Fable 5 \\
@@ -1501,8 +1501,8 @@ FullとStrictで使う指示文、出力形式、保存された設定情報の�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-compact、corridor、branchedの3種類の住宅構造と、base、variableの2段階の行動の揺らぎを組み合わせる。合計6条件を使う。
-  \ReviewNote{R181}{説明を足す}{住宅の構造を変える条件と、行動の揺らぎを変える条件で、具体的に何が変わるかを短く説明してください。模式図を使っても分かりやすくなります。}
+\RevisionText{compact、corridor、branchedの3住宅構造を使う。部屋のつながりと機器配置を図\ref{fig:hestia-homes}に示す。各住宅でbaseとvariableを組み合わせ、合計6条件を作る。}
+  \ReviewNote{R181}{このままでよい}{住宅名だけでなく、図で部屋・接続・機器配置を説明しました。図の位置や箱の大きさは実寸の間取りを表しません。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -1539,6 +1539,91 @@ compact、corridor、branchedの3種類の住宅構造と、base、variableの2�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{compactは、寝室・浴室・台所・居間の4室と屋外からなる。居間から残りの4か所へ直接移動でき、TVとPCを居間に置く。}
+  \ReviewNote{R505}{このままでよい}{部屋の数、移動の中心、機器の位置を具体的に示しました。居間が他の部屋に行くための経路にもなる点を図で確認できます。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{corridorは、compactと同じ4室に廊下を加える。各室と屋外は廊下につながり、部屋から別の部屋への移動は廊下を経由する。TVとPCは居間に置く。}
+  \ReviewNote{R506}{このままでよい}{compactとの違いを廊下の有無と通り道で示しました。実験ではセンサ数も変わるので、純粋に接続だけを変えた比較とは読まないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{branchedは、corridorに書斎を加える。書斎は廊下ではなく居間につながり、PCを書斎へ移す。TVは居間、コーヒーメーカーは全住宅とも台所に置く。}
+  \ReviewNote{R507}{このままでよい}{書斎の接続とPCの移動を明記しました。住宅構造だけでなく、機器とWorkの実施場所も変わる条件です。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{屋内の各室に人感センサと照明を1台ずつ置き、各接続に開閉センサを1台置く。屋外には機器を置かない。移動時間は原則10秒で、居間と書斎の間だけ15秒とする。}
+  \ReviewNote{R508}{このままでよい}{センサ・照明・開閉センサと移動時間の共通設定を示しました。図の線は通れる接続であり、距離や部屋の広さを表しません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{baseでも、対象活動の予定開始時刻に最大±10分、継続時間と活動内の各段階の滞在時間に±10\%の揺らぎを与える。variableでは、それぞれ±45分、±30\%へ広げる。いずれも観測ノイズは加えない。}
+  \ReviewNote{R509}{このままでよい}{baseを完全固定と誤解しないため、両条件の揺らぎを数値で示しました。行動時刻・時間の変動と、センサの欠測などの観測ノイズを区別します。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{系列回収の主な対象活動は、Meal・Relax・Workである。主な実施場所は、Mealが台所、Relaxが居間、Workがcompact・corridorでは居間、branchedでは書斎となる。Sleep・Hygiene・Outingも日常のログに含める。}
+  \ReviewNote{R510}{このままでよい}{対象活動と、そのほかに生成する行動を分けて示しました。活動の途中では他室へ移動するため、活動全体が一つの部屋で完結するという意味にはしません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{これらの住宅では、接続関係に加えて部屋数、センサ・機器数、Workの場所も変わる。そのため、住宅条件による性能差を、廊下や分岐だけの効果としては解釈しない。}
+  \ReviewNote{R511}{このままでよい}{住宅ごとの結果の違いを、接続の形だけで説明しないための注意です。図と条件の両方を見て、同時に変わる要素を確認できます。}
+  \end{minipage}
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+{\color{revisiongreen}
+\begin{minipage}{\linewidth}
+\centering\small
+\textbf{(a) compact：居間が各室への移動の中心}\\[3pt]
+\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=revisiongreen,rounded corners=2pt,minimum width=2.1cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=revisiongreen,line width=.7pt},every node/.style={text=revisiongreen}]
+\node[room] (living) at (0,0) {居間\\TV・PC};
+\node[room] (bedroom) at (-3.4,.85) {寝室};
+\node[room] (bathroom) at (-3.4,-.85) {浴室};
+\node[room] (kitchen) at (3.4,.85) {台所\\コーヒーメーカー};
+\node[room,dashed] (outside) at (3.4,-.85) {屋外};
+\foreach \n in {bedroom,bathroom,kitchen,outside} {\draw[link] (living)--(\n);}
+\end{tikzpicture}\\[7pt]
+\textbf{(b) corridor：各室間の移動は廊下を経由}\\[3pt]
+\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=revisiongreen,rounded corners=2pt,minimum width=2.1cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=revisiongreen,line width=.7pt},every node/.style={text=revisiongreen}]
+\node[room] (hallway) at (0,0) {廊下};
+\node[room] (bedroom) at (-3.4,.85) {寝室};
+\node[room] (bathroom) at (-3.4,-.85) {浴室};
+\node[room] (kitchen) at (3.4,.85) {台所\\コーヒーメーカー};
+\node[room] (living) at (3.4,-.85) {居間\\TV・PC};
+\node[room,dashed] (outside) at (0,-1.75) {屋外};
+\foreach \n in {bedroom,bathroom,kitchen,living,outside} {\draw[link] (hallway)--(\n);}
+\end{tikzpicture}\\[7pt]
+\textbf{(c) branched：廊下に加え、居間の先に書斎を配置}\\[3pt]
+\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=revisiongreen,rounded corners=2pt,minimum width=2.0cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=revisiongreen,line width=.7pt},every node/.style={text=revisiongreen}]
+\node[room] (hallway) at (0,0) {廊下};
+\node[room] (bedroom) at (-2.9,.85) {寝室};
+\node[room] (bathroom) at (-2.9,-.85) {浴室};
+\node[room] (kitchen) at (2.9,.85) {台所\\コーヒーメーカー};
+\node[room] (living) at (2.9,-.85) {居間\\TV};
+\node[room] (study) at (5.65,-.85) {書斎\\PC};
+\node[room,dashed] (outside) at (0,-1.75) {屋外};
+\foreach \n in {bedroom,bathroom,kitchen,living,outside} {\draw[link] (hallway)--(\n);}
+\draw[link] (living)--node[above,font=\scriptsize]{15秒}(study);
+\end{tikzpicture}\\[7pt]
+\begin{minipage}{.94\linewidth}\footnotesize
+\textbf{共通設定：}屋内の各室に人感センサと照明を1台ずつ置き、各接続に開閉センサを1台置く。屋外には機器を置かない。線は直接移動できる接続を表し、移動時間は原則10秒、居間--書斎だけ15秒である。PCはスマートプラグで観測する。\\[3pt]
+箱の位置・大きさは接続を見やすくするためのもので、実寸の間取りではない。
+\end{minipage}
+\end{minipage}}
+\caption{\RevisionText{Hestiaの採用実験で用いた3住宅の接続と機器配置。各住宅で同じ部屋・機器の構成を保ち、行動の揺らぎをbase／variableで変える。}}
+\label{fig:hestia-homes}
+\Description{compactは居間、corridorは廊下を中心とする。branchedは廊下から居間を経由して書斎に接続する。屋内各室の人感センサと照明、各接続の開閉センサ、台所のコーヒーメーカー、居間のTV、住宅ごとに異なるPCの位置を示す。}
+\end{figure}
+
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
 学習側の対象活動区間から、正解とする代表系列（canonical系列）の集合を定める。抽出した「時間帯と状態系列の組」を重複なく集め、正解集合との完全一致からP/R/F1を求める。
   \ReviewNote{R188}{説明を足す}{正解とする代表系列を、どう選ぶかを短く補ってください。その正解集合と完全に一致する系列を回収できたかを見る評価だと伝わるようにします。}
   \end{minipage}
@@ -1554,8 +1639,8 @@ compact、corridor、branchedの3種類の住宅構造と、base、variableの2�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{このADLの指標は、評価1で使う集合F1とは異なる。}
-  \ReviewNote{R191}{まとめる}{前の説明に「評価1とは、点数を付ける単位と平均の取り方が違う」と添えれば十分です。同じF1という名前だけで直接比較しないようにします。}
+このADLの指標は、\RevisionText{評価2}で使う集合F1とは異なる。
+  \ReviewNote{R191}{まとめる}{前の説明に「評価2とは、点数を付ける単位と平均の取り方が違う」と添えれば十分です。同じF1という名前だけで直接比較しないようにします。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -1583,7 +1668,7 @@ compact、corridor、branchedの3種類の住宅構造と、base、variableの2�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{センサは個別の5特徴で表す。Solの評価2で選んだ$K=10,h=2$を、両モデルで固定して使う。}
+センサは個別の5特徴で表す。Solの\RevisionText{評価1}で選んだ$K=10,h=2$を、両モデルで固定して使う。
   \ReviewNote{R196}{説明を足す}{5特徴が何を表すかを、公開できる範囲で付録に示してください。Arubaで選んだ条件を転用する理由と、実宅向けに最適化していない点も補います。}
   \end{minipage}
   \item
@@ -1649,7 +1734,7 @@ compact、corridor、branchedの3種類の住宅構造と、base、variableの2�
     \midrule
     状態系列候補の生成 & 生成した状態列と照合結果 & 出力した候補を扱い，全候補の発見を保証しない \\
     意味のある候補の選択 & ADL集合整合性による間接的な照合 & 生活上の妥当性・有用性そのものの人手評価ではない \\
-    候補へのADL集合付与 & 評価1の集合Precision / Recall / F1 & 候補選択と組み合わさった結果で，固定候補の分類単独ではない \\
+    候補へのADL集合付与 & \RevisionText{評価2}の集合Precision / Recall / F1 & 候補選択と組み合わさった結果で，固定候補の分類単独ではない \\
     正解系列の回収 & 評価4のcanonical系列F1 & 合成環境の定義済み正解集合に限る \\
     行動全体の検出・網羅性 & 主要F1では未評価 & 未抽出行動を分母に持たず，合成環境の被覆率も対象活動に限る \\
     名称・自然言語根拠 & 出力の保存と照合可能な構成 & 妥当性・忠実性の人手採点は未完了 \\
@@ -1723,7 +1808,7 @@ Fullでは、手法ごとの指示と結果の統合処理を残す。Strictで�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{時間帯付き候補では、出現区間全体が指定時間帯に収まることを意図する。一方、採点に用いた現行実装が確認するのは、開始時刻と終了直前の時刻の時間帯だけである。区間内の全時刻、日付の変化、隣り合う状態区間の空白は調べていないため、日またぎや記録の空白を含む一致が残る場合がある。この不一致は第\ref{sec:limitations}節で述べる。}
+時間帯付き候補では、出現区間全体が指定時間帯に収まることを意図する。一方、採点に用いた現行実装が確認するのは、開始時刻と終了直前の時刻の時間帯だけである。区間内の全時刻、日付の変化、隣り合う状態区間の空白は調べていないため、日またぎや記録の空白を含む一致が残る場合がある。この不一致は第\ref{sec:limitations}節で述べる。
   \end{minipage}
 \end{itemize}
 
@@ -1740,7 +1825,7 @@ CASASの正解ラベルも、このカテゴリ集合へ変換する。Bed\_to\_
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Wake-upは、元のラベルから直接追加しない。Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。朝の起床か夜間の覚醒かを分ける条件は設けていない。}
+Wake-upは、元のラベルから直接追加しない。Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。朝の起床か夜間の覚醒かを分ける条件は設けていない。
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -1890,7 +1975,7 @@ ADLを実行した順序や、個々の活動の開始・終了時刻も評価�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価3では、その頻度帯に評価値があるrunだけでF1を平均する。候補がない空の帯を、0点として補わない。}
+評価3では、その頻度帯に評価値があるrunだけでF1を平均する。候補がない空の帯を、0点として補わない。
   \ReviewNote{R242}{説明を足す}{頻度帯ごとに、何回分の実行を平均に含めたかも示すとよいです。その帯に候補がなく除外した実行が、どれだけあるか確認できます。}
   \end{minipage}
 \end{itemize}
@@ -1908,14 +1993,99 @@ ADLを実行した順序や、個々の活動の開始・終了時刻も評価�
   \end{minipage}
 \end{itemize}
 
-\section{\RevisionText{評価1：STN入力と直接入力の比較結果（RQ1）}}
-\label{sec:rq1-comparison}
-\subsection{\RevisionText{手法ごとの指示・処理を用いた比較（Full）}}
+\section{\RevisionText{評価1：代表状態化条件の比較と選定（RQ1）}}
+\label{sec:selection}
+\label{sec:parameters}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+独立したtestの比較より前に、生成期間とvalidationだけを使って、提案手法の代表状態の作り方を選ぶ。
+  \ReviewNote{R245}{このままでよい}{testは条件選定に使わないという説明は残してください。後から得たtestの成績を理由に、条件の選び方が正しかったと説明しないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+この段階は、性能の確定値を求めるための比較ではない。後のFullとStrictで使う条件を、あらかじめ固定するために行う。
+  \ReviewNote{R246}{まとめる}{前の項目と合わせて、条件を選ぶ目的を短く説明できます。この段階の成績を、そのまま最終的な性能の見積もりとはしない点は残してください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+Solで調べた全28条件のうち、上位10条件を表\ref{tab:sensitivity}に示す。
+  \ReviewNote{R247}{説明を足す}{表示した上位10条件だけでなく、全28条件を確認できる保存先も示してください。掲載する条件を選んで、都合の悪い結果を隠していないことが伝わります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
+  \ReviewNote{R248}{はっきり書く}{ここでは「値が近かった」という観測までを書いてください。差が確かだと検定したわけではなく、h=2が常に最良という結論にもできません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+全条件の平均F1は、0.567--0.783の範囲だった。
+  \ReviewNote{R249}{説明を足す}{全28条件の分布やKとhの組合せ表を、付録で示すとよいです。最大値と最小値だけでは、値が一方向に変わるのかまでは分かりません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+これらは条件を選ぶために使う値であり、独立したtestでの性能ではない。
+  \ReviewNote{R250}{このままでよい}{条件選定で得た値と、testで得た性能を分ける注意は残してください。概要や結論でも、両方を同じ性能として扱わないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+fable5で全28条件を正式に評価したことは、確認できていない。そのため、同モデルの条件による違いをすべて調べ終えたとは扱わない。
+  \ReviewNote{R251}{このままでよい}{まだ行っていない条件の詳しい分析を、完了したように書かない点は適切です。Solで選んだ条件を、fable5に最適な条件とも呼ばないようにしてください。}
+  \end{minipage}
+\end{itemize}
+
+\begin{table}[htbp]
+  \caption{\RevisionText{評価1}：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}
+  \label{tab:sensitivity}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{rrrr}
+    \toprule
+    順位 & $K$ & $h$ & F1 \\
+    \midrule
+    1 & 10 & 2 & $0.783\pm0.068$ \\
+    2 & 10 & 3 & $0.776\pm0.050$ \\
+    3 & 15 & 2 & $0.760\pm0.049$ \\
+    4 & 10 & 0 & $0.740\pm0.035$ \\
+    5 & 15 & 0 & $0.729\pm0.068$ \\
+    6 & 15 & 3 & $0.705\pm0.079$ \\
+    7 & 25 & 0 & $0.698\pm0.036$ \\
+    8 & 15 & 1 & $0.694\pm0.033$ \\
+    9 & 20 & 0 & $0.693\pm0.074$ \\
+    10 & 10 & 1 & $0.688\pm0.064$ \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+条件を選んだ後は、testを見て変更しない。FullとStrictの両手法・両モデルで、その条件を共通に使う。
+  \ReviewNote{R252}{このままでよい}{選んだ条件を、両手法・両モデルで共通に使う説明は残してください。将来変える場合は、どのデータで選び直すかを先に決める必要があります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+この条件は、Solの提案手法の成績から選んだ。そのため、各手法やfable5にとって、それぞれ最適な条件を比べた結果ではない。
+  \ReviewNote{R253}{説明を足す}{提案法の成績を基に条件を選んだことが、比較の制約になると考察に補ってください。現在の結果を推測で補正する必要はありません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+以上の制約を踏まえ、代表状態の条件を同じにしたうえで、候補の生成方法と入力形式による違いを比べる。
+  \ReviewNote{R254}{まとめる}{共通条件を固定する利点と、提案法で選定した制約を、前の二項目にまとめられます。すべての面で完全に公平な比較だとは言い切らないようにします。}
+  \end{minipage}
+\end{itemize}
+
+\section{\RevisionText{評価2：STN入力と直接入力の比較結果（RQ2）}}
+\label{sec:rq2-comparison}
+\subsection{手法ごとの指示・処理を用いた比較（Full）}
 \label{sec:full}
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価1のFull-pipeline comparison（以下Full）は、処理全体の比較である。STNを渡す提案手法と、同じ代表状態表で変換した時刻順系列を渡すLLM-onlyを比べる。}
+\RevisionText{評価2}のFull-pipeline comparison（以下Full）は、処理全体の比較である。STNを渡す提案手法と、同じ代表状態表で変換した時刻順系列を渡すLLM-onlyを比べる。
   \ReviewNote{R255}{このままでよい}{Fullは処理全体の比較だという定義を残してください。Strictとの条件の違いを示す表へ参照を付けると、結果の読み方が分かります。}
   \end{minipage}
   \item
@@ -1925,7 +2095,7 @@ ADLを実行した順序や、個々の活動の開始・終了時刻も評価�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-この比較はRQ1に対応する。指示文や出力後の処理も含め、各手法が出した候補集合と正解ADLとの対応を測る。
+この比較はRQ2に対応する。指示文や出力後の処理も含め、各手法が出した候補集合と正解ADLとの対応を測る。
   \ReviewNote{R257}{まとめる}{Fullの定義と重なる説明です。前の項目とまとめると、同じ注意を繰り返さずに結果の説明へ進めます。}
   \end{minipage}
   \item
@@ -1956,7 +2126,7 @@ Fullの結果を、表\ref{tab:adl-comparison}に示す。
 
 \begin{table}[!tb]
 
-  \caption{\RevisionText{評価1 Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}}
+  \caption{\RevisionText{評価2} Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
   \label{tab:adl-comparison}
   \centering
   \small
@@ -1993,7 +2163,7 @@ Fullの結果を、表\ref{tab:adl-comparison}に示す。
   \end{minipage}
 \end{itemize}
 
-\subsection{\RevisionText{指示・出力処理を共通にした比較（Strict）}}
+\subsection{指示・出力処理を共通にした比較（Strict）}
 \label{sec:strict}
 \begin{itemize}
   \item
@@ -2063,14 +2233,14 @@ Strictでも、提案手法の平均抽出数はLLM-onlyより少なかった。
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-RQ1について、現行実装ではSTNにまとめた入力が結果に寄与した可能性がある。ただし、STNの特定の情報だけの効果や、固定した系列へのADL付与だけの効果は分けられない。
+RQ2について、現行実装ではSTNにまとめた入力が結果に寄与した可能性がある。ただし、STNの特定の情報だけの効果や、固定した系列へのADL付与だけの効果は分けられない。
   \ReviewNote{R279}{確認が必要}{この結論の近くにも、保存STNの境界処理に問題があることを添えてください。その確認が終わるまでは、正しく構造化したSTNの効果が確定したとは言えません。}
   \end{minipage}
 \end{itemize}
 
 \begin{table}[!tb]
 
-  \caption{\RevisionText{評価1 Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}}
+  \caption{\RevisionText{評価2} Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
   \label{tab:adl-strict}
   \centering
   \small
@@ -2098,7 +2268,7 @@ Strictは、同じ系列をSTNあり・なしで分類する実験ではない�
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 観測した改善は、入力形式を含む処理全体についての結果である。「候補選択で何点改善したか」と「同じ候補へのラベル付与で何点改善したか」には分けられない。
-  \ReviewNote{R281}{まとめる}{前の項目と一緒に、RQ1への回答としてまとめられます。候補選択の効果とラベル付与の効果は、今の比較では分けられないと書いてください。}
+  \ReviewNote{R281}{まとめる}{前の項目と一緒に、RQ2への回答としてまとめられます。候補選択の効果とラベル付与の効果は、今の比較では分けられないと書いてください。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -2107,92 +2277,7 @@ Strictは、同じ系列をSTNあり・なしで分類する実験ではない�
   \end{minipage}
 \end{itemize}
 
-\section{\RevisionText{評価2：代表状態化条件による整合性の変化（RQ2）}}
-\label{sec:selection}
-\label{sec:parameter-frequency}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-独立したtestの比較より前に、生成期間とvalidationだけを使って、提案手法の代表状態の作り方を選ぶ。
-  \ReviewNote{R245}{このままでよい}{testは条件選定に使わないという説明は残してください。後から得たtestの成績を理由に、条件の選び方が正しかったと説明しないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-この段階は、性能の確定値を求めるための比較ではない。後のFullとStrictで使う条件を、あらかじめ固定するために行う。
-  \ReviewNote{R246}{まとめる}{前の項目と合わせて、条件を選ぶ目的を短く説明できます。この段階の成績を、そのまま最終的な性能の見積もりとはしない点は残してください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Solで調べた全28条件のうち、上位10条件を表\ref{tab:sensitivity}に示す。
-  \ReviewNote{R247}{説明を足す}{表示した上位10条件だけでなく、全28条件を確認できる保存先も示してください。掲載する条件を選んで、都合の悪い結果を隠していないことが伝わります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
-  \ReviewNote{R248}{はっきり書く}{ここでは「値が近かった」という観測までを書いてください。差が確かだと検定したわけではなく、h=2が常に最良という結論にもできません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-全条件の平均F1は、0.567--0.783の範囲だった。
-  \ReviewNote{R249}{説明を足す}{全28条件の分布やKとhの組合せ表を、付録で示すとよいです。最大値と最小値だけでは、値が一方向に変わるのかまでは分かりません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-これらは条件を選ぶために使う値であり、独立したtestでの性能ではない。
-  \ReviewNote{R250}{このままでよい}{条件選定で得た値と、testで得た性能を分ける注意は残してください。概要や結論でも、両方を同じ性能として扱わないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-fable5で全28条件を正式に評価したことは、確認できていない。そのため、同モデルの条件による違いをすべて調べ終えたとは扱わない。
-  \ReviewNote{R251}{このままでよい}{まだ行っていない条件の詳しい分析を、完了したように書かない点は適切です。Solで選んだ条件を、fable5に最適な条件とも呼ばないようにしてください。}
-  \end{minipage}
-\end{itemize}
-
-\begin{table}[htbp]
-  \caption{\RevisionText{評価2：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}}
-  \label{tab:sensitivity}
-  \centering
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{rrrr}
-    \toprule
-    順位 & $K$ & $h$ & F1 \\
-    \midrule
-    1 & 10 & 2 & $0.783\pm0.068$ \\
-    2 & 10 & 3 & $0.776\pm0.050$ \\
-    3 & 15 & 2 & $0.760\pm0.049$ \\
-    4 & 10 & 0 & $0.740\pm0.035$ \\
-    5 & 15 & 0 & $0.729\pm0.068$ \\
-    6 & 15 & 3 & $0.705\pm0.079$ \\
-    7 & 25 & 0 & $0.698\pm0.036$ \\
-    8 & 15 & 1 & $0.694\pm0.033$ \\
-    9 & 20 & 0 & $0.693\pm0.074$ \\
-    10 & 10 & 1 & $0.688\pm0.064$ \\
-    \bottomrule
-  \end{tabular}
-  \end{adjustbox}
-\end{table}
-
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-条件を選んだ後は、testを見て変更しない。FullとStrictの両手法・両モデルで、その条件を共通に使う。
-  \ReviewNote{R252}{このままでよい}{選んだ条件を、両手法・両モデルで共通に使う説明は残してください。将来変える場合は、どのデータで選び直すかを先に決める必要があります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-この条件は、Solの提案手法の成績から選んだ。そのため、各手法やfable5にとって、それぞれ最適な条件を比べた結果ではない。
-  \ReviewNote{R253}{説明を足す}{提案法の成績を基に条件を選んだことが、比較の制約になると考察に補ってください。現在の結果を推測で補正する必要はありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-以上の制約を踏まえ、代表状態の条件を同じにしたうえで、候補の生成方法と入力形式による違いを比べる。
-  \ReviewNote{R254}{まとめる}{共通条件を固定する利点と、提案法で選定した制約を、前の二項目にまとめられます。すべての面で完全に公平な比較だとは言い切らないようにします。}
-  \end{minipage}
-\end{itemize}
-
-\section{\RevisionText{評価3：候補の相対頻度と整合性の関係（RQ2）}}
+\section{評価3：候補の相対頻度と整合性の関係（RQ2）}
 \label{sec:frequency}
 \begin{itemize}
   \item
@@ -2202,7 +2287,7 @@ fable5で全28条件を正式に評価したことは、確認できていない
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価3には、Fullで求めた候補ごとのtest指標を使う。}
+評価3には、Fullで求めた候補ごとのtest指標を使う。
   \ReviewNote{R284}{説明を足す}{Fullのどの保存結果と、どの期間の候補別点数を使った分析かを示してください。Strictの値と混ぜず、結果の出典を追えるようにします。}
   \end{minipage}
   \item
@@ -2255,7 +2340,7 @@ fable5で全28条件を正式に評価したことは、確認できていない
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{\RevisionText{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}}
+  \caption{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}
   \label{tab:frequency}
   \centering\small
   \setlength{\tabcolsep}{6pt}
@@ -2284,7 +2369,7 @@ fable5で全28条件を正式に評価したことは、確認できていない
   \end{adjustbox}
 \end{table}
 
-\section{\RevisionText{評価4：合成ログでの正解系列の回収（RQ3(a)）}}
+\section{評価4：合成ログでの正解系列の回収（RQ3(a)）}
 \label{sec:robustness}
 \label{sec:hestia}
 \begin{itemize}
@@ -2325,12 +2410,12 @@ compact/baseでは、fable5の系列F1は0だったが、活動区間被覆率�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への写像で表現されない時間が、条件によって異なる。}
+14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への写像で表現されない時間が、条件によって異なる。
   \end{minipage}
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{\RevisionText{評価4：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}}
+  \caption{評価4：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}
   \label{tab:hestia}
   \label{tab:hestia-duration}
   \centering
@@ -2390,7 +2475,7 @@ compact/baseでは、fable5の系列F1は0だったが、活動区間被覆率�
   \end{minipage}
 \end{itemize}
 
-\section{\RevisionText{評価5：同一実宅での将来再出現（RQ3(b)）}}
+\section{評価5：同一実宅での将来再出現（RQ3(b)）}
 \label{sec:home}
 \begin{itemize}
   \item
@@ -2431,7 +2516,7 @@ SolのFRRと日単位再現率は、空出力を除く4回のrunから平均し�
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{\RevisionText{評価5：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}}
+  \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}
   \label{tab:home-recurrence}
   \centering
   \small
@@ -2452,7 +2537,7 @@ SolのFRRと日単位再現率は、空出力を除く4回のrunから平均し�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{補助評価6の比較手法、評価で使う定義、結果は、付録\ref{app:quality}にまとめる。}
+補助評価6の比較手法、評価で使う定義、結果は、付録\ref{app:quality}にまとめる。
   \ReviewNote{R315}{まとめる}{付録への案内と、すぐ後の結果の要約を一つにできます。本文には重要な結果を残し、細かな定義は付録で説明すれば十分です。}
   \end{minipage}
   \item
@@ -2472,105 +2557,45 @@ ADL注釈と対応する候補の割合ではルール法が、有用な候補�
   \end{minipage}
 \end{itemize}
 
-\section{今回定量評価していない側面}
-\subsection{名称・根拠の妥当性}
-\label{sec:explanation}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-本稿が数値で測ったのは、ADL集合の対応である。候補名の適切さ、根拠文が事実に忠実か、利用者に役立つかは測っていない。
-  \ReviewNote{R319}{このままでよい}{数値で確かめた範囲を限定する説明は残してください。名称の適切さ・根拠文の正しさ・利用者に役立つかは、それぞれ別に調べる必要があります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-入力の要約と生成した根拠を一緒に示せることは、評価のための情報を提示できるという意味である。説明品質が高いと確かめた結果ではない。
-  \ReviewNote{R320}{このままでよい}{出力を例として見せられることと、説明品質が高いことは別なので、この注意は残してください。例を載せるだけでは品質の評価にはなりません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-人手評価（Human Evaluation）用に、匿名の評価項目を作り、採点を集計する仕組みは実装済みである。ただし、人による実際の採点はまだ終わっていない。
-  \ReviewNote{R321}{説明を足す}{既に用意した評価の仕組みと、まだ行っていない採点を分けて書いてください。誰が何段階で評価するか、匿名で評価するかなどは、今後の計画として示せます。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-そのため、評定値や評価者同士の一致度は報告しない。RQへの回答にも使わない。
-  \ReviewNote{R322}{まとめる}{前の項目とまとめて、人手評価は未完了だと明記できます。実際に採点していない評定値や、評価者間の一致度を補わないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-今後は、根拠が入力に基づくか、生活行動として妥当か、利用者に役立つかを、分けて評価する必要がある。
-  \ReviewNote{R323}{説明を足す}{人手評価では「入力と合うか」「生活行動として自然か」「利用者に役立つか」を別々に尋ねる計画を示すと、何を確認したいかが具体的になります。}
-  \end{minipage}
-\end{itemize}
-
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-系列の長さ、同じ状態へのループ、エッジの有無、設定した確率の条件を守るかの検査は、Structural Groundedness（構造制約遵守）である。意味に根拠があること（semantic groundedness）や、根拠文が入力に忠実なこと（rationale faithfulness）とは別である。
-  \ReviewNote{R324}{このままでよい}{構造の規則を守ることと、意味が正しいことや根拠が入力に忠実なことは別です。この区別は残し、日本語の呼び方も全体でそろえてください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Strictには、Fullの20\%を重視する候補規則がない。その閾値を使う指標を、そのままStrictに適用しない。
-  \ReviewNote{R325}{このままでよい}{Fullで重視するよう指示した条件を、Strictの合否判定に使わない説明は残してください。Strictにない条件で、不適合と決めないために必要です。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Strictの入力に合う構造上の妥当性（Structural Validity）も、今後別に確かめる必要がある。本稿では、その新しい評価値を報告していない。
-  \ReviewNote{R326}{はっきり書く}{これは「今後、構造の規則を守る割合も調べたい」という提案として書いてください。Structural Validityを、既に計算して結果を確認した指標のようには追加しません。}
-  \end{minipage}
-\end{itemize}
-
-\subsection{効率とスケーラビリティ}
-\label{sec:efficiency}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-STNは繰り返し現れる遷移をまとめる。ただし、入力を圧縮できても、処理時間や費用が必ず減るとは限らない。
-  \ReviewNote{R327}{このままでよい}{入力を短くまとめることと、時間や費用が減ることは別なので、この注意を残してください。実測していない効率の改善を、推測で結論に足さないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-現在のモデルで、条件をそろえ、十分な記録を使った効率比較は終わっていない。条件が違う過去の記録とは分けて扱う。
-  \ReviewNote{R328}{このままでよい}{以前の条件で測った記録を、現在のモデルの効率比較に使わない説明は残してください。条件が違う数値を、そのまま比較することはできません。}
-  \end{minipage}
-\end{itemize}
-
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-現在のFullでは、提案手法の使用量（usage）が完全に記録されたrunは、両モデルとも0回だった。また、Solの直接入力側にも、トークンの集計に不整合がある。
-  \ReviewNote{R329}{説明を足す}{使用量の記録が十分かを、何で判断したかと、どこで確認できるかを補ってください。記録がない場合を、費用や使用量が0だったとは扱いません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-そのため、現在のモデルについて、トークン数、処理時間、費用で提案手法が優れるとは主張しない。
-  \ReviewNote{R330}{このままでよい}{測定記録が足りないため、費用やトークン数の優位は主張しないという説明は残してください。概算だけで、その不足を埋めないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-旧モデルの結果は、前処理、期間の分け方、入力条件も異なる。今回の比較には混ぜない。
-  \ReviewNote{R331}{まとめる}{前の二項目と一緒に、効率を比較できない理由を短くまとめられます。以前の実験の値を混ぜないという方針は残してください。}
-  \end{minipage}
-\end{itemize}
-
-
-
 \clearpage
 
 % SOURCE: analysis.tex
 
 \chapter{考察}
-\section{RQ1：入力表現とADL集合整合性}
+\section{\RevisionText{RQ1：代表状態化条件の選定と影響}}
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-RQ1のFull比較（表\ref{tab:adl-comparison}）では、両モデルで提案手法の平均ADL集合F1がLLM-onlyより高かった。一方、平均抽出数は少なかった。
+Solのvalidationでは、$K=10,h=2$と$h=3$の値が近かった。ただし、$K,h$を増やせば一方向に成績が上がるわけではなかった（表\ref{tab:sensitivity}）。
+  \ReviewNote{R344}{はっきり書く}{「上位二条件の値は近かった」という説明は使えます。全28条件を見られる参照も付け、Kやhを増やせば一方向に良くなるわけではない点を確認できるようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+代表状態を細かく残すことと、小さな違いをまとめることには、それぞれの側面がある。状態数だけで、解釈しやすい代表状態表が決まるとは限らない。
+  \ReviewNote{R345}{表現を変える}{「状態のまとめ方と、細かな違いを残すことの兼ね合いが、一因かもしれない」とすると分かりやすくなります。原因を実証した結論にはしないでください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+これは、設計について考えられる理由を述べた仮説である。各センサや、状態をまとめる処理の効果を、個別に確かめた結果ではない。
+  \ReviewNote{R346}{このままでよい}{前の理由は仮説である、という注意は残してください。どのセンサや状態が何点分の差を生んだかまで、個別に確かめたわけではありません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+fable5と実宅にも、Solで選んだ条件を使った。各モデルや住宅に最も合う条件を、それぞれ探して比較したわけではない。
+  \ReviewNote{R347}{このままでよい}{モデルや住宅ごとに条件を最適化していないという制約は残してください。ある条件を別の対象にもそのまま使った結果として読む必要があります。}
+  \end{minipage}
+\end{itemize}
+
+\section{\RevisionText{RQ2：入力表現・相対頻度とADL集合整合性}}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+RQ2のFull比較（表\ref{tab:adl-comparison}）では、両モデルで提案手法の平均ADL集合F1がLLM-onlyより高かった。一方、平均抽出数は少なかった。
   \ReviewNote{R332}{説明を足す}{結果の数値を繰り返す部分は短くし、「なぜ候補数とF1を一緒に見る必要があるか」を加えると、考察として内容が深まります。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-RQ1のStrict比較（表\ref{tab:adl-strict}）でも、指示文と出力処理をそろえた両モデルの全5組で、提案手法のF1からLLM-onlyのF1を引いた差が正だった。
+RQ2のStrict比較（表\ref{tab:adl-strict}）でも、指示文と出力処理をそろえた両モデルの全5組で、提案手法のF1からLLM-onlyのF1を引いた差が正だった。
   \ReviewNote{R333}{このままでよい}{提案手法からLLM-onlyを引いた差だと、向きが明確になりました。5組で差が正だったことと、統計的な有意差の判断は分けてください。}
   \end{minipage}
   \item
@@ -2630,29 +2655,8 @@ Strictが比べるのは、入力形式を変えた処理全体である。グ�
   \end{minipage}
 \end{itemize}
 
-\section{RQ2：代表状態化条件・相対頻度と整合性の関係}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Solのvalidationでは、$K=10,h=2$と$h=3$の値が近かった。ただし、$K,h$を増やせば一方向に成績が上がるわけではなかった（表\ref{tab:sensitivity}）。
-  \ReviewNote{R344}{はっきり書く}{「上位二条件の値は近かった」という説明は使えます。全28条件を見られる参照も付け、Kやhを増やせば一方向に良くなるわけではない点を確認できるようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-代表状態を細かく残すことと、小さな違いをまとめることには、それぞれの側面がある。状態数だけで、解釈しやすい代表状態表が決まるとは限らない。
-  \ReviewNote{R345}{表現を変える}{「状態のまとめ方と、細かな違いを残すことの兼ね合いが、一因かもしれない」とすると分かりやすくなります。原因を実証した結論にはしないでください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-これは、設計について考えられる理由を述べた仮説である。各センサや、状態をまとめる処理の効果を、個別に確かめた結果ではない。
-  \ReviewNote{R346}{このままでよい}{前の理由は仮説である、という注意は残してください。どのセンサや状態が何点分の差を生んだかまで、個別に確かめたわけではありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-fable5と実宅にも、Solで選んだ条件を使った。各モデルや住宅に最も合う条件を、それぞれ探して比較したわけではない。
-  \ReviewNote{R347}{このままでよい}{モデルや住宅ごとに条件を最適化していないという制約は残してください。ある条件を別の対象にもそのまま使った結果として読む必要があります。}
-  \end{minipage}
-\end{itemize}
+\subsection{\RevisionText{出力候補の相対頻度による違い}}
+
 
 \begin{itemize}
   \item
@@ -2677,7 +2681,7 @@ SolのLowでtestに出現した候補の割合は、提案手法が0.653、LLM-o
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-頻度は全期間、ADL集合指標はtestから求めた振り返りの分析である。未知の期間で候補を選ぶ規則として役立つかは、まだ検証していない。
+\RevisionText{頻度は全期間、ADL集合指標はtestから求めた振り返りの分析である。将来の候補選択に使うための検証計画は、第\ref{sec:future-selection}節にまとめる。}
   \ReviewNote{R352}{このままでよい}{全期間の頻度を使った振り返りの分析だという説明は残してください。未来を見ずに候補を選べる規則として、正しさを確かめたわけではありません。}
   \end{minipage}
 \end{itemize}
@@ -2690,7 +2694,7 @@ SolのLowでtestに出現した候補の割合は、提案手法が0.653、LLM-o
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{別条件の補助評価6でも、割合ではルール法、有用な候補の件数では遷移確率法が、提案手法を上回った（付録\ref{app:quality}）。}
+別条件の補助評価6でも、割合ではルール法、有用な候補の件数では遷移確率法が、提案手法を上回った（付録\ref{app:quality}）。
   \ReviewNote{R354}{このままでよい}{単純な規則の方が良かった面を考察に残してください。ただし、主要比較とは生成期間などの条件が違う点も、同時に示す必要があります。}
   \end{minipage}
   \item
@@ -2705,7 +2709,7 @@ SolのLowでtestに出現した候補の割合は、提案手法が0.653、LLM-o
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{合成ログの評価4では、正解とするcanonical系列のF1が、頻度法より低い条件が多かった（表\ref{tab:hestia}）。}
+合成ログの評価4では、正解とするcanonical系列のF1が、頻度法より低い条件が多かった（表\ref{tab:hestia}）。
   \ReviewNote{R356}{まとめる}{合成データの結果を繰り返す部分は短くできます。ここでは、ArubaのF1と何を測っている点が違うかを中心に説明してください。}
   \end{minipage}
   \item
@@ -2715,7 +2719,7 @@ ArubaのADL集合F1は、出力した候補を対象にする。出力されな�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{一方、評価4の系列Recallは、学習側で選んだcanonical正解集合のうち、どれだけを回収したかを測る。正解集合からの取りこぼしも点数に影響する。}
+一方、評価4の系列Recallは、学習側で選んだcanonical正解集合のうち、どれだけを回収したかを測る。正解集合からの取りこぼしも点数に影響する。
   \ReviewNote{R358}{このままでよい}{合成評価では、選んだ正解系列を回収できなかった分も点数に影響する説明を残してください。ただし、現実の全生活行動に対するRecallを測ったわけではありません。}
   \end{minipage}
   \item
@@ -2760,7 +2764,7 @@ LLMが正解ADLと対応しやすい候補を選んでも、学習側で選ん�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{正解ADLがない実宅の評価5では、fable5の将来再出現率はSolより高かった（表\ref{tab:home-recurrence}）。}
+正解ADLがない実宅の評価5では、fable5の将来再出現率はSolより高かった（表\ref{tab:home-recurrence}）。
   \ReviewNote{R366}{まとめる}{実宅の結果の再掲は短くし、候補数・平均に使う実行数・同じ住宅だけの評価という条件が、結果の解釈にどう関係するかを説明してください。}
   \end{minipage}
   \item
@@ -2780,7 +2784,7 @@ SolのFRRは、空出力を除いたrunから平均する。また、一つのru
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価4と10では、同じ条件のLLM-only比較を行っていない。そのため、別の環境でSTN形式の入力がどれだけ寄与したかは、分けて判断できない。}
+\RevisionText{評価4と5}では、同じ条件のLLM-only比較を行っていない。そのため、別の環境でSTN形式の入力がどれだけ寄与したかは、分けて判断できない。
   \ReviewNote{R370}{説明を足す}{別の環境でも同じLLM-onlyとの比較を行うことを、今後の課題に加えられます。現在ない対照の結果を推測して、STNの効果を補わないようにします。}
   \end{minipage}
 \end{itemize}
@@ -2835,7 +2839,7 @@ Fullの平均F1差はfable5の方が大きく、Strictで対応させたrunの�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-保存結果では、STNを使う手法でADL集合の対応が改善した。ただし、その改善だけでは、正解のcanonical系列を回収できることや、生活行動全体を把握できることの根拠にはならない。
+\RevisionText{この結果から、候補選択、同じ候補へのADL付与、行動全体の回収、根拠文の品質を、別々に確かめる必要がある。具体的な追加評価は第\ref{sec:future-work}節に示す。}
   \ReviewNote{R379}{このままでよい}{ADL集合の対応の改善だけでは、正解系列の回収や全行動の把握を保証できない、と明確に読めます。評価範囲を守るため、この注意を残してください。}
   \end{minipage}
   \item
@@ -2845,13 +2849,142 @@ Fullの平均F1差はfable5の方が大きく、Strictで対応させたrunの�
   \end{minipage}
 \end{itemize}
 
-\section{実験上の限界と確定性能へ向けた条件}
-\label{sec:limitations}
-\paragraph{\RevisionText{STN・系列照合の境界と生成時入力の証跡}}
+\RevisionText{保存入力と系列照合の境界には未解決の問題がある。ここでの解釈は保存条件での観測に限り、追加検証の計画は第\ref{sec:future-work}節にまとめる。}
+
+\clearpage
+
+% SOURCE: conclu.tex
+
+\chapter{結論と今後の課題}
+\section{\RevisionText{結論}}
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{保存済みAruba STNを作った共通実装は、同じ時間帯の変化点を全日から集めてつなぐ。そのため、日や時間帯をまたぐ遷移や、対象外の時間帯の滞在時間が混じる可能性がある。また、系列照合の側でも、配列上の状態IDの連続と出現区間の端点だけから判定するため、時刻の空白や途中の時間帯の変化を見逃す場合がある。元ログと照合し、区間全体の連続性を満たすかを確認する必要がある。}
+本研究は、長期ログの反復と生活上の意味を結び付ける仕組みを提案した。代表状態と時間帯別STNをLLMに渡し、状態系列の候補、ADL集合、解釈の根拠を生成する。
+  \ReviewNote{R401}{このままでよい}{研究目的と提案した仕組みの対応は分かるので残せます。結論では、細かな処理手順を繰り返すより、何が分かったかを先に書くと伝わりやすくなります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+ADL集合の対応を、抽出と解釈を調べる一つの側面として扱った。そのうえで、処理全体のFullと、共通条件で比べるStrictを分けて実施した。
+  \ReviewNote{R402}{このままでよい}{指標が測るのは抽出と解釈の一側面である、という注意は残してください。FullとStrictは条件が違うため、一つの比較結果としてまとめないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+以下では、保存済みの結果から、各RQに答える。
+  \ReviewNote{R403}{削ってもよい}{この後にRQごとの見出しがあるため、この案内文はなくても構造が分かります。必要なら、前の項目の最後に短く含めてください。}
+  \end{minipage}
+\end{itemize}
+
+\paragraph{\RevisionText{RQ1：代表状態化条件による違い}}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{評価1では、validationの集合F1が代表状態化条件によって変わった（表\ref{tab:sensitivity}）。Solの平均F1が最も高かった$K=10,h=2$を選び、以降のArubaとSwitchBotの評価へ固定して用いた。Hestiaの掲載条件は別設定である。}
+  \ReviewNote{R409}{このままでよい}{RQ1への答えを、条件感度と選定値に絞りました。選定した条件をHestiaにも適用したとは書かず、別設定を使った事実を残しています。}
+  \end{minipage}
+
+\end{itemize}
+
+\paragraph{\RevisionText{RQ2：STN入力とADL集合整合性}}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+Full比較（表\ref{tab:adl-comparison}）では、両モデルで、提案手法の平均ADL集合F1がLLM-onlyより高かった。
+  \ReviewNote{R404}{説明を足す}{RQ2への答えとして、主要なF1の差を短く再掲するとよいです。ただし、二モデルの保存結果で観測した差である、という範囲も添えてください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+この結果は、出力した候補集合と活動注釈との対応がよくなったことを示す。ただし、STNだけの効果や、出力しなかった生活行動の見逃しが減ったことは示さない。
+  \ReviewNote{R405}{このままでよい}{改善した面と、まだ確かめていない面を分けた説明は残してください。出力候補が減ったことを、正解系列をより多く回収できたこととは言い換えません。}
+  \end{minipage}
+\end{itemize}
+
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+Strict比較（表\ref{tab:adl-strict}）でも、両モデルの全5組で、提案手法からLLM-onlyを引いた平均F1の差が正だった。
+  \ReviewNote{R406}{このままでよい}{差を求める向きが明確になりました。全5組で正だったことは観測結果として残し、それだけで統計的に有意な差があるとは書かないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+保存済みの条件では、入力の表し方を変えた処理全体で、ADL集合の対応の改善が見られた。
+  \ReviewNote{R407}{このままでよい}{現在の保存条件で、入力を変えた処理全体に差があったという説明は残せます。境界処理を直した後もSTNの効果がある、と確認した結果ではありません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+ただし候補集合も変わるため、同じ系列へのADL分類だけの効果や、STNの各属性の効果は分けられない。また、名称や根拠文の正しさも、この結果では確かめられない。
+  \ReviewNote{R408}{このままでよい}{処理ごとの効果を分けられない点と、名称・根拠文を評価していない点を、別の文で読めるようになりました。異なる二つの限界として残してください。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+\item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{評価3では、出力候補の中で相対頻度が高い帯ほど、testの平均集合F1が高かった（表\ref{tab:frequency}）。全期間の頻度を使う事後分析なので、同じ出現回数での優位性や、将来の候補選択規則の有効性までは示していない。}
+  \ReviewNote{R410}{このままでよい}{頻度との関係はRQ2の回答へ移しました。高頻度の候補ほど今回のF1が高かったという観測と、将来の選択規則の有効性を区別しています。}
+  \end{minipage}
+\end{itemize}
+
+\paragraph{RQ3(a)：合成環境での正解系列の回収}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+正解とするcanonical系列のF1は、多くの条件で頻度法より低かった（表\ref{tab:hestia}）。回収性能は住宅構造や行動のばらつきで異なり、学習期間による改善も単調ではなかった。
+  \ReviewNote{R411}{このままでよい}{頻度法に及ばない結果と、条件によって回収性能が変わる結果を合わせて答えました。学習期間を長くすれば改善する、と結果を広げないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+ADL集合整合性と正解系列の回収を、別々の評価として確かめる必要がある。
+  \ReviewNote{R412}{このままでよい}{前の項目で実験結果を示し、この項目で評価の考え方をまとめました。ADL集合が合うことから、正解系列も十分に拾えるとは判断しないという意味です。}
+  \end{minipage}
+\end{itemize}
+
+\paragraph{RQ3(b)：同一実宅での将来再出現}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+実宅での平均再出現率は、Solが0.125、fable5が0.389だった（表\ref{tab:home-recurrence}）。
+  \ReviewNote{R413}{はっきり書く}{割合を示してRQ3(b)に答えました。Solの平均は空出力を除いた4回、fable5は5回の実行から求めているため、分母とばらつきも結果表で確認してください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+ただし、同じ住宅内で状態系列が再び現れた結果である。ADL解釈の正しさや、別住宅でも使えることを示すものではない。
+  \ReviewNote{R414}{このままでよい}{結論でも「同じ住宅の将来に再出現した」という範囲を残してください。ADL解釈が正しいことや、他住宅でも使えることまでは分かりません。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+本研究の中心的な知見は、三つの点を別々に調べる必要があるということである。構造化した入力でADL集合の対応が改善すること、正解系列を回収すること、候補が将来も現れることは、同じではない。
+  \ReviewNote{R415}{説明を足す}{構成と比較方法を提案したことに加え、「ADL整合性に改善が見られた一方、正解系列の回収には課題が残った」と、利点と課題を対で示すとよいです。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+別条件の補助評価6でも、品質のすべての面で優れることや、断片化を抑えることは確認できなかった（付録\ref{app:quality}）。主指標の改善だけで、出力品質全般がよくなったとは言えない。
+  \ReviewNote{R416}{このままでよい}{品質全般で優れることや、断片化を抑えたことまでは主張しない結論を残してください。補助評価6は主要比較と条件が違う点も示します。}
+  \end{minipage}
+\end{itemize}
+
+\begingroup\color{revisiongreen}
+\section{\RevisionText{今後の課題}}
+\label{sec:future-work}
+\label{sec:limitations}
+\subsection{\RevisionText{入力・系列照合と評価条件の確定}}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+保存STNの境界処理と、生成時の入力を示す記録には、未解決の問題がある。今回文章を整理したことを、入力の妥当性の確認や、修正後の性能の確定とは扱わない。
+  \ReviewNote{R417}{確認が必要}{最終提出前に、入力と評価結果の妥当性を優先して確認する必要があります。文章の整理が終わることと、性能が確定することは別だと書いてください。}
+  \end{minipage}
+\end{itemize}
+
+\paragraph{STN・系列照合の境界と生成時入力の証跡}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+保存済みAruba STNを作った共通実装は、同じ時間帯の変化点を全日から集めてつなぐ。そのため、日や時間帯をまたぐ遷移や、対象外の時間帯の滞在時間が混じる可能性がある。また、系列照合の側でも、配列上の状態IDの連続と出現区間の端点だけから判定するため、時刻の空白や途中の時間帯の変化を見逃す場合がある。元ログと照合し、区間全体の連続性を満たすかを確認する必要がある。
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -2869,12 +3002,12 @@ Strictでも、この問題はそろえて取り除けていない。指示文�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{入力を確定し、必要な再生成を行い、評価2の条件を選び直す作業は、別に必要である。その結果に依存するFull、Strict、頻度分析なども、再確認する必要がある。}
+入力を確定し、必要な再生成を行い、\RevisionText{評価1}の条件を選び直す作業は、別に必要である。その結果に依存するFull、Strict、頻度分析なども、再確認する必要がある。
   \ReviewNote{R385}{説明を足す}{「入力を確定する→影響する条件を調べる→必要な分を再生成する→条件を選び直し再評価する」と順序を示すと、何から着手するかが分かります。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価5は、日・時間帯ごとの独自の実装を使う。そのため、共通STNと同じ不具合があるとは扱わない。ただし、使った$K,h$は、評価2で選んだ値である。}
+評価5は、日・時間帯ごとの独自の実装を使う。そのため、共通STNと同じ不具合があるとは扱わない。ただし、使った$K,h$は、\RevisionText{評価1}で選んだ値である。
   \ReviewNote{R386}{このままでよい}{実宅の独自処理に、同じ不具合があると決めない点は適切です。ただし、転用したKとhの選び方から間接的な影響があり得る点は残してください。}
   \end{minipage}
 \end{itemize}
@@ -2883,7 +3016,7 @@ Strictでも、この問題はそろえて取り除けていない。指示文�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{以前の作業では、Wake-upを無条件に付ける処理を修正した。そのうえで、保存済みの候補を使い、評価1--3・6を採点し直した。}
+以前の作業では、Wake-upを無条件に付ける処理を修正した。そのうえで、保存済みの候補を使い、評価1--3・6を採点し直した。
   \ReviewNote{R387}{このままでよい}{以前に行った再採点であることが明記されています。今回の文章修正で実験をやり直した意味にしないため、この時点の説明を残してください。}
   \end{minipage}
   \item
@@ -2898,7 +3031,7 @@ Strictでも、この問題はそろえて取り除けていない。指示文�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{Strictは、空出力を完了と認めず、形式に合わないレコードを除く。今回の採用記録は2モデル×2手法×5 run×4時間帯の計80件で、全て最初のattemptで成功していた。保存された解析前後の件数にも、形式不適合による減少の記録はなかった。}
+Strictは、空出力を完了と認めず、形式に合わないレコードを除く。今回の採用記録は2モデル×2手法×5 run×4時間帯の計80件で、全て最初のattemptで成功していた。保存された解析前後の件数にも、形式不適合による減少の記録はなかった。
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -2907,6 +3040,135 @@ Strictでも、この問題はそろえて取り除けていない。指示文�
   \end{minipage}
 \end{itemize}
 
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{まず、日・時間帯を区切ったSTNと、区間全体の連続性を検査できる系列照合を用意する。候補と元ログの出現日時を対応付け、生成時の入力・指示文・設定・成功履歴を保存したうえで、条件選定から必要な評価をやり直す。}
+  \ReviewNote{R418}{このままでよい}{最初に確認すべき入力・照合・実行記録と、再評価の順を具体化しました。これらが既に完了したという意味にはしません。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{Hestiaの掲載条件は$K=15,h=0$・平滑化0で、Arubaの$K=10,h=2$・平滑化5秒とは異なる。共通条件を用いた評価を行い、前処理条件の違いが結論へ与える影響も確かめる必要がある。}
+  \ReviewNote{R512}{このままでよい}{保存済みの条件は確認済みですが、共通条件での結果は今回作っていません。設定名だけを置き換えず、必要な再生成と再評価を行う計画です。}
+  \end{minipage}
+\end{itemize}
+
+\subsection{\RevisionText{候補選択・ADL付与と行動の網羅性}}
+\label{sec:future-selection}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{同じ候補系列へのADL付与を比較し、候補選択と意味付けの効果を切り分ける。また、未抽出の行動を含めた正解集合を用意し、回収率と見逃しを調べる。STNのグラフ構造・遷移確率・滞在時間は、一つずつ取り除く比較で寄与を確かめる。}
+  \ReviewNote{R419}{説明を足す}{同じ候補へのADL付与を比べる実験と、出力されなかった行動を見つける実験は別に計画してください。それぞれ何を何件から評価するかを、先に決める必要があります。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{頻度を候補選択に使うなら、学習期間だけで規則を決め、未使用の将来期間で確かめる。また、生成期間とADLの対応付け方をそろえた品質比較や、関連研究との同条件比較も設ける。}
+  \ReviewNote{R513}{このままでよい}{全期間を見た頻度帯別の結果は、将来の選択規則の検証にそのまま使えません。選び方を学習期間だけで決めてから、別期間で調べる計画にしています。}
+  \end{minipage}
+\end{itemize}
+
+\subsection{\RevisionText{名称・根拠と構造制約の評価}}
+\label{sec:explanation}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+ArubaのADL集合F1で数値化したのは、候補に付けたカテゴリと活動注釈の対応である。候補名の適切さ、根拠文が事実に忠実か、利用者に役立つかは測っていない。
+  \ReviewNote{R319}{このままでよい}{数値で確かめた範囲を限定する説明は残してください。名称の適切さ・根拠文の正しさ・利用者に役立つかは、それぞれ別に調べる必要があります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+入力の要約と生成した根拠を一緒に示せることは、評価のための情報を提示できるという意味である。説明品質が高いと確かめた結果ではない。
+  \ReviewNote{R320}{このままでよい}{出力を例として見せられることと、説明品質が高いことは別なので、この注意は残してください。例を載せるだけでは品質の評価にはなりません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+人手評価（Human Evaluation）用に、匿名の評価項目を作り、採点を集計する仕組みは実装済みである。ただし、人による実際の採点はまだ終わっていない。
+  \ReviewNote{R321}{説明を足す}{既に用意した評価の仕組みと、まだ行っていない採点を分けて書いてください。誰が何段階で評価するか、匿名で評価するかなどは、今後の計画として示せます。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+そのため、評定値や評価者同士の一致度は報告しない。RQへの回答にも使わない。
+  \ReviewNote{R322}{まとめる}{前の項目とまとめて、人手評価は未完了だと明記できます。実際に採点していない評定値や、評価者間の一致度を補わないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+今後は、根拠が入力に基づくか、生活行動として妥当か、利用者に役立つかを、分けて評価する必要がある。
+  \ReviewNote{R323}{説明を足す}{人手評価では「入力と合うか」「生活行動として自然か」「利用者に役立つか」を別々に尋ねる計画を示すと、何を確認したいかが具体的になります。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+系列の長さ、同じ状態へのループ、エッジの有無、設定した確率の条件を守るかの検査は、Structural Groundedness（構造制約遵守）である。意味に根拠があること（semantic groundedness）や、根拠文が入力に忠実なこと（rationale faithfulness）とは別である。
+  \ReviewNote{R324}{このままでよい}{構造の規則を守ることと、意味が正しいことや根拠が入力に忠実なことは別です。この区別は残し、日本語の呼び方も全体でそろえてください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+Strictには、Fullの20\%を重視する候補規則がない。その閾値を使う指標を、そのままStrictに適用しない。
+  \ReviewNote{R325}{このままでよい}{Fullで重視するよう指示した条件を、Strictの合否判定に使わない説明は残してください。Strictにない条件で、不適合と決めないために必要です。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+Strictの入力に合う構造上の妥当性（Structural Validity）も、今後別に確かめる必要がある。本稿では、その新しい評価値を報告していない。
+  \ReviewNote{R326}{はっきり書く}{これは「今後、構造の規則を守る割合も調べたい」という提案として書いてください。Structural Validityを、既に計算して結果を確認した指標のようには追加しません。}
+  \end{minipage}
+\end{itemize}
+
+\subsection{\RevisionText{効率とスケーラビリティ}}
+\label{sec:efficiency}
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+STNは繰り返し現れる遷移をまとめる。ただし、入力を圧縮できても、処理時間や費用が必ず減るとは限らない。
+  \ReviewNote{R327}{このままでよい}{入力を短くまとめることと、時間や費用が減ることは別なので、この注意を残してください。実測していない効率の改善を、推測で結論に足さないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+現在のモデルで、条件をそろえ、十分な記録を使った効率比較は終わっていない。条件が違う過去の記録とは分けて扱う。
+  \ReviewNote{R328}{このままでよい}{以前の条件で測った記録を、現在のモデルの効率比較に使わない説明は残してください。条件が違う数値を、そのまま比較することはできません。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+現在のFullでは、提案手法の使用量（usage）が完全に記録されたrunは、両モデルとも0回だった。また、Solの直接入力側にも、トークンの集計に不整合がある。
+  \ReviewNote{R329}{説明を足す}{使用量の記録が十分かを、何で判断したかと、どこで確認できるかを補ってください。記録がない場合を、費用や使用量が0だったとは扱いません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+そのため、現在のモデルについて、トークン数、処理時間、費用で提案手法が優れるとは主張しない。
+  \ReviewNote{R330}{このままでよい}{測定記録が足りないため、費用やトークン数の優位は主張しないという説明は残してください。概算だけで、その不足を埋めないようにします。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+旧モデルの結果は、前処理、期間の分け方、入力条件も異なる。今回の比較には混ぜない。
+  \ReviewNote{R331}{まとめる}{前の二項目と一緒に、効率を比較できない理由を短くまとめられます。以前の実験の値を混ぜないという方針は残してください。}
+  \end{minipage}
+\end{itemize}
+
+
+
+
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{効率比較では、両手法の入力・出力トークン数、処理時間、費用を同じ条件で記録する。STNを作る処理や再試行に要した時間・費用も含め、ログの長さを変えたときの増え方を調べる。}
+  \ReviewNote{R515}{このままでよい}{時間・トークン・費用をそろえて記録する計画です。STN構築や再試行を含める範囲を先に決め、実測する前に効率がよいと結論付けないようにします。}
+  \end{minipage}
+\end{itemize}
+
+\subsection{\RevisionText{住宅・居住者・モデルへの適用範囲}}
 \paragraph{住宅・居住者と合成環境}
 \begin{itemize}
   \item
@@ -2959,148 +3221,32 @@ SwitchBotには、完全な正解ADL注釈がない。測ったのは、状態�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-本比較には、fable5専用の条件調整を含めていない。また、API設定や版、入力条件を変えても同じ結果になるかは、今後の課題である。
+\RevisionText{本比較には、fable5専用の条件調整を含めていない。モデルごとの条件最適化に加え、API設定・版・入力条件を変えた検証も今後の課題である。}
   \ReviewNote{R400}{はっきり書く}{モデルごとの条件調整、APIの版、入力条件を別々の課題として書いてください。記録されていない設定は推測で埋めず、未確認だと示します。}
   \end{minipage}
 \end{itemize}
 
 
 
-\clearpage
-
-% SOURCE: conclu.tex
-
-\chapter{結論と今後の課題}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-本研究は、長期ログの反復と生活上の意味を結び付ける仕組みを提案した。代表状態と時間帯別STNをLLMに渡し、状態系列の候補、ADL集合、解釈の根拠を生成する。
-  \ReviewNote{R401}{このままでよい}{研究目的と提案した仕組みの対応は分かるので残せます。結論では、細かな処理手順を繰り返すより、何が分かったかを先に書くと伝わりやすくなります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-ADL集合の対応を、抽出と解釈を調べる一つの側面として扱った。そのうえで、処理全体のFullと、共通条件で比べるStrictを分けて実施した。
-  \ReviewNote{R402}{このままでよい}{指標が測るのは抽出と解釈の一側面である、という注意は残してください。FullとStrictは条件が違うため、一つの比較結果としてまとめないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-以下では、保存済みの結果から、各RQに答える。
-  \ReviewNote{R403}{削ってもよい}{この後にRQごとの見出しがあるため、この案内文はなくても構造が分かります。必要なら、前の項目の最後に短く含めてください。}
-  \end{minipage}
-\end{itemize}
-
-\paragraph{RQ1：STN入力とADL集合整合性}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Full比較（表\ref{tab:adl-comparison}）では、両モデルで、提案手法の平均ADL集合F1がLLM-onlyより高かった。
-  \ReviewNote{R404}{説明を足す}{RQ1への答えとして、主要なF1の差を短く再掲するとよいです。ただし、二モデルの保存結果で観測した差である、という範囲も添えてください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-この結果は、出力した候補集合と活動注釈との対応がよくなったことを示す。ただし、STNだけの効果や、出力しなかった生活行動の見逃しが減ったことは示さない。
-  \ReviewNote{R405}{このままでよい}{改善した面と、まだ確かめていない面を分けた説明は残してください。出力候補が減ったことを、正解系列をより多く回収できたこととは言い換えません。}
-  \end{minipage}
-\end{itemize}
-
 
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-Strict比較（表\ref{tab:adl-strict}）でも、両モデルの全5組で、提案手法からLLM-onlyを引いた平均F1の差が正だった。
-  \ReviewNote{R406}{このままでよい}{差を求める向きが明確になりました。全5組で正だったことは観測結果として残し、それだけで統計的に有意な差があるとは書かないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-保存済みの条件では、入力の表し方を変えた処理全体で、ADL集合の対応の改善が見られた。
-  \ReviewNote{R407}{このままでよい}{現在の保存条件で、入力を変えた処理全体に差があったという説明は残せます。境界処理を直した後もSTNの効果がある、と確認した結果ではありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-ただし候補集合も変わるため、同じ系列へのADL分類だけの効果や、STNの各属性の効果は分けられない。また、名称や根拠文の正しさも、この結果では確かめられない。
-  \ReviewNote{R408}{このままでよい}{処理ごとの効果を分けられない点と、名称・根拠文を評価していない点を、別の文で読めるようになりました。異なる二つの限界として残してください。}
-  \end{minipage}
-\end{itemize}
-
-\paragraph{RQ2：代表状態化条件・相対頻度による違い}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-validationの集合F1は、代表状態の作り方で変わった（表\ref{tab:sensitivity}）。また、出力候補の中で相対的な頻度が高い帯ほど、testの平均集合F1が高かった（表\ref{tab:frequency}）。
-  \ReviewNote{R409}{はっきり書く}{条件選定で分かったことと、後から頻度との関係を調べて分かったことを分けて答えてください。頻度が成績を変えた原因とまでは言えません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-前者は条件選定、後者は全期間の頻度を使う振り返りの分析である。同じ出現回数での優位性や、未知の期間で候補を選ぶ規則の有効性を示すものではない。
-  \ReviewNote{R410}{このままでよい}{同じ出現回数にそろえた比較でも、将来の候補選択規則の検証でもないという注意は残してください。頻度帯の結果を使い過ぎないために必要です。}
-  \end{minipage}
-\end{itemize}
-
-\paragraph{RQ3(a)：合成環境での正解系列の回収}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-正解とするcanonical系列のF1は、多くの条件で頻度法より低かった（表\ref{tab:hestia}）。回収性能は住宅構造や行動のばらつきで異なり、学習期間による改善も単調ではなかった。
-  \ReviewNote{R411}{このままでよい}{頻度法に及ばない結果と、条件によって回収性能が変わる結果を合わせて答えました。学習期間を長くすれば改善する、と結果を広げないようにします。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-ADL集合整合性と正解系列の回収を、別々の評価として確かめる必要がある。
-  \ReviewNote{R412}{このままでよい}{前の項目で実験結果を示し、この項目で評価の考え方をまとめました。ADL集合が合うことから、正解系列も十分に拾えるとは判断しないという意味です。}
-  \end{minipage}
-\end{itemize}
-
-\paragraph{RQ3(b)：同一実宅での将来再出現}
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-実宅での平均再出現率は、Solが0.125、fable5が0.389だった（表\ref{tab:home-recurrence}）。
-  \ReviewNote{R413}{はっきり書く}{割合を示してRQ3(b)に答えました。Solの平均は空出力を除いた4回、fable5は5回の実行から求めているため、分母とばらつきも結果表で確認してください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-ただし、同じ住宅内で状態系列が再び現れた結果である。ADL解釈の正しさや、別住宅でも使えることを示すものではない。
-  \ReviewNote{R414}{このままでよい}{結論でも「同じ住宅の将来に再出現した」という範囲を残してください。ADL解釈が正しいことや、他住宅でも使えることまでは分かりません。}
+\RevisionText{評価対象を複数の住宅・住人・観測ノイズがある条件へ広げ、どの条件で性能が変わるかを調べる。実宅ではADLの正解注釈も用意し、系列の再出現と生活行動の解釈の正しさを分けて検証する。}
+  \ReviewNote{R420}{このままでよい}{住宅・住人・ノイズを広げる検証と、実宅のADL正解注釈を用意する作業を示しました。追加データによる評価は今後の計画です。}
   \end{minipage}
 \end{itemize}
 
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-本研究の中心的な知見は、三つの点を別々に調べる必要があるということである。構造化した入力でADL集合の対応が改善すること、正解系列を回収すること、候補が将来も現れることは、同じではない。
-  \ReviewNote{R415}{説明を足す}{構成と比較方法を提案したことに加え、「ADL整合性に改善が見られた一方、正解系列の回収には課題が残った」と、利点と課題を対で示すとよいです。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{別条件の補助評価6でも、品質のすべての面で優れることや、断片化を抑えることは確認できなかった（付録\ref{app:quality}）。主指標の改善だけで、出力品質全般がよくなったとは言えない。}
-  \ReviewNote{R416}{このままでよい}{品質全般で優れることや、断片化を抑えたことまでは主張しない結論を残してください。補助評価6は主要比較と条件が違う点も示します。}
-  \end{minipage}
-\end{itemize}
-
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-保存STNの境界処理と、生成時の入力を示す記録には、未解決の問題がある。今回文章を整理したことを、入力の妥当性の確認や、修正後の性能の確定とは扱わない。
-  \ReviewNote{R417}{確認が必要}{最終提出前に、入力と評価結果の妥当性を優先して確認する必要があります。文章の整理が終わることと、性能が確定することは別だと書いてください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-今後はまず、日・時間帯で区切った入力と生成時の記録を確定し、必要な再生成と条件の選び直しを行う。加えて、候補系列と元ログの出現時刻を対応付け、実際に連続した区間を確認できる構成へ発展させる。
-  \ReviewNote{R418}{このままでよい}{入力・実行記録の確定に加え、候補と元ログの出現時刻を対応付ける構成を今後の課題に加えました。現在実装済みという意味ではありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-次に、同じ候補系列へのADL付与を比べる。また、出力されなかった行動も含めて、回収や見逃しを評価する。これにより、候補選択と意味付けの効果を分けて調べる。
-  \ReviewNote{R419}{説明を足す}{同じ候補へのADL付与を比べる実験と、出力されなかった行動を見つける実験は別に計画してください。それぞれ何を何件から評価するかを、先に決める必要があります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-さらに、名称・根拠の人手評価と、複数の住宅・住人・観測ノイズがある条件での検証を進める。これにより、生活行動の理解として妥当か、どこまで使えるかにつなげていく。
-  \ReviewNote{R420}{はっきり書く}{人手評価は説明の正しさを、環境の追加は使える範囲を調べる課題です。二つを分けて優先順位を付け、未実施の成果は結論に書かないようにします。}
+\RevisionText{Hestiaと実宅でも、同じ条件のLLM-only対照を設ける。これにより、データ環境の違いと、STN形式の入力が寄与する部分を分けて調べる。}
+  \ReviewNote{R514}{このままでよい}{現在の評価4・5にない対照を、今後追加する計画として示しました。まだ実施していない比較の結果は補いません。}
   \end{minipage}
 \end{itemize}
 
 
+\endgroup
 
 \clearpage
 
@@ -3186,7 +3332,7 @@ Strictは、\path{time_band}、\path{pattern_name}、\path{adl_sequence}、\path
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{FullとStrictの期間分割と採点手順は、\repofile{docs/evaluations/evaluation_6_adl_interpretation_set.md}{\path{docs/evaluations/evaluation_6_adl_interpretation_set.md}}に示されている。参照文書にあるコマンドの例示値は本稿の採用条件と区別し、実験条件は第\ref{sec:datasets}節に従う。}
+FullとStrictの期間分割と採点手順は、\repofile{docs/evaluations/evaluation_6_adl_interpretation_set.md}{\path{docs/evaluations/evaluation_6_adl_interpretation_set.md}}に示されている。参照文書にあるコマンドの例示値は本稿の採用条件と区別し、実験条件は第\ref{sec:datasets}節に従う。
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -3256,13 +3402,13 @@ Fullでは、それぞれの生成ディレクトリにある\texttt{model\_meta
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{補助評価6では、学習側で候補に対応付けたADLが、testでも対応するかを調べる。また、出力候補の中に、構造上の反復や部分系列の重複が、どの程度あるかを補足的に調べる。}
+補助評価6では、学習側で候補に対応付けたADLが、testでも対応するかを調べる。また、出力候補の中に、構造上の反復や部分系列の重複が、どの程度あるかを補足的に調べる。
   \ReviewNote{R442}{このままでよい}{補助評価6が何を調べるかは明確なので残してください。対象は出力した候補の品質であり、生活行動を漏れなく見つけたかを測る評価ではありません。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{これは、候補への意味付けを比べる主要評価1とは異なる。そのため、独立したRQや、主要性能の比較とは扱わない。}
-  \ReviewNote{R443}{まとめる}{付録の冒頭で述べる目的にまとめると短くできます。ただし、評価1のADL付与の比較とは条件が違うことは、分かるように残してください。}
+これは、候補への意味付けを比べる主要\RevisionText{評価2}とは異なる。そのため、独立したRQや、主要性能の比較とは扱わない。
+  \ReviewNote{R443}{まとめる}{付録の冒頭で述べる目的にまとめると短くできます。ただし、評価2のADL付与の比較とは条件が違うことは、分かるように残してください。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -3274,8 +3420,8 @@ Fullでは、それぞれの生成ディレクトリにある\texttt{model\_meta
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{補助評価6では、同じ$K,h$を使い、Day 1--154から代表状態表、候補、ADL対応を作る。品質はDay 155--220で評価するため、評価1の14日生成とは条件が違う。}
-  \ReviewNote{R445}{説明を足す}{154日分から生成する補助評価6と、14日分から生成する評価1の違いを、期間図や条件表に加えてください。Kとhが同じでも、同じ条件の実験ではありません。}
+補助評価6では、同じ$K,h$を使い、Day 1--154から代表状態表、候補、ADL対応を作る。品質はDay 155--220で評価するため、\RevisionText{評価2}の14日生成とは条件が違う。
+  \ReviewNote{R445}{説明を足す}{154日分から生成する補助評価6と、14日分から生成する評価2の違いを、期間図や条件表に加えてください。Kとhが同じでも、同じ条件の実験ではありません。}
   \end{minipage}
 \end{itemize}
 
@@ -3377,7 +3523,7 @@ Fullでは、それぞれの生成ディレクトリにある\texttt{model\_meta
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 品質評価では、学習期間の重複時間の割合が0.1以上のADLを、候補に対応付ける。最も重なるADLは必ず含め、重なりが大きい上位3カテゴリまでを使う。
-  \ReviewNote{R461}{説明を足す}{閾値0.1、上位3カテゴリ、最も重なるカテゴリを必ず含める規則の根拠を示してください。評価1の正解ADLの決め方とは違う点も補います。}
+  \ReviewNote{R461}{説明を足す}{閾値0.1、上位3カテゴリ、最も重なるカテゴリを必ず含める規則の根拠を示してください。評価2の正解ADLの決め方とは違う点も補います。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -3443,7 +3589,7 @@ FragmentationRateは、比べられる系列の組がある場合だけ計算す
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{現在の補助評価6の規則では、比べられる組がないrunの値はN/Aとする。そのrunは、平均と標準偏差に含めない。}
+現在の補助評価6の規則では、比べられる組がないrunの値はN/Aとする。そのrunは、平均と標準偏差に含めない。
   \ReviewNote{R469}{このままでよい}{N/Aを0点として平均しない規則は残してください。平均が何回分の有効な実行から求まるかも、一緒に示す必要があります。}
   \end{minipage}
   \item
@@ -3468,12 +3614,12 @@ UsefulRateは、保存された出力候補の中で、今回定めた条件を�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価4のfragmentationは、canonical正解系列の真の連続部分系列をpotential集合として使う、別の補助評価である。割合を求める対象は、補助評価6と異なる。}
+評価4のfragmentationは、canonical正解系列の真の連続部分系列をpotential集合として使う、別の補助評価である。割合を求める対象は、補助評価6と異なる。
   \ReviewNote{R474}{このままでよい}{補助評価6と評価4のfragmentationは、正解も割合を求める対象も違います。名前が同じでも、数値をそのまま比べられないという説明を残してください。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{本稿では、評価4の断片化の数値を追加しない。また、どちらの評価からも、断片化を解消したとは主張しない。}
+本稿では、評価4の断片化の数値を追加しない。また、どちらの評価からも、断片化を解消したとは主張しない。
   \ReviewNote{R475}{まとめる}{前の項目に含められます。本文に載せていない断片化の値を根拠に、効果があったかのように説明しない方針は残してください。}
   \end{minipage}
 \end{itemize}
@@ -3482,7 +3628,7 @@ UsefulRateは、保存された出力候補の中で、今回定めた条件を�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{補助評価6の結果を、表\ref{tab:quality}に示す。}
+補助評価6の結果を、表\ref{tab:quality}に示す。
   \ReviewNote{R476}{まとめる}{次の結果文に表参照を付ければ、この案内は省けます。表に何があるかより、その結果が何を意味するかを中心に書いてください。}
   \end{minipage}
   \item
@@ -3518,7 +3664,7 @@ Rule-M/Sは、比較できる組があり、断片化率が0だった。計算�
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{\RevisionText{補助評価6：修正版仕様のパターン品質．提案手法は5 runの平均$\pm$標本標準偏差，その他は1回（両モデルで同値）．件数は出力数/評価可能数の平均．提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run．}}
+  \caption{補助評価6：修正版仕様のパターン品質．提案手法は5 runの平均$\pm$標本標準偏差，その他は1回（両モデルで同値）．件数は出力数/評価可能数の平均．提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run．}
   \label{tab:quality}
   \centering
   \small
@@ -3569,13 +3715,13 @@ ADL集合F1が高いだけでは、単純な選択規則より、出力候補の
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{ただし、補助評価6は154日から、評価1は14日から生成した結果であり、条件をそろえた比較ではない。この表だけでは、主要比較で候補数や意味付けが変わった原因は分からない。}
+ただし、補助評価6は154日から、\RevisionText{評価2}は14日から生成した結果であり、条件をそろえた比較ではない。この表だけでは、主要比較で候補数や意味付けが変わった原因は分からない。
   \ReviewNote{R487}{このままでよい}{154日と14日では生成条件が違うため、主要比較の差の原因までは分からないという注意を残してください。同じ条件で比べた実験の代わりにはなりません。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-条件をそろえた品質比較、同じ候補へのラベル付与の比較、人による意味の妥当性の確認は、今後それぞれ別の評価で行う必要がある。
-  \ReviewNote{R488}{はっきり書く}{同じ条件での品質比較、同じ候補へのADL付与、人による説明評価は、別々の課題です。それぞれ何を確かめるためかを書き、着手する順序も示すとよいです。}
+\RevisionText{条件をそろえた品質比較、同じ候補へのADL付与、人による意味の妥当性の評価については、第\ref{sec:future-work}節に追加評価の計画をまとめる。}
+  \ReviewNote{R488}{このままでよい}{付録には現在の結果と条件差を残し、追加評価の計画への案内は第6章にまとめました。}
   \end{minipage}
 \end{itemize}
 
