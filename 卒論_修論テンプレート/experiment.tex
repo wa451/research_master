@@ -1,21 +1,16 @@
-% 最新日本語稿から移植。研究内容・数値は変更しない。
 \chapter{評価}
 \label{sec:evaluation}
 
 \section{リサーチクエスチョンと評価プロトコル}
 \label{sec:protocol}
-\RevisionText{RQ1では代表状態数$K$と距離閾値$h$による整合性の違いを調べ，validationで条件を選ぶ．
-次にRQ2では，選定条件を固定してSTN入力と時刻順系列の直接入力を比較する．
-手法ごとの指示・処理を含める比較をFull，指示・出力処理を共通にする比較をStrictと呼ぶ．
-Fullの候補に対して相対頻度別の整合性も事後分析する．
-RQ3は合成ログの正解系列回収と同一実宅の将来再出現を調べる．
-結果を示す順に評価1～5とし，付録Bの品質診断を補助評価6とする（表\ref{tab:rq-evaluation-map}）．}
+
+\RevisionText{本章では、表\ref{tab:rq-evaluation-map}に示す評価1～5の順に結果を述べる。先にデータセットと条件、比較方法と採点規則を定める。補助評価6の品質診断は付録\ref{app:quality}に示す。}
 
 \begin{table}[t]
-  \caption{\RevisionText{研究上の問いと論文内の評価の対応}}
+  \caption{研究上の問いと論文内の評価の対応}
   \label{tab:rq-evaluation-map}
   \small\centering
-  {\color{revisiongreen}
+  {\color{black}
   \begin{tabularx}{\linewidth}{@{}llX@{}}
     \toprule
     問い & 評価 & 評価する内容 \\
@@ -30,35 +25,26 @@ RQ3は合成ログの正解系列回収と同一実宅の将来再出現を調�
   \end{tabularx}}
 \end{table}
 
-ArubaのLLM比較は各5 runの平均と標本標準偏差を報告し，
-決定的なベースラインは1回の値を示す．
-評価4のseedとLLM run，評価5の空出力は後述の規則で扱う．
-反復は独立した住宅や被験者を表さない．有意差検定は行わず，
-差を記述的・探索的に評価する．
-自然言語説明の人手評価は未完了であり，RQの結果として扱わない．
+ArubaのLLM比較では、各条件を5回実行し、平均と標本標準偏差を示す。毎回同じ結果になる比較手法は、1回の値を示す。
+LLMやデータ生成を繰り返しても、別の住宅や別の被験者を追加したことにはならない。
+統計的な有意差の検定は行わない。観測した差の大きさや傾向を記述し、探索的に調べる。
+
+\RevisionText{run番号は反復を区別する番号であり、APIへ指定した乱数seedではない。}
 
 \section{データセットと実験条件}
 \label{sec:datasets}
-\subsection{Arubaとモデル・期間分割}
-単身住宅のCASAS Aruba
-（2010年11月4日--2011年6月11日の220日間）を用いた．
-個別センサ表現，1秒の状態保持，5秒の遅延OFF平滑化を用い，
-生成時と照合時の前処理を揃えた．
-\RevisionText{評価1・2}はDay 1--14から代表状態表，STN，候補系列を生成し，
-Day 15--154を\RevisionText{評価1}のvalidation，Day 155--220を\RevisionText{評価2}のtestとした．
-\RevisionText{評価1}は$K\in\{10,15,20,25,30,35,40\}$，$h\in\{0,1,2,3\}$の
-全28条件を各5 runで評価し，Solの平均F1で$K=10,h=2$を選んだ．
-選定後はこの条件をFullとStrictのtest比較へ固定適用した．
-fable5も同条件を共用しており，同モデル固有の最適化条件との比較ではない．
-補助評価6は生成期間とADL対応付けの方法が異なるため，独立した品質診断として付録\ref{app:quality}に記載する．
 
-モデルは実行記録上のGPT-5.6 Sol（以下Sol）と
-Claude Fable 5（以下fable5）である．
-Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す．
-温度の\texttt{null}は値を指定しなかったことを表し，温度0を指定したという意味ではない．
-\RevisionText{評価2}では各モデル・手法を5 run，各runを4時間帯に分けて生成した．
-run番号はAPIに指定した乱数seedを意味せず，未記録の生成パラメータやprovider内部の既定値を推定して補完しない．
-FullとStrictのprompt，schema，保存metadataの参照先は付録\ref{app:reproducibility}にまとめる．
+\subsection{Arubaとモデル・期間分割}
+
+\RevisionText{単身住宅のCASAS Aruba\cite{cook2013casas,casasArubaDataset}を使う。対象期間は2010年11月4日--2011年6月11日の220日間である。}
+\RevisionText{モデルにはGPT-5.6 Sol（以下Sol）とClaude Fable 5（以下fable5）を用いた。}
+
+評価1・2では、Day 1--14から代表状態表、STN、候補系列を作る。Day 15--154を評価1のvalidation、Day 155--220を評価2のtestに使う。
+
+\RevisionText{評価1ではSolのみを用い、$K\in\{10,15,20,25,30,35,40\}$と$h\in\{0,1,2,3\}$の全28条件を各5 runで評価する。validationの平均ADL集合F1が最も高い条件を選ぶ。}
+\RevisionText{選定した条件を、後のFull・Strict比較ではSolとfable5の両モデル・両手法へ固定して適用する。}
+
+\RevisionText{Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。}
 
 \begin{table}[tb]
   \caption{LLMの生成設定（Full・Strict共通）}
@@ -78,23 +64,20 @@ FullとStrictのprompt，schema，保存metadataの参照先は付録\ref{app:re
   \end{tabularx}}
 \end{table}
 
-\label{sec:additional-settings}
+FullとStrictで使う指示文、出力形式、保存された設定情報の参照先を、付録\ref{app:reproducibility}にまとめる。
+
 \subsection{Hestia：制御された合成環境}
-\RevisionText{3住宅構造（compact，corridor，branched）の部屋・接続・機器配置を図\ref{fig:hestia-homes}に示す．
-compactは寝室・浴室・台所・居間の4室と屋外からなり，居間を中心として各室・屋外へ直接接続する．
-corridorは同じ4室に廊下を加え，各室と屋外を廊下につなぐ．
-branchedはさらに書斎を設け，廊下から居間を経由して書斎へ移動する．
-TVは全住宅とも居間，PCはcompact・corridorでは居間，branchedでは書斎，コーヒーメーカーは台所に置く．
-屋内各室に人感センサと照明，各接続に開閉センサを1台ずつ置き，屋外には機器を置かない．
-移動時間は原則10秒，居間--書斎だけ15秒とする．}
+\label{sec:additional-settings}
+
+\RevisionText{図\ref{fig:hestia-homes}に3住宅の構成を示す。compactは居間、corridorは廊下を移動の中心とし、branchedでは廊下から居間を経由して書斎につながる。}
 
 \begin{figure}[!htbp]
 \centering
-{\color{revisiongreen}
+{\color{black}
 \begin{minipage}{\linewidth}
 \centering\small
 \textbf{(a) compact：居間が各室への移動の中心}\\[3pt]
-\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=revisiongreen,rounded corners=2pt,minimum width=2.1cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=revisiongreen,line width=.7pt},every node/.style={text=revisiongreen}]
+\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=black,rounded corners=2pt,minimum width=2.1cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=black,line width=.7pt},every node/.style={text=black}]
 \node[room] (living) at (0,0) {居間\\TV・PC};
 \node[room] (bedroom) at (-3.4,.85) {寝室};
 \node[room] (bathroom) at (-3.4,-.85) {浴室};
@@ -103,7 +86,7 @@ TVは全住宅とも居間，PCはcompact・corridorでは居間，branchedで�
 \foreach \n in {bedroom,bathroom,kitchen,outside} {\draw[link] (living)--(\n);}
 \end{tikzpicture}\\[7pt]
 \textbf{(b) corridor：各室間の移動は廊下を経由}\\[3pt]
-\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=revisiongreen,rounded corners=2pt,minimum width=2.1cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=revisiongreen,line width=.7pt},every node/.style={text=revisiongreen}]
+\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=black,rounded corners=2pt,minimum width=2.1cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=black,line width=.7pt},every node/.style={text=black}]
 \node[room] (hallway) at (0,0) {廊下};
 \node[room] (bedroom) at (-3.4,.85) {寝室};
 \node[room] (bathroom) at (-3.4,-.85) {浴室};
@@ -113,7 +96,7 @@ TVは全住宅とも居間，PCはcompact・corridorでは居間，branchedで�
 \foreach \n in {bedroom,bathroom,kitchen,living,outside} {\draw[link] (hallway)--(\n);}
 \end{tikzpicture}\\[7pt]
 \textbf{(c) branched：廊下に加え、居間の先に書斎を配置}\\[3pt]
-\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=revisiongreen,rounded corners=2pt,minimum width=2.0cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=revisiongreen,line width=.7pt},every node/.style={text=revisiongreen}]
+\begin{tikzpicture}[x=1cm,y=1cm,room/.style={draw=black,rounded corners=2pt,minimum width=2.0cm,minimum height=0.65cm,align=center,font=\footnotesize},link/.style={draw=black,line width=.7pt},every node/.style={text=black}]
 \node[room] (hallway) at (0,0) {廊下};
 \node[room] (bedroom) at (-2.9,.85) {寝室};
 \node[room] (bathroom) at (-2.9,-.85) {浴室};
@@ -129,109 +112,56 @@ TVは全住宅とも居間，PCはcompact・corridorでは居間，branchedで�
 箱の位置・大きさは接続を見やすくするためのもので、実寸の間取りではない。
 \end{minipage}
 \end{minipage}}
-\caption{\RevisionText{Hestiaの採用実験で用いた3住宅の接続と機器配置。各住宅で同じ部屋・機器の構成を保ち、行動の揺らぎをbase／variableで変える。}}
+\caption{Hestiaの採用実験で用いた3住宅の接続と機器配置。各住宅で同じ部屋・機器の構成を保ち、行動の揺らぎをbase／variableで変える。}
 \label{fig:hestia-homes}
 \Description{compactは居間、corridorは廊下を中心とする。branchedは廊下から居間を経由して書斎に接続する。屋内各室の人感センサと照明、各接続の開閉センサ、台所のコーヒーメーカー、居間のTV、住宅ごとに異なるPCの位置を示す。}
 \end{figure}
 
-\RevisionText{各住宅にbase／variableの2段階の行動揺らぎを組み合わせ，計6条件を作る．
-baseでは対象活動の予定開始時刻に最大±10分，継続時間と活動内の各段階の滞在時間に±10\%の揺らぎを与える．
-variableでは，それぞれ±45分，±30\%へ広げる．
-系列回収の主な対象はMeal・Relax・Workであり，主な実施場所はそれぞれ台所，居間，PCのある部屋である．
-Sleep・Hygiene・Outingもログに含める．
-住宅条件は接続だけでなく部屋数，機器数，Workの場所も異なるため，性能差を廊下や分岐だけの効果とはしない．}
-各条件は単身・観測ノイズなしで，生成seedは11，22，33，
-各seedのLLM抽出は3 runである．
-$K=15,h=0$，平滑化0秒，系列長2--4を固定する．
-両モデルの期間感度実験を比較し，同一35日ログのDay 29--35を共通test，
-その直前の3，7，14，28日を学習期間とする．
-14日条件はDay 15--28であり，先頭14日を用いる別のfull実験は混合しない．
-状態表，STN，正解候補集合は各学習期間だけで作り直す．
-頻度ベースラインは学習系列の上位20候補である．
+\RevisionText{3住宅それぞれにbaseとvariableを組み合わせ、計6条件を作る。baseでは対象活動の予定開始時刻に最大±10分、継続時間と活動内の滞在時間に±10\%の揺らぎを与える。variableでは、それぞれ±45分、±30\%へ広げる。}
+系列回収の主な対象活動は、Meal・Relax・Workである。主な実施場所は、Mealが台所、Relaxが居間、Workがcompact・corridorでは居間、branchedでは書斎となる。Sleep・Hygiene・Outingも日常のログに含める。
 
-主指標は，学習側の対象活動区間から定めたcanonical正解系列集合と，
-抽出した一意な（時間帯，状態系列）の集合との完全一致によるP/R/F1である．
-正解は観測・代表状態写像後の候補から選び，元の行動テンプレートとは同一ではない．
-加えて，test対象活動区間のうち正解候補集合に属する抽出系列を含む割合
-（活動区間被覆率）と，testの正解活動時間領域におけるADL macro-F1を用いる．
-ADL指標は\RevisionText{評価2}の集合F1と異なる．
-seed内3 runを平均し，3 seedの平均・標本標準偏差を算出する．
-overallは各seed内の6条件も等重みで平均する．
-欠損・invalid runのあるseedは除外する規則だが，採用結果は全て完了している．
+\RevisionText{住宅間では、接続関係に加えて部屋数、機器数、Workの場所も変わる。}
+
+どの条件も、一人暮らしで観測ノイズがない設定である。データ生成のseedは11、22、33とし、各seedでLLM抽出を3回行う。
+\RevisionText{代表状態化は$K=15,h=0$、平滑化は0秒とする。}
+
+\RevisionText{同じ35日ログのDay 29--35を共通testとし、その直前の3、7、14、28日を学習期間に使う。14日条件の学習期間はDay 15--28である。}
 
 \subsection{SwitchBot：実宅の時間的再出現}
-正解ADLを持たない別の実宅ログ31日を，時系列の先頭70\%に相当する
-21日（2026年8月19日--9月8日）と，後続10日（9月9日--18日）へ分割した．
-5個の個別センサ特徴量を用い，Solの\RevisionText{評価1}で選んだ$K=10,h=2$を両モデルに固定した．
-状態表，STN，候補はtrainだけから作り，testを固定写像する．
-日・時間帯境界をまたがない完全一致で照合する．
-主指標の将来再出現率（Future Recurrence Rate: FRR）は，
-抽出した（時間帯，系列）のうちtestで1回以上再出現した割合である．
-補助指標は各系列の出現日数を評価可能なtest日数で割った日単位再現率の平均とする．
-各モデル5 runを実行し，空出力のrunは抽出数0として含める一方，
-FRRと日単位再現率は未定義として平均・標準偏差の対象から除く．
-正解ADLがなく，ADL認識・行動検出のPrecisionやRecall，正解率は測らない．
 
-\section{比較手法と評価指標}
+正解ADLがない、別の実宅の31日ログを使う。時系列の先頭70\%に相当する21日（2026年8月19日--9月8日）と、その後の10日（9月9日--18日）に分けた。
+センサは個別の5特徴で表す。Solの評価1で選んだ$K=10,h=2$を、両モデルで固定して使う。
+
+\section{\RevisionText{比較条件と採点方法}}
 \label{sec:metrics}
-\subsection{研究目的に対する測定対象}
-本研究の出力には，状態系列候補，ADL集合，名称，自然言語根拠が含まれる．
-これらを生成できることと，それぞれの妥当性が実証されることを区別する．
-表\ref{tab:measurement-scope}に，本来の研究課題の各側面と，今回の評価との関係を示す．
 
-\begin{table}[tb]
-  \caption{抽出・解釈の各側面と，本稿で検証する範囲}
-  \label{tab:measurement-scope}
-  \small
-  \begin{tabularx}{\linewidth}{@{}p{0.24\linewidth}p{0.30\linewidth}X@{}}
-    \toprule
-    対象 & 今回の根拠 & 解釈上の範囲 \\
-    \midrule
-    状態系列候補の生成 & 生成した状態列と照合結果 & 出力した候補を扱い，全候補の発見を保証しない \\
-    意味のある候補の選択 & ADL集合整合性による間接的な照合 & 生活上の妥当性・有用性そのものの人手評価ではない \\
-    候補へのADL集合付与 & \RevisionText{評価2}の集合Precision / Recall / F1 & 候補選択と組み合わさった結果で，固定候補の分類単独ではない \\
-    正解系列の回収 & 評価4のcanonical系列F1 & 合成環境の定義済み正解集合に限る \\
-    行動全体の検出・網羅性 & 主要F1では未評価 & 未抽出行動を分母に持たず，合成環境の被覆率も対象活動に限る \\
-    名称・自然言語根拠 & 出力の保存と照合可能な構成 & 妥当性・忠実性の人手採点は未完了 \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+\RevisionText{本節では、比較する入力条件、候補の出現と正解ADL集合の決め方、指標と平均方法を定める。これにより、各結果表の数値が何を対象に、どう計算されたかを明らかにする。}
 
-ADL集合F1を主要指標とする理由は，候補に付与した生活カテゴリが後続ログの活動注釈と対応するかを，
-同じ前処理・語彙・期間で比較できるためである．
-候補が後続期間に出現しない場合も0点にするので，ラベル付与だけでなく候補選択の結果も評価に含む．
-ただし，少数の対応しやすい候補だけを出しても平均値が高くなる可能性があり，
-候補数の多寡や未抽出の行動を直接罰する目的関数ではない．
-このため，候補数・正解未定義による除外数をF1と併記し，系列回収・将来再出現を別の診断として用いる．
-この組合せでも生活行動全体の網羅性や意味的妥当性が実証されるわけではない．
+\subsection{\RevisionText{比較対象とFull・Strictの条件}}
+\label{sec:comparison-settings}
 
-\subsection{同一LLMによる比較対象と統制}
-主要比較のLLM-onlyは，提案手法と同じ前処理・代表状態表で写像した時刻順系列を，
-STNへ変換せずLLMへ直接入力する\footnote{Fullの直接入力条件は\repofile{prompts/direct_log_pattern_extraction_prompt.md}{公開prompt}，Strictの共通条件は\repofile{prompts/evaluation6_strict_ablation_prompt.md}{共通prompt}を参照する．}．
-スマートホームでのLLM利用\cite{reyjouanchicot2025llm}を踏まえ，STNを介する入力と同一モデルへの直接入力との差を調べるため，本研究で構成した比較対象である．引用先の制御システムの再現ではない．Fullでは手法別の指示・統合処理を維持し，
-Strictでは共通プロンプトと出力処理へ統一する．両トラックの違いを
-第\ref{sec:full}節と第\ref{sec:strict}節に明示する．
-\subsection{パターン出現と正解ADL集合}
-圧縮済み評価系列に対し，パターンと連続部分系列が完全一致する区間を
-1状態ずつずらして検出し，開始位置が異なる重複一致は別出現とした．
-時間帯付き候補は，出現区間全体が指定時間帯に収まることを意図する．
-一方，採点に用いた現行実装が確認するのは，開始時刻と終了直前の時刻の時間帯だけである．
-区間内の全時刻，同日性，隣接区間の空白は検査しないため，日またぎや記録の空白を含む一致が残る場合がある．
-この不一致は第\ref{sec:limitations}節で述べる．
+主な比較相手のLLM-onlyには、提案手法と同じ前処理と代表状態表で変換した時刻順系列を渡す。STNへの変換は行わない\footnote{Fullの直接入力条件は\repofile{prompts/direct_log_pattern_extraction_prompt.md}{公開prompt}、Strictの共通条件は\repofile{prompts/evaluation6_strict_ablation_prompt.md}{共通prompt}を参照する。}。
 
-評価語彙をSleep，Wake-up，Meal，Relax，Outing，Hygiene，
-Toileting，Housework，Work，Otherの10カテゴリとした．
-CASASの正解ラベルは同じ集合へ変換し，Bed\_to\_ToiletはToileting，
-Bathroom，Personal\_Hygiene，BathingはHygiene，Wash\_DishesはMealとHouseworkへ対応付けた．
-Wake-upは生ラベルから直接加えず，Bed\_to\_Toilet，Bathroom，Personal\_Hygiene，Bathing，
-Toileting，Meal\_Preparationが直前のSleeping終了から30分以内に開始した場合に追加する．
-朝の起床と夜間の覚醒を分ける条件は設けていない．
-ToiletingとWorkは独立カテゴリのまま保持し，HygieneやOtherへ
-変換しなかった．NoiseとAmbiguousはADLカテゴリに含めなかった．
+\RevisionText{Fullでは、手法ごとの指示文と結果の統合処理を用い、処理系全体を比べる。}
 
-パターン$p$の出現集合を$O_p$，カテゴリ$c$の正解区間集合を
-$A_c$，評価カテゴリ集合を$\mathcal C$とする．重複時間と
-正解ADL集合を
+\RevisionText{Strictでは、モデル、入力期間、代表状態表、時間帯、指示文、5キーのJSON形式、表記の統一と重複除去をそろえる。入力をSTNと時刻順の状態列に切り替える。}
+提案手法だけに、遷移確率20\%を重視する候補の指示は設けない。
+
+\subsection{\RevisionText{候補の出現と正解ADL集合}}
+
+圧縮済みの評価系列で、候補と連続する部分系列が完全一致する箇所を探す。開始位置を1状態ずつ動かし、区間が重なっていても開始位置が違えば、別の出現として数える。
+\RevisionText{時間帯付き候補の照合では、出現の開始と終了直前の時間帯を調べる。途中の時間帯や日付の変化、状態区間の空白を見逃す場合があるため、保存結果の解釈には第\ref{sec:limitations}節の制約が残る。}
+
+\RevisionText{ADL語彙は、第\ref{sec:llm-extraction}節でLLMへ指定した10カテゴリを使う。}
+CASASの正解ラベルも、このカテゴリ集合へ変換する。Bed\_to\_ToiletはToileting、Bathroom・Personal\_Hygiene・BathingはHygiene、Wash\_DishesはMealとHouseworkに対応させる。
+
+\RevisionText{Wake-upは、Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。}
+
+ToiletingとWorkは、それぞれ独立したカテゴリとして残す。HygieneやOtherには置き換えない。
+NoiseとAmbiguousは、評価するADLカテゴリに含めない。
+
+パターン$p$が現れた区間の集合を$O_p$、カテゴリ$c$の正解区間の集合を$A_c$、評価するカテゴリの集合を$\mathcal C$と表す。
+候補の出現区間と活動区間が重なる時間と、正解ADL集合を、次の式で求める。
 \[
 \begin{aligned}
 D_{p,c}&=\sum_{o\in O_p}\sum_{a\in A_c}|o\cap a|, &
@@ -239,26 +169,15 @@ r_{p,c}&=\frac{D_{p,c}}{\sum_{c'\in\mathcal C}D_{p,c'}},\\
 T_p&=\{c\mid r_{p,c}\geq0.1\}
 \end{aligned}
 \]
-とした（$T_p$は分母が正の場合）．
+ここで$T_p$は、分母が正のときに定義する。
 
-LLM予測集合$P_p$は，出力されたADL集合に対し，大文字小文字や
-Wake-upのハイフン等の軽微な表記差だけを上記10カテゴリへ
-正規化した後の集合である．語彙外ラベルをOtherへ変換せず，
-元ラベルを保存して\texttt{prediction\_status=unknown}とした．
-NoiseやAmbiguousが出力された場合も同様である．
+\subsection{\RevisionText{ADL集合F1と集計方法}}
+\label{sec:adl-set-score}
 
-出現なし，正解ADLとの重なりなし，予測欠落・語彙外を
-それぞれ区別して管理した．予測欠落および語彙外は0点とし，
-出現はあるが正解ADLを定義できないパターンは集合指標から除外した．
-Strictでは共通の正規化段階で形式不適合レコードを除外し，
-正常な空配列も生成完了と認めない実装上の制約がある．
-そのため，採点段階の0点化だけで全生成失敗を評価できるわけではない．
+\RevisionText{LLMの予測集合$P_p$は、大文字・小文字やWake-upのハイフンなど、軽い表記差だけをそろえたADL集合である。}
+\RevisionText{語彙外のラベルは元の表記を保存し、unknown（語彙外）として扱う。NoiseやAmbiguousの予測も同様とする。}
 
-\subsection{ADL集合整合性}
-
-条件選定の感度分析，LLM単独比較，および頻度帯別評価では，
-各パターン$p$について，予測ADL集合を
-$P_p$，正解ADL集合を$T_p$とし，順序を無視して次式で比較した．
+条件選定、LLM単独との比較、頻度帯ごとの評価では、パターン$p$の予測ADL集合を$P_p$、正解ADL集合を$T_p$とする。順序は比べず、次の式で集合の一致を測る。
 \[
 \begin{aligned}
 \mathrm{Precision}(p)&=\frac{|P_p\cap T_p|}{|P_p|},&
@@ -267,47 +186,55 @@ $P_p$，正解ADL集合を$T_p$とし，順序を無視して次式で比較し�
 \end{aligned}
 \]
 
-ADL集合評価には，出現しなかったパターンを0点として含める
-end-to-end評価のみを用いた．ADL集合が欠落したmissingと語彙外ラベルを
-含むunknownも0点とし，出現はあるが正解集合を定義できない
-no\_adl\_overlapは，正誤を決められないため分母から除外した．
+\RevisionText{候補が出現しない場合、ADL予測が欠けたmissing、語彙外ラベルを含むunknownは0点とする。出現はあるが正解ADL集合を定められないno\_adl\_overlapは、平均の対象から除く。}
+Strictには、出力形式をそろえる段階で、形式に合わないレコードを除く制約がある。また、形式が正しい空配列でも、生成完了とは認めない。
 
-各runでパターン（系列と時間帯の組）の指標を等重みで平均し，
-さらにrunを等重みで平均して標本標準偏差を算出した．
-具体的には，手法$m$，run $r$が出力した評価単位の集合を$S_{m,r}$，
-そのうち出現はあるが正解ADL集合を定義できない集合を$U_{m,r}$とすると，
-$E_{m,r}=S_{m,r}\setminus U_{m,r}$が分母である．$E_{m,r}$が空でない場合のrun指標は
+まず各実行（run）で、「系列と時間帯の組」ごとの点数を同じ重みで平均する。次にrun間も同じ重みで平均し、標本標準偏差を求める。
+手法$m$のrun $r$が出した評価単位の集合を$S_{m,r}$とする。そのうち、出現はあるが正解ADLを決められない集合を$U_{m,r}$とする。採点対象は、その集合を除いた$E_{m,r}=S_{m,r}\setminus U_{m,r}$である。
+$E_{m,r}$に採点対象がある場合、runごとの値を次の式で求める。
 \[
 \overline{\mathrm{F1}}_{m,r}
 =\frac{1}{|E_{m,r}|}\sum_{p\in E_{m,r}}s(p)
 \]
-であり，$s(p)$は上記の集合F1，または出現なし・定義済み正解に対する予測欠落／語彙外の0点である．
-出現があっても正解未定義の候補は，予測状態にかかわらず$U_{m,r}$へ入る．
-ここでのRecallの分母は各出力候補に対応する正解カテゴリの数であり，住宅内の全行動件数ではない．
-ADLの順序や個々の活動の境界も評価しないため，「生活行動系列候補の解釈整合性」と限定して呼ぶ．
-同じ候補と同じ正解集合に対する比較ではなく，出力候補に条件付いた複合処理の指標である．
+$s(p)$には、集合F1を使う。候補が出現しない場合や、正解が定まっていても予測が欠ける・語彙外になる場合は、0点を使う。
+出現があっても正解ADLを決められない候補は、予測の状態にかかわらず、除外する集合$U_{m,r}$に入れる。
 
-評価3では帯内に評価値があるrunのみからF1を平均し，空の帯を0で補完しない．
+ここでのRecallは、各出力候補に対応する正解カテゴリを、どれだけ予測できたかを表す。住宅内の全行動を何割見つけたか、という意味ではない。
+ADLを実行した順序や、個々の活動の開始・終了時刻も評価しない。そのため、この指標は「生活行動系列候補の解釈整合性」と、範囲を限って呼ぶ。
+両手法で、同じ候補と同じ正解集合を比べているわけではない。各手法が出した候補を対象に、候補選択とADL付与を合わせて測る指標である。
 
-感度分析の主指標は平均F1とした．この評価が支持するのは出力候補と付与ADL集合を合わせた対応であり，
-同時に生成したパターン名の妥当性，根拠文の事実忠実性，利用者にとっての有用性は測定していない．
+\subsection{\RevisionText{合成ログの系列回収指標}}
+\label{sec:synthetic-metrics}
 
+頻度による比較手法は、学習系列から出現頻度の高い上位20候補を選ぶ。
 
-\section{\RevisionText{評価1：代表状態化条件の比較と選定（RQ1）}}
+学習側の対象活動区間から、正解とする代表系列（canonical系列）の集合を定める。抽出した「時間帯と状態系列の組」を重複なく集め、正解集合との完全一致からP/R/F1を求める。
+正解系列は、観測を代表状態に変換した後の候補から選ぶ。元の生活行動テンプレートそのものではない。
+
+補助的に、testの対象活動区間のうち、正解候補集合に属する抽出系列を含む割合（活動区間被覆率）を求める。さらに、testの正解活動の時間範囲でADL macro-F1を計算する。
+
+まず、同じseed内の3回の実行を平均する。その後、3つのseedの平均と標本標準偏差を求める。
+全体の値（overall）では、同じseed内の6条件も、同じ重みで平均する。
+欠けた実行や無効な実行があるseedは、集計から除く規則である。ただし、採用した結果はすべて完了している。
+
+\subsection{\RevisionText{実宅ログの将来再出現指標}}
+\label{sec:recurrence-metrics}
+
+候補の出現は、状態系列が完全一致するかで調べる。日や時間帯の境界をまたぐ一致は数えない。
+主指標は、将来再出現率（Future Recurrence Rate: FRR）である。抽出した「時間帯と系列の組」のうち、testで1回以上現れたものの割合を求める。
+補助指標では、各系列が現れた日数を、評価できるtest日数で割る。その値を系列間で平均したものを、日単位再現率とする。
+各モデルを5回実行する。空出力も抽出数0として数える。ただし、その実行のFRRと日単位再現率は計算できないため、平均と標準偏差から除く。
+
+\section{評価1：代表状態化条件の比較と選定（RQ1）}
 \label{sec:selection}
+
 \label{sec:parameters}
-% RESULT_SLOT: eval7_validation; reselect before updating dependent test results.
-\RevisionText{以降のtest比較に用いる条件を決めるため，まず生成期間とvalidationだけで提案手法の代表状態化条件を選ぶ．}
-この手順は性能の確定値を求める比較ではなく，後続のFull・Strictへ適用する条件を固定するためのものである．
-表\ref{tab:sensitivity}にSolの全28条件中の上位10条件を示す．
-$K=10,h=2$のvalidation F1が$0.783\pm0.068$で最高となり，
-$K=10,h=3$の$0.776\pm0.050$が続いた．
-全条件の平均F1は0.567--0.783に分布した．
-これらは条件選定用の値であり，独立test性能ではない．
-fable5の正式な全28条件評価は確認されておらず，同モデルで感度分析を完了したとは扱わない．
+\RevisionText{Solのvalidation F1の上位10条件を表\ref{tab:sensitivity}に示す。}
+validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
+全条件の平均F1は、0.567--0.783の範囲だった。
 
 \begin{table}[htbp]
-  \caption{\RevisionText{評価1}：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}
+  \caption{評価1：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}
   \label{tab:sensitivity}
   \centering
   \small
@@ -332,28 +259,21 @@ fable5の正式な全28条件評価は確認されておらず，同モデルで
   \end{adjustbox}
 \end{table}
 
+\RevisionText{以降のFull・Strict比較では、選ばれた$K=10,h=2$をSolとfable5に共通して用いる。}
 
-この条件を選定した後，testを見て変更せずFullとStrictの両手法・両モデルへ共用する．
-Solの提案法で選んだ条件であるため，全手法やfable5にとって個別に最適な条件を比較したとはしない．
-この制約の下で同じ表現条件を使い，候補生成・入力形式の差を比較する．
-
-\section{\RevisionText{評価2：STN入力と直接入力の比較結果（RQ2）}}
+\section{評価2：STN入力と直接入力の比較結果（RQ2）}
 \label{sec:rq2-comparison}
+
 \subsection{手法ごとの指示・処理を用いた比較（Full）}
 \label{sec:full}
-\RevisionText{評価2}のFull-pipeline comparison（以下Full）は，STNを用いる提案手法と，
-同じ状態表で写像した時刻順代表状態系列を用いるLLM-onlyの処理系全体の比較である．
-両者を4時間帯に分け，系列と時間帯の組を採点し，手法別プロンプトと後処理を維持する．
-FullはRQ2に対する比較の一つとして，プロンプトや後処理も含む処理系が出力した候補集合の整合性を測る．
-Fullの結果だけからSTN入力表現単独の効果を導かない．
-表\ref{tab:adl-comparison}にFullの結果を示す．
-提案手法とLLM-onlyの平均F1差はSolで0.139，fable5で0.169であった．
-提案手法の平均抽出数は両モデルでLLM-onlyより少なかった．
-候補集合が異なるため，この差は候補選択とADL付与を合わせた整合性の差である．
+
+Fullの結果を、表\ref{tab:adl-comparison}に示す。
+提案手法の平均F1からLLM-onlyの平均F1を引くと、Solは0.139、fable5は0.169だった。
+両モデルとも、提案手法が抽出した候補数の平均は、LLM-onlyより少なかった。
 
 \begin{table}[!tb]
   % RESULT_SLOT: eval6_full; replace only with the same verified track.
-  \caption{\RevisionText{評価2} Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
+  \caption{評価2 Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
   \label{tab:adl-comparison}
   \centering
   \small
@@ -372,36 +292,22 @@ Fullの結果だけからSTN入力表現単独の効果を導かない．
   \end{adjustbox}
 \end{table}
 
-
-この結果から分かるのは，保存条件下で提案パイプラインが，出力した候補について
-より高いADL集合整合性を得たことである．
-件数が少ないことだけを良好な抽出とせず，正解未定義による除外を含む分母と併読する．
-抽出しなかった行動の件数はこの表に含まれないため，抽出の網羅性が改善したとは結論しない．
-
 \subsection{指示・出力処理を共通にした比較（Strict）}
 \label{sec:strict}
-Strict Ablation（以下Strict）は，Fullに残るプロンプトと後処理の違いを統制し，入力表現としてのSTNの寄与を調べる比較である．モデル，入力期間，状態表，時間帯，
-共通プロンプト，5キーJSON形式，正規化・重複除去を揃え，STNと時刻順状態列を切り替える．
-提案手法だけへの遷移確率20\%の候補制約は設けない．
-両手法が全時間帯で完了したrunの共通集合を用い，今回は両モデルとも5組である．
-両比較とも抽出候補は揃えず，候補選択とADL付与を合わせて測るため，
-固定系列へのラベル付与だけの因果効果は分離しない．
-表\ref{tab:adl-strict}にStrictの結果を示す．
-run対応差（提案手法$-$LLM-only）はSolで$0.201\pm0.089$，
-fable5で$0.173\pm0.073$であり，両モデルとも全5組で正だった．
-run番号は共通乱数を意味せず，この差は5組の記述統計である．
-対応run差の探索的95\%信頼区間は，Sol [0.091, 0.312]，fable5 [0.082, 0.264]である．
-これは平均差$\pm t_{0.975,4}s_d/\sqrt{5}$によるStudent-$t$区間であり，
-$s_d$はrun差の標本標準偏差である．差の独立性と近似正規性を仮定する参考値で，
-5 runでは仮定を確証できず，runの対応付けにも依存する．
-同一データ上の生成変動を記述するものであり，住宅・居住者への汎化や未知期間の不確実性を保証しない．
-提案手法の平均抽出数はStrictでもLLM-onlyより少なかった．
-RQ2について，Strictでも，現行実装の下で入力をSTNへ構造化する寄与が示唆された．ただし，
-特定のSTN要素や固定された個々の系列へのラベル付与だけの因果効果は分離しない．
+
+両手法が全時間帯で完了したrunだけを、対応させて比較する。今回は両モデルとも5組を使う。
+Strictの結果を、表\ref{tab:adl-strict}に示す。
+同じrun番号を組にし、提案手法$-$LLM-onlyの差を求めた。その平均と標本標準偏差は、Solで$0.201\pm0.089$、fable5で$0.173\pm0.073$だった。両モデルとも、全5組で差が正だった。
+
+対応させたrunの差から、参考として95\%信頼区間を求めた。Solは[0.091, 0.312]、fable5は[0.082, 0.264]だった。
+この区間は、平均差$\pm t_{0.975,4}s_d/\sqrt{5}$で計算するStudent-$t$区間である。$s_d$は、runごとの差の標本標準偏差を表す。
+計算では、各組の差が独立で、おおむね正規分布に従うと仮定する。ただし5回のrunだけでは、その仮定を十分に確認できない。区間はrunの組み合わせ方にも依存する参考値である。
+
+Strictでも、提案手法の平均抽出数はLLM-onlyより少なかった。
 
 \begin{table}[!tb]
   % RESULT_SLOT: eval6_strict; replace only with the same verified track.
-  \caption{\RevisionText{評価2} Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
+  \caption{評価2 Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
   \label{tab:adl-strict}
   \centering
   \small
@@ -420,32 +326,24 @@ RQ2について，Strictでも，現行実装の下で入力をSTNへ構造化�
   \end{adjustbox}
 \end{table}
 
-
-Strictは，固定系列をSTNあり／なしで分類する実験ではなく，
-表現を切り替えたときに候補集合とそのADL付与がどう変わるかを比較する実験である．
-したがって，観測された改善は入力表現を含む複合処理への支持であり，
-候補選択の改善量と固定候補へのラベル付与の改善量へは分解できない．
-また，STNのグラフ構造，遷移確率，滞在時間のどれが寄与したかは個別に操作していない．
+\RevisionText{保存STNの境界処理と生成時入力には、第\ref{sec:limitations}節で述べる未解決事項がある。ここでの結果は保存条件下の観測として扱う。}
 
 \section{評価3：候補の相対頻度と整合性の関係（RQ2）}
 \label{sec:frequency}
-% RESULT_SLOT: eval8_tertile; source statistics_20261007/table_eval8_frequency_final.csv.
-条件選定とtest比較の後に，出力した候補のどの層でADL集合整合性が高いかを診断する．
-評価3はFullのパターン別test指標を利用する．
-各ID自身の出現を開始・終了時刻，時間帯，系列で一意化し，
-同じ物理出現が複数IDに属する場合は辞書順最小のIDへ帰属させる．
-モデル・手法・runごとに出現数の昇順へ並べ，件数がほぼ等しい
-Low，Middle，Highの3帯へ分割する（within-method frequency stratification）．
-同数は安定したID順で分け，余りをLowから順に割り当てる．
-したがって，各帯は手法間で同じ絶対頻度範囲を表さない．
 
-保存された出現数は全220日の状態系列に由来し，ADL集合指標はDay 155--220のtestに由来する．
-これは全期間頻度による事後的な層別分析であり，test期間だけの頻度分析や，
-将来の性能を予測する候補選択規則ではない．
-表\ref{tab:frequency}に各帯のF1，抽出数，実際の出現数範囲を示す．
-各モデル・手法内ではLowからHighへ平均F1が高くなり，提案手法は各帯でLLM-onlyを上回った．
-ただし，例えばSolのLowはLLM-onlyが1--40回，提案手法が0--544回であり，
-同じ絶対頻度で調整した優位性は示していない．
+\RevisionText{Fullの出力候補を相対頻度で分け、どの層でtestのADL集合整合性が高いかを調べる。}
+
+各IDの出現は、開始・終了時刻、時間帯、系列の組で重複を除く。同じ実際の出現が複数IDに対応する場合は、辞書順で最初のIDに割り当てる。
+モデル・手法・runごとに、候補を出現回数の少ない順に並べる。件数がほぼ同じになるよう、Low、Middle、Highの3帯に分ける。この分け方を、手法内の相対頻度による層別化と呼ぶ。
+同じ出現回数の候補は、一定のID順で分ける。三等分した余りは、Lowから順に割り当てる。
+したがって、同じ帯名でも、手法が違えば出現回数の範囲は違う。同じ絶対頻度にそろえた帯ではない。
+
+出現回数は、全220日の状態系列から求めた保存値を使う。ADL集合の指標は、Day 155--220のtestから求める。
+評価3では、その頻度帯に評価値があるrunだけでF1を平均する。候補がない空の帯を、0点として補わない。
+
+各帯のF1、抽出数、実際の出現回数の範囲を、表\ref{tab:frequency}に示す。
+各モデル・各手法の中では、LowからHighになるほど平均F1が高かった。また提案手法は、各帯でLLM-onlyを上回った。
+ただし、例えばSolのLowの出現回数は、LLM-onlyで1--40回、提案手法で0--544回だった。同じ出現回数にそろえても提案法が優れる、と示した結果ではない。
 
 \begin{table}[!tb]
   \caption{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}
@@ -479,19 +377,14 @@ Low，Middle，Highの3帯へ分割する（within-method frequency stratificati
 
 \section{評価4：合成ログでの正解系列の回収（RQ3(a)）}
 \label{sec:robustness}
+
 \label{sec:hestia}
-% RESULT_SLOT: eval9_controlled_synthetic; keep duration and seed aggregation.
-Hestiaでは，ADL集合の対応が高いことと正解状態系列を回収できることを分けて調べる．
-住宅構造・行動揺らぎを制御した合成環境での系列回収診断として位置付ける．
-住宅構造・行動揺らぎ・学習期間を制御した系列回収の診断であり，
-実住宅全般でのADL認識精度やStrictの入力表現効果を再検証したものではない．
-表\ref{tab:hestia}上段は共通期間感度実験の14日学習・7日testを示す．
-両モデルともcorridor/baseでは系列F1が頻度法を上回ったが，
-残る5条件では下回った．compact/baseではfable5の系列F1が0である一方，
-活動区間被覆率は0.556だった．完全一致するcanonical系列を回収することと，
-その活動内にある別の正解候補系列を抽出することは異なる．
-14日条件では，状態Otherのtest滞在時間をtest全体の時間で割った割合は，
-住宅・行動条件ごとの平均で0.205--0.745であり，両モデルの保存集計で一致した．
+表\ref{tab:hestia}の上段には、共通の期間比較のうち、14日学習・7日testの結果を示す。
+corridor/baseでは、両モデルの系列F1が頻度法より高かった。しかし、残る5条件では頻度法より低かった。
+compact/baseでは、fable5の系列F1は0だったが、活動区間被覆率は0.556だった。
+正解として選んだcanonical系列との完全一致と、その活動区間にある別の正解候補系列の抽出は、同じではない。そのため、系列F1と被覆率は違う結果になり得る。
+
+14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への写像で表現されない時間が、条件によって異なる。
 
 \begin{table}[!tb]
   \caption{評価4：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}
@@ -521,28 +414,21 @@ Hestiaでは，ADL集合の対応が高いことと正解状態系列を回収�
   \end{adjustbox}
 \end{table}
 
-表\ref{tab:hestia-duration}下段に6条件の期間別overallを示す．
-提案手法の系列F1はSolでは7日，fable5では14日で最大となり，
-28日へ延ばしても単調には改善しなかった．
-全期間で頻度法の系列F1が両モデルより高かった．
-一方，fable5の活動区間被覆率は全期間でSolを上回った．
-14日のADL macro-F1はSol 0.195，fable5 0.197で近く，
-系列F1や活動区間被覆率の差をそのまま意味解釈精度の差とはみなせない．
-学習期間ごとに状態表とcanonical正解が変わる点にも注意が必要である．
+表\ref{tab:hestia-duration}の下段には、6条件をまとめたoverallを、学習期間ごとに示す。
+提案手法の系列F1は、Solでは7日、fable5では14日の学習で最も高かった。28日まで延ばしても、長いほどよくなるわけではなかった。
+比べたすべての学習期間で、頻度法の系列F1は両モデルより高かった。
+一方、活動区間被覆率は、すべての学習期間でfable5がSolより高かった。
+
+14日条件のADL macro-F1は、Solが0.195、fable5が0.197で近かった。系列F1や被覆率の差を、そのまま意味解釈の正しさの差とは扱えない。
+\RevisionText{学習期間によって、代表状態表とcanonical正解系列も変わる。}
 
 \section{評価5：同一実宅での将来再出現（RQ3(b)）}
 \label{sec:home}
-% RESULT_SLOT: eval10_temporal_recurrence; revisit K/h dependency after Eval7.
-SwitchBotはreal-home temporal recurrence evaluationとして位置付ける．
-ここでは同じ住宅の過去から得た候補が将来にも出現するかを調べ，
-別住宅への汎化や，完全なADL正解注釈に基づく認識精度とは区別する．
-表\ref{tab:home-recurrence}に実宅testの結果を示す．
-fable5の抽出数とFRRはSolより高かった．
-Solはrun 1で空出力，run 2--4では各1件を抽出したがtestで再出現せず，
-run 5の2件中1件だけが再出現した．
-FRRと日単位再現率のSol平均は4 runに対する値であり，
-抽出数の5 run平均とは分母が異なる．
-この差をADL解釈能力の差と直接結び付けることはできない．
+
+実宅のtest結果を、表\ref{tab:home-recurrence}に示す。
+fable5はSolより、抽出数も将来再出現率（FRR）も高かった。
+Solのrun 1は空出力だった。run 2--4は各1件を抽出したが、testでは再出現しなかった。run 5で抽出した2件のうち、1件だけが再出現した。
+SolのFRRと日単位再現率は、空出力を除く4回のrunから平均した。抽出数は5回のrunを平均しており、平均に使う件数が違う。
 
 \begin{table}[!tb]
   \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}
@@ -562,10 +448,7 @@ FRRと日単位再現率のSol平均は4 runに対する値であり，
   \end{adjustbox}
 \end{table}
 
-
 \paragraph{別条件の補助的な品質診断}
-補助評価6の比較手法・操作的定義・結果は付録\ref{app:quality}へまとめる．
-ADL支持の率でルール法，有用数で遷移確率法が提案手法を上回り，
-提案手法の断片化は比較可能対がないためN/Aである．
-この結果は，STNとLLMを用いるだけで出力集合のあらゆる品質が改善するとは限らないことを示す補助診断である．
-生成期間とADL対応付けの方法が異なるため，Full・Strictの追加の優越性証拠としては用いない．
+
+\RevisionText{別の生成条件で行った補助評価6の定義・比較手法・全結果は、付録\ref{app:quality}に示す。}
+ADL注釈と対応する候補の割合ではルール法が、有用な候補の件数では遷移確率法が、提案手法を上回った。提案手法の断片化率は、比較できる系列の組がないため、N/Aである。
