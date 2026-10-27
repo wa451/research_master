@@ -163,11 +163,11 @@
 \begin{itemize}
   \item 長期のスマートホームログから生活行動を読み取るには、繰り返し現れるセンサ状態の並びと、生活上の意味を結び付ける必要がある。本研究では、その並びを「状態系列の候補」として扱う。
 
-  \item 代表的なセンサ状態について、反応中のセンサ、滞在時間、隣の状態への移り方をまとめる。この情報を時間帯別の状態遷移ネットワーク（STN）にし、大規模言語モデル（LLM）に渡す。LLMは系列候補を選び、日常生活動作を表すADLラベルの集合と、その根拠を付ける。
+  \item \RevisionText{代表ベクトル上の活性センサ、1日当たり累積滞在時間、隣接遷移の確率を時間帯別STNにまとめた「属性付き遷移要約」を提案する。長期ログを調べるための候補提示に向け、大規模言語モデル（LLM）に系列候補の選択とADL集合・根拠の付与を担わせる。}
 
   \item CASAS Arubaでは、生成・条件選定・testの期間を分けた。GPT-5.6 SolとClaude Fable 5（fable5）で、STN入力と時刻順系列の直接入力（LLM-only）を比べた。手法ごとの指示・処理を含める比較をFull、指示文や出力処理を共通にする比較をStrictと呼ぶ。
 
-  \item 主に調べるのは、出力した候補と、活動注釈から求めた正解ADL集合との対応のよさである。候補がログに現れるかも含めて、候補の選び方とADLの付け方を合わせて評価する。
+  \item \RevisionText{主要指標は、同じ状態系列・時間帯の複数出現をまとめ、活動注釈から定めた正解ADL集合との対応を測る。候補が現れるかも含め、候補選択とADL付与を合わせて評価する。}
 
   \item Fullでは、平均ADL集合F1の改善幅はSolで0.139、fable5で0.169だった。これは提案手法のF1からLLM-onlyのF1を引いた値である。
 
@@ -200,7 +200,7 @@
 \chapter{はじめに}
 \label{sec:introduction}
 \begin{itemize}
-  \item スマートホームで生活を支援するには、センサの反応を検出するだけでなく、繰り返す状態変化がどの生活行動に関係するかを理解する必要がある。
+  \item \RevisionText{長期のスマートホームログを調べる際には、繰り返すセンサ状態の変化が、どの生活行動に関係するかを把握する必要がある。}
 
   \item 長期ログには、生活行動が繰り返されたために現れる反復もあれば、機器の反応や状態のまとめ方によって生じる反復もある。
 
@@ -211,7 +211,7 @@
 \end{itemize}
 
 \begin{itemize}
-  \item 本研究の目的は、長期ログから生活行動に関係する状態の並びを候補として抽出し、それぞれにADLカテゴリと説明の根拠を付ける仕組みを作ることである。
+  \item \RevisionText{本研究の目的は、長期スマートホームログを調べる分析者に向けて、生活行動に関係する代表状態の系列候補と、そのADLカテゴリ・解釈根拠を提示する枠組みを構築することである。候補一覧は、ログのどの状態変化を生活行動と関連付けて調べるかの手掛かりとなることを想定する。}
 
   \item 本稿の「生活行動系列候補」は、代表的なセンサ状態を順に並べた系列に対する、生活行動の解釈候補を指す。
 
@@ -222,20 +222,20 @@
 \end{itemize}
 
 \begin{itemize}
-  \item LLMは、センサの組合せや時間帯を、生活行動の言葉と結び付けられる。ただし、長い時刻順ログから反復と意味を同時に読み取る必要があり、入力に根拠のない解釈を生成する場合もある。
+  \item \RevisionText{状態の集計と写像は決められた手順で行う。センサの設置場所・機器・時間帯から活動としての意味を推測し、候補を選んでADL集合と根拠を付ける役割をLLMに担わせる。}
 
-  \item そこで、反応中のセンサ、滞在時間、隣接する状態への遷移確率を、時間帯別の状態遷移ネットワーク（State Transition Network: STN）にまとめる。LLMはこの要約から候補を選び、ADL集合と根拠を付ける。
+  \item \RevisionText{本研究では、代表ベクトル上の活性センサ、1日当たり累積滞在時間、隣接遷移の確率を時間帯別の状態遷移ネットワーク（State Transition Network: STN）にまとめる。これを「属性付き遷移要約」と呼ぶ。状態IDにセンサの設置場所・機器の情報を結び付け、どの状態からどこへ移りやすいかを明示することで、反復する状態変化と生活上の意味を対応付けるための入力を構成する。}
 
-  \item STNには、どの状態の次にどの状態が繰り返し現れるかを示す。ただし、各出現の日時や、さらに長い状態の並びの順序までは保存しない。
+  \item \RevisionText{STNは隣接する状態の関係をまとめる。その代わり、個々の出現日時や、さらに長い状態の並びの履歴は残さない。}
 
-  \item このように情報をまとめることで、生活行動の解釈を助けられるかを調べる。また、生成した候補が実際のログや将来の観測にどこまで対応するかも調べる。
+  \item \RevisionText{設計仮説は、属性付き遷移要約を渡す方が、時刻順の状態列を渡す場合より、出力候補と活動注釈の対応を得やすいというものである。ADL集合整合性で主に調べ、正解系列回収と将来再出現も別に確かめる。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item 主要評価では、LLMが候補に付けたADL集合と、正解ADL集合を比べる。正解は、その候補が後の期間に現れた区間と、そこに付いた活動注釈から求める。
+  \item \RevisionText{主要評価では、同じ状態系列・時間帯に属する複数の出現をまとめ、活動注釈との重複時間から正解ADL集合を作る。LLMが候補に付けた集合と比べ、候補選択とADL付与を合わせて評価する。}
 
-  \item この指標は、候補の選択とADL付与を合わせた評価である。出力されなかった生活行動の見逃しや、名称・根拠文の正しさまでは測れない。
+  \item \RevisionText{正解集合に複数のADLが入っても、それらが一回の出現で共起したことや、実行した順序は示さない。未抽出の行動の見逃し、名称・根拠文の正しさ、分析支援としての有用性も別に評価する。}
 
   \item 代表状態化条件を決め、その条件で入力方法を比べ、正解系列の回収と将来の再出現を調べるため、次の三つの研究上の問い（RQ）を設定する。
 
@@ -268,6 +268,9 @@
   \item 候補とADL注釈の重なりや、系列の構造上の重複は、補助的な品質診断で調べる。候補を作る条件が主要比較と異なるため、詳細は付録\ref{app:quality}に示す。
 
   \item 根拠文の人手評価は、まだ終わっていない。そのため、説明品質が高いかどうかを、RQに対する実証結果としては使わない。
+  \item
+\RevisionText{候補を生成する入力には正解ADL注釈を含めない。Arubaでは、生成後の候補をvalidationの注釈と照合して代表状態化条件を選び、testの注釈で評価する。}
+
 
 \end{itemize}
 
@@ -277,11 +280,11 @@
 \end{itemize}
 
 \begin{itemize}
-  \item \textbf{候補を選び、生活行動の意味を付けるための入力構成}：代表状態のセンサ構成・滞在時間・隣接遷移をSTNにまとめ、LLMへ渡す仕組みを示した。LLMは候補を選び、ADL集合と根拠を生成する。
+  \item \RevisionText{\textbf{活動解釈へ接続する属性付き遷移要約の設計}：代表状態の特徴と隣接遷移を時間帯別にまとめ、LLMが系列候補・ADL集合・根拠を生成するための入力構成を示した。}
 
-  \item \textbf{処理全体と入力の表し方を分けた比較}：生成・条件選定・testの期間を分け、同じモデルでFullとStrictを比較した。保存結果では両モデルでADL集合の対応が改善した。ただし、候補へのラベル付与だけの効果を取り出した結果ではない。
+  \item \RevisionText{\textbf{時刻順入力を対照とした設計仮説の検証}：生成・条件選定・testを分け、同じモデルで、手法固有の処理を含むFullと共通指示下のStrictを比較した。Strictでは、属性付き遷移要約と時刻順状態列という情報構成の違いを調べた。}
 
-  \item \textbf{ADLの対応と、実際の系列への対応を分けた整理}：条件や頻度との関係、合成環境の正解系列の回収、実宅の将来再出現を別々に調べた。ADL集合の対応が改善しても、正解系列や生活行動全体の検出まで改善したとは言えないことを示した。
+  \item \RevisionText{\textbf{候補生成の適用範囲の検討}：出力候補の活動カテゴリとの対応に加え、定義済み系列の回収と同一住宅での将来再出現を調べた。異なる観点の結果を用いて、入力設計を評価できる範囲と残る課題を整理した。}
 
 \end{itemize}
 
@@ -335,7 +338,7 @@
 
   \item 本研究では、先に活動分類器を学習させる方法を取らない。二値のセンサ状態から代表状態とSTNを作り、LLMが系列候補にADL集合を付ける。
 
-  \item 活動注釈は、LLMの解釈を照合するために使う。本稿のADL集合の対応のよさは、時刻ごとに活動を正しく認識できる割合とは違う。
+  \item \RevisionText{注釈ADLは生成入力には使わず、生成後の条件選定と解釈の照合に用いる。本稿の集合整合性は、選択した系列に対応するカテゴリを測る。}
 
 \end{itemize}
 
@@ -387,13 +390,29 @@
 
   \item これらの先行研究があるため、LLMを使うことや説明を生成すること自体を、本研究だけの貢献とはしない。
 
-  \item 本研究は、長期ログを時間帯別の状態遷移構造にまとめてLLMへ渡す。同じ状態を時刻順に直接渡す方法と比べ、入力の表し方による違いを調べる。
+  \item \RevisionText{本研究は、長期センサ履歴を属性付き遷移要約としてLLMへ渡し、同じ代表状態を時刻順に渡す方法との違いを調べる。}
 
   \item 生成した根拠を、入力と照らし合わせられる構成を示す。ただし、説明が人にとって理解しやすいか、入力に忠実かは、まだ評価していない。
 
 \end{itemize}
 
 \section{本研究の課題と比較対象の位置付け}
+\begin{table}[tb]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{近接研究と本研究の入力・出力・目的の違い}}
+\label{tab:related-task}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.15\linewidth}XXX@{}}
+\toprule
+対象 & 主な入力 & 主な出力 & 目的\\
+\midrule
+ADM & センサイベントの系列 & 反復する活動パターンと認識結果 & 活動の発見・追跡\\
+TDOST／GNN-XAR & 意味情報を含むセンサ記述／時間窓のグラフ & 活動分類結果 & 認識・住宅間転用／分類と説明\\
+ADL-LLM & 時間窓内のセンサ活性区間の記述 & 定義済み活動集合から一つのADL & 窓ごとの活動認識\\
+本研究 & 長期状態履歴の属性付き遷移要約 & 状態系列候補・ADL集合・根拠 & ログ分析のための候補抽出と解釈\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \begin{itemize}
   \item 主な比較には、同じLLMを使うFullとStrict Ablationを用いる。頻度・支持度・遷移確率による抽出は、候補の品質を補足的に比べるために使う。
 
@@ -402,7 +421,7 @@
 \end{itemize}
 
 \begin{itemize}
-  \item 先行研究には、頻出・高効用の構造や活動を発見するもの、文章やグラフでセンサ情報を表して活動を分類するもの、習慣を求めてサービスを推薦・制御するもの、説明を生成・評価するものがある。
+  \item \RevisionText{表\ref{tab:related-task}に、近接研究との入力・出力・目的の違いを整理する。窓ごとに一つの活動を分類する方法に対し、本研究は、複数の出現を持ち得る状態系列とADL集合を候補として出す。}
 
   \item 本研究は、活動分類器の出力を先に用意せず、センサ状態の反復からADLの解釈候補につなげる。そのために、LLMへ情報をどう渡すかを設計する。
 
@@ -415,9 +434,9 @@
 \end{itemize}
 
 \begin{itemize}
-  \item STN、LLM、説明生成という各要素を、初めて使ったことが本研究の新しさだとは主張しない。
+  \item \RevisionText{独自性の中心は、長期履歴から解釈候補を作るために、代表状態の特徴、累積滞在時間、隣接遷移を一つの入力に構成する点にある。場所・機器の意味と遷移の相対比率を、同じ状態IDで結び付ける。}
 
-  \item 本研究では、この組合せで得た候補とADL集合の対応を調べる。同じモデルへの時刻順入力との差を、処理全体のFullと、条件をそろえたStrictに分けて確かめる点を貢献とする。
+  \item \RevisionText{この入力設計を、同じモデルへの時刻順入力と比較する。Strictで調べるのは、共通の代表状態表と指示の下での情報構成の違いである。各属性の単独効果や、分析者に役立つことまで実証したとはしない。}
 
   \item 本稿のLLM-onlyは、代表状態表などを共有して入力の表し方を比較するための対照である。ADL-LLMやイベントに基づく活動認識法を再実装したものではない。これらの先行研究との同条件比較は、第\ref{sec:future-selection}節の追加評価に含める。
 
@@ -434,12 +453,12 @@
 \chapter{提案手法}
 
 \begin{itemize}
-  \item \RevisionText{本手法では、センサ状態と隣接する遷移を時間帯別STNにまとめ、LLMが系列候補、ADL集合、根拠を一つの出力として生成する。}
+  \item 本手法では、センサ状態と隣接する遷移を時間帯別STNにまとめ、LLMが系列候補、ADL集合、根拠を一つの出力として生成する。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{STNは隣接する2状態の遷移を集計するため、長い系列候補の出現は元の状態時系列と照合する。具体例を第\ref{sec:sequence-observation}節で述べる。}
+  \item STNは隣接する2状態の遷移を集計するため、長い系列候補の出現は元の状態時系列と照合する。具体例を第\ref{sec:sequence-observation}節で述べる。
 
 \end{itemize}
 
@@ -460,7 +479,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5c
 \node[box,right=of pre] (binary) {全センサの$0/1$ベクトル\\同じ状態の連続を圧縮};
 \node[box,right=of binary] (rep) {共通の代表状態表へ写像\\代表状態数$K$・距離$h$};
 \node[box,below=of rep] (band) {時間帯ごとのSTN\\状態・遷移確率を集計};
-\node[box,left=of band] (input) {LLMへの入力\\センサ・滞在時間・遷移};
+\node[box,left=of band] (input) {LLMへの入力\\\textcolor{revisiongreen}{代表特徴・累積時間・遷移}};
 \node[box,left=of input] (llm) {時間帯ごとに別の要求\\系列・ADL・根拠を生成};
 \node[box,left=of llm] (out) {同じ状態系列をまとめる\\時間帯ごとの解釈は保持};
 \draw[flow] (sensor)--(pre);\draw[flow] (pre)--(binary);\draw[flow] (binary)--(rep);
@@ -473,7 +492,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5c
 \section{データの前処理}
 
 \begin{itemize}
-  \item \RevisionText{本手法は、まず単身住宅を対象に検証する。複数人が住む家では、異なる人のセンサ反応が重なり、誰の行動による変化かを分ける必要が生じるためである。}
+  \item 本手法は、まず単身住宅を対象に検証する。複数人が住む家では、異なる人のセンサ反応が重なり、誰の行動による変化かを分ける必要が生じるためである。
 
 \end{itemize}
 
@@ -518,7 +537,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{figure}
 
 \begin{itemize}
-  \item \RevisionText{Arubaでは34個の物理センサを別々の列で表す。内訳はM001--M031の31個と、D001・D002・D004の3個である。例えば寝室のM001は\texttt{Bedroom\_M001}とし、設置場所とセンサIDが分かる名前を付ける。}
+  \item Arubaでは34個の物理センサを別々の列で表す。内訳はM001--M031の31個と、D001・D002・D004の3個である。例えば寝室のM001は\texttt{Bedroom\_M001}とし、設置場所とセンサIDが分かる名前を付ける。
 
 \end{itemize}
 
@@ -538,7 +557,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{前処理は、\textbf{1秒刻みの状態を作る、平滑化する、同じ状態の連続を圧縮する}、という順で行う。ArubaとSwitchBotでは、圧縮前の各センサ列について、現在と1、2、3、4秒前の計5サンプルの最大値を使う。この5点に一つでも$1$があれば現在の値を$1$とし、短いOFFによる細かな状態変化を抑える。}
+  \item 前処理は、\textbf{1秒刻みの状態を作る、平滑化する、同じ状態の連続を圧縮する}、という順で行う。ArubaとSwitchBotでは、圧縮前の各センサ列について、現在と1、2、3、4秒前の計5サンプルの最大値を使う。この5点に一つでも$1$があれば現在の値を$1$とし、短いOFFによる細かな状態変化を抑える。
 
 \end{itemize}
 
@@ -575,12 +594,12 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{最小ハミング距離が同じ代表状態が複数ある場合は、代表状態表の上の行にあるものを選ぶ。例えば、状態3と状態7への距離がどちらも1なら、状態3を選ぶ。}
+  \item 最小ハミング距離が同じ代表状態が複数ある場合は、代表状態表の上の行にあるものを選ぶ。例えば、状態3と状態7への距離がどちらも1なら、状態3を選ぶ。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{代表状態表とSTNは学習期間のデータだけから作る。評価期間には、同じ代表状態表を固定して使う。実験ごとの$K,h$と学習期間は、第\ref{sec:datasets}節に示す。}
+  \item 代表状態表とSTNは学習期間のデータだけから作る。評価期間には、同じ代表状態表を固定して使う。実験ごとの$K,h$と学習期間は、第\ref{sec:datasets}節に示す。
 
 \end{itemize}
 
@@ -595,19 +614,25 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{itemize}
 
 \begin{itemize}
-  \item センサ列の定義と代表状態表は、全時間帯で共通にする。同じ状態IDは、朝でも夜でも同じセンサの組合せを指す。時間帯によって分けるのは、状態間の遷移の集計とLLMへの入力である。
+  \item \RevisionText{センサ列の定義と代表状態表は、全時間帯で共通にする。同じ状態IDは、朝でも夜でも同じ代表ベクトルを指す。時間帯によって分けるのは、状態間の遷移の集計とLLMへの入力である。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{写像後に同じ状態が連続する部分をまとめ、時間帯$m$で状態$i$の次に$j$が現れた回数を$N_m(i,j)$とする。遷移確率を$p_m(j\mid i)=N_m(i,j)/\sum_v N_m(i,v)$とし、代表状態をノード、遷移確率を重みとする有向エッジでSTNを表す。集計時の境界処理の制約は、第\ref{sec:limitations}節で述べる。}
+  \item 写像後に同じ状態が連続する部分をまとめ、時間帯$m$で状態$i$の次に$j$が現れた回数を$N_m(i,j)$とする。遷移確率を$p_m(j\mid i)=N_m(i,j)/\sum_v N_m(i,v)$とし、代表状態をノード、遷移確率を重みとする有向エッジでSTNを表す。集計時の境界処理の制約は、第\ref{sec:limitations}節で述べる。
 
 \end{itemize}
 
 \begin{itemize}
-  \item 各ノードには、反応中のセンサと、1日当たりの平均滞在時間を記録する。
+  \item \RevisionText{各ノードの活性センサは、代表ベクトルで値が1のセンサである。距離閾値内の別のベクトルも同じ状態IDへ割り当てるため、個々の出現の観測値が代表ベクトルと全て一致するとは限らない。例えば、代表ベクトルが$(1,1,0)$でも、$h\geq1$なら観測値$(1,0,0)$が同じIDに写像される場合がある。状態Otherには特定の代表ベクトルがなく、活性センサの空欄を「全センサがOFF」とは解釈しない。}
+  \item
+\RevisionText{時間の属性には、集計されたその状態の滞在秒数を、その時間帯のデータを持つ日数と60で割った「1日当たり累積滞在時間（分）」を用いる。一日に1分の滞在が60回ある場合と、60分の滞在が1回ある場合は、ともに60分となる。この値は状態に割り当てられた時間の総量を表し、一回の活動の継続時間は表さない。}
 
-  \item \RevisionText{ノードとエッジの情報をJSON形式にまとめてLLMへ渡す。各情報を使った解釈の例を第\ref{sec:worked-example}節に示す。}
+  \item
+\RevisionText{遷移確率は、状態$i$から出る遷移のうち$j$へ向かう割合である。例えば、1回中1回と100回中100回はいずれも確率1となるため、確率の高さから出現回数の多さは決まらない。LLMへ渡すエッジ属性はこの確率であり、対応する遷移回数は含めない。}
+
+
+  \item ノードとエッジの情報をJSON形式にまとめてLLMへ渡す。各情報を使った解釈の例を第\ref{sec:worked-example}節に示す。
 
 \end{itemize}
 
@@ -615,7 +640,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \label{sec:llm-extraction}
 
 \begin{itemize}
-  \item \RevisionText{Fullでは、センサの組合せ、滞在時間、遷移確率、時間帯を根拠に、次の指示に従って候補を考えさせる。}
+  \item \RevisionText{Fullでは、代表ベクトル上の活性センサ、1日当たり累積滞在時間、遷移確率、時間帯を根拠に、次の指示に従って候補を考えさせる。}
 
 \end{itemize}
 
@@ -626,7 +651,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
   \item \textbf{機械的な反復を除く}：同じ状態への遷移だけの系列や、$A\!\rightarrow\!B\!\rightarrow\!A\!\rightarrow\!B$のような単純な交互反復を除く。ただし、$B$がトイレ・浴室・玄関・キッチンなどの明確な目的地である$A\!\rightarrow\!B\!\rightarrow\!A$は、生活行動として説明できる場合に限って認める。
 
-  \item \textbf{生活上の意味と根拠を確かめる}：センサの組合せ、滞在時間、遷移確率、時間帯のどれからも生活行動として説明できない系列を除く。反応中のセンサがない状態は、それだけで意味を決めず、前後の具体的な状態と合わせて解釈する。
+  \item \RevisionText{\textbf{生活上の意味と根拠を確かめる}：代表ベクトル上の活性センサ、1日当たり累積滞在時間、遷移確率、時間帯のどれからも生活行動として説明できない系列を除く。代表ベクトルの全成分が0の状態は、それだけで意味を決めず、前後の具体的な状態と合わせて解釈する。}
 
 \end{itemize}
 
@@ -636,22 +661,22 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{根拠文には、入力のセンサ状態、滞在時間、遷移確率、時間帯のどの情報を使ったかを書かせる。}
+  \item \RevisionText{根拠文には、入力の代表状態の特徴、1日当たり累積滞在時間、遷移確率、時間帯のどの情報を使ったかを書かせる。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{時間帯ごとに、共通の指示文とその時間帯のSTNを一組として、別々に要求を送る。別の時間帯の回答は会話履歴へ含めず、それぞれの入力から候補を生成させる。}
+  \item 時間帯ごとに、共通の指示文とその時間帯のSTNを一組として、別々に要求を送る。別の時間帯の回答は会話履歴へ含めず、それぞれの入力から候補を生成させる。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{同じ状態系列が複数の時間帯から得られた場合は、系列を一度だけ記録し、時間帯別の名前・ADL集合・根拠をその下に並べる。例えば、朝と昼の両方で$7\rightarrow3\rightarrow9\rightarrow1$が得られれば、一つの系列に朝と昼の解釈を別々に保持する。}
+  \item 同じ状態系列が複数の時間帯から得られた場合は、系列を一度だけ記録し、時間帯別の名前・ADL集合・根拠をその下に並べる。例えば、朝と昼の両方で$7\rightarrow3\rightarrow9\rightarrow1$が得られれば、一つの系列に朝と昼の解釈を別々に保持する。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{本稿でいう解釈可能性は、LLMが系列の選択理由として生成した説明を、入力のセンサ状態や遷移確率と並べて確認できることである。読者は、どの観測情報を根拠として挙げたかを読み取れる。}
+  \item \RevisionText{本稿でいう解釈可能性は、LLMが系列の選択理由として生成した説明を、入力の代表状態の特徴や遷移確率と並べて確認できることである。読者は、どの入力情報を根拠として挙げたかを読み取れる。}
 
 \end{itemize}
 
@@ -659,7 +684,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \label{sec:worked-example}
 
 \begin{itemize}
-  \item \RevisionText{CASAS Arubaの生成用14日間、$K=10,h=2$の実験で保存された代表状態表・STN・LLM回答を使い、センサの記録から解釈までの流れを図\ref{fig:worked-flow}に示す。保存ファイルの所在は付録\ref{app:reproducibility}に記載する。}
+  \item CASAS Arubaの生成用14日間、$K=10,h=2$の実験で保存された代表状態表・STN・LLM回答を使い、センサの記録から解釈までの流れを図\ref{fig:worked-flow}に示す。保存ファイルの所在は付録\ref{app:reproducibility}に記載する。
 
   \item 前処理の説明には、キッチンの二つのセンサだけが反応する仮想のイベント列を使う。図\ref{fig:worked-flow}の上半分で、この説明用の記録がどの状態系列に変わるかを示す。
 
@@ -690,7 +715,8 @@ M019 & 1 & 1 & 0 & 0\\
 平滑化の窓にONが残るため、20秒のOFFは24秒から現れる。};
 \node[panel,below=of states] (network) {\textbf{(3) LLMに渡すSTNの情報（Arubaの14日集計）}\\[4pt]
 $\underbrace{7}_{\text{M019のみ}}\xrightarrow{\ 38.7\%\ }\underbrace{3}_{\text{M015とM019}}\xrightarrow{\ 28.4\%\ }\underbrace{9}_{\text{M015のみ}}\xrightarrow{\ 44.3\%\ }\underbrace{1}_{\text{反応なし}}$\\[4pt]
-各状態のセンサ情報と、遷移確率、時間帯Morningを提示する。};
+\textcolor{revisiongreen}{センサ情報は代表ベクトルの特徴。近い観測値も同じIDへ写像する。}\\
+遷移確率と時間帯Morningを提示する。};
 \node[panel,below=of network] (answer) {\textbf{(4) 保存されたLLMの回答}\\[3pt]
 名前：キッチン内での朝食準備と退出\\
 ADL：Meal\\
@@ -705,7 +731,7 @@ ADL：Meal\\
 \clearpage
 
 \begin{itemize}
-  \item \RevisionText{表\ref{tab:worked-vector}に、説明用イベントを平滑化した後のセンサ状態と代表状態IDの対応を示す。変化するM015・M019の2列を表示し、残り32列は全て$0$とする。}
+  \item 表\ref{tab:worked-vector}に、説明用イベントを平滑化した後のセンサ状態と代表状態IDの対応を示す。変化するM015・M019の2列を表示し、残り32列は全て$0$とする。
 
 \end{itemize}
 
@@ -731,7 +757,7 @@ ADL：Meal\\
 \end{table}
 
 \begin{itemize}
-  \item \RevisionText{最初のON以降の圧縮済み系列は、$7\rightarrow3\rightarrow9\rightarrow1$となる。}
+  \item 最初のON以降の圧縮済み系列は、$7\rightarrow3\rightarrow9\rightarrow1$となる。
 
 \end{itemize}
 
@@ -741,7 +767,7 @@ ADL：Meal\\
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{この系列について保存されたMorningの回答を表\ref{tab:llm-output-example}に示す。LLMはキッチン内の移動を伴う朝食準備と、その後の退出として解釈し、ADLにMealを付けている。}
+  \item この系列について保存されたMorningの回答を表\ref{tab:llm-output-example}に示す。LLMはキッチン内の移動を伴う朝食準備と、その後の退出として解釈し、ADLにMealを付けている。
 
 \end{itemize}
 
@@ -764,6 +790,9 @@ ADL系列ラベル & [Meal]\\
 
 \begin{itemize}
   \item 同じ系列のDaytimeの保存出力には、「キッチンでの食事準備と作業終了」という名前と、ADLのMealが付いている。朝と昼の回答は同じ系列の下に別々に残るため、時間帯による名前や根拠の違いを失わずに整理できる。
+  \item
+\RevisionText{ここでは、イベント記録が観測、代表状態への写像とSTNがその近似・集計、名前・ADL・根拠文がLLMの推測に当たる。表中の「短時間」もLLMが生成した表現であり、入力の1日当たり累積滞在時間だけで、一回の短い滞在が確認できるわけではない。朝食準備という解釈の正しさは、センサ位置と遷移だけで確定せず、活動注釈などとの照合を要する。}
+
 
 \end{itemize}
 
@@ -778,7 +807,7 @@ ADL系列ラベル & [Meal]\\
 \label{sec:protocol}
 
 \begin{itemize}
-  \item \RevisionText{本章では、表\ref{tab:rq-evaluation-map}に示す評価1～5の順に結果を述べる。先にデータセットと条件、比較方法と採点規則を定める。補助評価6の品質診断は付録\ref{app:quality}に示す。}
+  \item 本章では、表\ref{tab:rq-evaluation-map}に示す評価1～5の順に結果を述べる。先にデータセットと条件、比較方法と採点規則を定める。補助評価6の品質診断は付録\ref{app:quality}に示す。
 
 \end{itemize}
 
@@ -811,7 +840,7 @@ ADL系列ラベル & [Meal]\\
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{run番号は反復を区別する番号であり、APIへ指定した乱数seedではない。}
+  \item run番号は反復を区別する番号であり、APIへ指定した乱数seedではない。
 
 \end{itemize}
 
@@ -821,9 +850,9 @@ ADL系列ラベル & [Meal]\\
 \subsection{Arubaとモデル・期間分割}
 
 \begin{itemize}
-  \item \RevisionText{単身住宅のCASAS Aruba\cite{cook2013casas,casasArubaDataset}を使う。対象期間は2010年11月4日--2011年6月11日の220日間である。}
+  \item 単身住宅のCASAS Aruba\cite{cook2013casas,casasArubaDataset}を使う。対象期間は2010年11月4日--2011年6月11日の220日間である。
 
-  \item \RevisionText{モデルにはGPT-5.6 Sol（以下Sol）とClaude Fable 5（以下fable5）を用いた。}
+  \item モデルにはGPT-5.6 Sol（以下Sol）とClaude Fable 5（以下fable5）を用いた。
 
 \end{itemize}
 
@@ -833,14 +862,14 @@ ADL系列ラベル & [Meal]\\
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{評価1ではSolのみを用い、$K\in\{10,15,20,25,30,35,40\}$と$h\in\{0,1,2,3\}$の全28条件を各5 runで評価する。validationの平均ADL集合F1が最も高い条件を選ぶ。}
+  \item \RevisionText{評価1ではSolの提案手法のみを用いる。探索範囲は $K\in\{10,15,20,25,30,35,40\}$と$h\in\{0,1,2,3\}$の全28条件を各5 runで評価する。validationの平均ADL集合F1が最も高い条件を選ぶ。}
 
-  \item \RevisionText{選定した条件を、後のFull・Strict比較ではSolとfable5の両モデル・両手法へ固定して適用する。}
+  \item \RevisionText{選定した条件を、後のFull・Strict比較ではSolとfable5の両モデル・両手法へ固定して適用する。この比較は、Solの提案手法で選んだ共有条件下での比較であり、直接入力法や各モデルをそれぞれ最適化した性能の比較ではない。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。}
+  \item Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
 
 \end{itemize}
 
@@ -871,7 +900,7 @@ ADL系列ラベル & [Meal]\\
 \label{sec:additional-settings}
 
 \begin{itemize}
-  \item \RevisionText{図\ref{fig:hestia-homes}に3住宅の構成を示す。compactは居間、corridorは廊下を移動の中心とし、branchedでは廊下から居間を経由して書斎につながる。}
+  \item 図\ref{fig:hestia-homes}に3住宅の構成を示す。compactは居間、corridorは廊下を移動の中心とし、branchedでは廊下から居間を経由して書斎につながる。
 
 \end{itemize}
 
@@ -922,26 +951,26 @@ ADL系列ラベル & [Meal]\\
 \end{figure}
 
 \begin{itemize}
-  \item \RevisionText{3住宅それぞれにbaseとvariableを組み合わせ、計6条件を作る。baseでは対象活動の予定開始時刻に最大±10分、継続時間と活動内の滞在時間に±10\%の揺らぎを与える。variableでは、それぞれ±45分、±30\%へ広げる。}
+  \item 3住宅それぞれにbaseとvariableを組み合わせ、計6条件を作る。baseでは対象活動の予定開始時刻に最大±10分、継続時間と活動内の滞在時間に±10\%の揺らぎを与える。variableでは、それぞれ±45分、±30\%へ広げる。
 
   \item 系列回収の主な対象活動は、Meal・Relax・Workである。主な実施場所は、Mealが台所、Relaxが居間、Workがcompact・corridorでは居間、branchedでは書斎となる。Sleep・Hygiene・Outingも日常のログに含める。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{住宅間では、接続関係に加えて部屋数、機器数、Workの場所も変わる。}
+  \item 住宅間では、接続関係に加えて部屋数、機器数、Workの場所も変わる。
 
 \end{itemize}
 
 \begin{itemize}
   \item どの条件も、一人暮らしで観測ノイズがない設定である。データ生成のseedは11、22、33とし、各seedでLLM抽出を3回行う。
 
-  \item \RevisionText{代表状態化は$K=15,h=0$、平滑化は0秒とする。}
+  \item 代表状態化は$K=15,h=0$、平滑化は0秒とする。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{同じ35日ログのDay 29--35を共通testとし、その直前の3、7、14、28日を学習期間に使う。14日条件の学習期間はDay 15--28である。}
+  \item 同じ35日ログのDay 29--35を共通testとし、その直前の3、7、14、28日を学習期間に使う。14日条件の学習期間はDay 15--28である。
 
 \end{itemize}
 
@@ -954,15 +983,15 @@ ADL系列ラベル & [Meal]\\
 
 \end{itemize}
 
-\section{\RevisionText{比較条件と採点方法}}
+\section{比較条件と採点方法}
 \label{sec:metrics}
 
 \begin{itemize}
-  \item \RevisionText{本節では、比較する入力条件、候補の出現と正解ADL集合の決め方、指標と平均方法を定める。これにより、各結果表の数値が何を対象に、どう計算されたかを明らかにする。}
+  \item 本節では、比較する入力条件、候補の出現と正解ADL集合の決め方、指標と平均方法を定める。これにより、各結果表の数値が何を対象に、どう計算されたかを明らかにする。
 
 \end{itemize}
 
-\subsection{\RevisionText{比較対象とFull・Strictの条件}}
+\subsection{比較対象とFull・Strictの条件}
 \label{sec:comparison-settings}
 
 \begin{itemize}
@@ -971,35 +1000,56 @@ ADL系列ラベル & [Meal]\\
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{Fullでは、手法ごとの指示文と結果の統合処理を用い、処理系全体を比べる。}
+  \item Fullでは、手法ごとの指示文と結果の統合処理を用い、処理系全体を比べる。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{Strictでは、モデル、入力期間、代表状態表、時間帯、指示文、5キーのJSON形式、表記の統一と重複除去をそろえる。入力をSTNと時刻順の状態列に切り替える。}
+  \item \RevisionText{Strictでは、モデル、入力期間、前処理、代表状態表、時間帯、候補抽出の指示、5キーのJSON形式、表記の統一と重複除去を共通にする。その上で、属性付き遷移要約と時刻順の状態列を比較する。共通点と相違点を表\ref{tab:strict-inputs}に示す。}
 
   \item 提案手法だけに、遷移確率20\%を重視する候補の指示は設けない。
+  \item
+\RevisionText{入力を替えると、明示される統計量、履歴の詳しさ、入力長も一緒に変わる。したがってStrictは、属性付き遷移要約という入力設計の比較であり、グラフ構造だけの効果を切り分ける実験ではない。}
+
 
 \end{itemize}
 
-\subsection{\RevisionText{候補の出現と正解ADL集合}}
+\begin{table}[tb]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{Strictの共通条件と入力情報の違い}}
+\label{tab:strict-inputs}
+\begin{tabularx}{\linewidth}{@{}p{.18\linewidth}XX@{}}
+\toprule
+項目 & 提案手法 & 直接入力（LLM-only）\\
+\midrule
+共通条件 & \multicolumn{2}{p{.72\linewidth}}{同じモデル・期間・前処理・代表状態表・時間帯、共通の候補抽出指示と出力処理}\\
+状態の意味 & \multicolumn{2}{p{.72\linewidth}}{同じ状態IDとセンサ列の対応表を提示}\\
+主な入力 & 状態と隣接遷移のJSON & 連続する同一IDを圧縮した、時刻と状態IDの列\\
+明示する集計量 & 代表ベクトル上の活性センサ、1日当たり累積滞在時間、遷移確率 & これらの集計量は追記しない\\
+履歴の情報 & 隣接遷移を複数出現にわたり集約 & 各行の時刻と、その時間帯内の状態IDの並びを保持\\
+選定条件 & \multicolumn{2}{p{.72\linewidth}}{Solの提案手法をvalidationで評価して選んだ$K,h$を両手法・両モデルに共用}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{候補の出現と正解ADL集合}
 
 \begin{itemize}
   \item 圧縮済みの評価系列で、候補と連続する部分系列が完全一致する箇所を探す。開始位置を1状態ずつ動かし、区間が重なっていても開始位置が違えば、別の出現として数える。
 
-  \item \RevisionText{時間帯付き候補の照合では、出現の開始と終了直前の時間帯を調べる。途中の時間帯や日付の変化、状態区間の空白を見逃す場合があるため、保存結果の解釈には第\ref{sec:limitations}節の制約が残る。}
+  \item 時間帯付き候補の照合では、出現の開始と終了直前の時間帯を調べる。途中の時間帯や日付の変化、状態区間の空白を見逃す場合があるため、保存結果の解釈には第\ref{sec:limitations}節の制約が残る。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{ADL語彙は、第\ref{sec:llm-extraction}節でLLMへ指定した10カテゴリを使う。}
+  \item ADL語彙は、第\ref{sec:llm-extraction}節でLLMへ指定した10カテゴリを使う。
 
   \item CASASの正解ラベルも、このカテゴリ集合へ変換する。Bed\_to\_ToiletはToileting、Bathroom・Personal\_Hygiene・BathingはHygiene、Wash\_DishesはMealとHouseworkに対応させる。
 
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{Wake-upは、Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。}
+  \item Wake-upは、Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。
 
 \end{itemize}
 
@@ -1011,7 +1061,7 @@ ADL系列ラベル & [Meal]\\
 \end{itemize}
 
 \begin{itemize}
-  \item パターン$p$が現れた区間の集合を$O_p$、カテゴリ$c$の正解区間の集合を$A_c$、評価するカテゴリの集合を$\mathcal C$と表す。
+  \item \RevisionText{評価単位$p$を「状態系列と時間帯の組」とする。同じ$p$が評価期間に現れた全区間の集合を$O_p$、カテゴリ$c$の正解区間の集合を$A_c$、評価するカテゴリの集合を$\mathcal C$と表す。}
 
   \item 候補の出現区間と活動区間が重なる時間と、正解ADL集合を、次の式で求める。
 \[
@@ -1022,16 +1072,22 @@ T_p&=\{c\mid r_{p,c}\geq0.1\}
 \end{aligned}
 \]
 ここで$T_p$は、分母が正のときに定義する。
+  \item
+\RevisionText{分母$\sum_{c\in\mathcal C}D_{p,c}$は、全出現と各ADLカテゴリの注釈が重なる時間を合計した量であり、出現区間の総時間ではない。未注釈の時間は含まれず、同じ時間が複数カテゴリに対応すればカテゴリごとに加算する。また、重なり合う候補の出現も、それぞれの出現として加算する。}
+
+  \item
+\RevisionText{例えば、同じ時間帯の同じ系列が、ある回にはMealだけ、別の回にはHouseworkだけと同じ時間だけ重なれば、正解集合は$\{\mathrm{Meal},\mathrm{Housework}\}$となる。この集合を予測すればF1は1でも、一回の出現内で両活動を続けて行ったとは限らない。また、100秒の出現のうち1秒だけがMealと重なり、残りが未注釈なら、Mealの比率は1となる。これは指標の定義を示す仮想例である。}
+
 
 \end{itemize}
 
-\subsection{\RevisionText{ADL集合F1と集計方法}}
+\subsection{ADL集合F1と集計方法}
 \label{sec:adl-set-score}
 
 \begin{itemize}
-  \item \RevisionText{LLMの予測集合$P_p$は、大文字・小文字やWake-upのハイフンなど、軽い表記差だけをそろえたADL集合である。}
+  \item LLMの予測集合$P_p$は、大文字・小文字やWake-upのハイフンなど、軽い表記差だけをそろえたADL集合である。
 
-  \item \RevisionText{語彙外のラベルは元の表記を保存し、unknown（語彙外）として扱う。NoiseやAmbiguousの予測も同様とする。}
+  \item 語彙外のラベルは元の表記を保存し、unknown（語彙外）として扱う。NoiseやAmbiguousの予測も同様とする。
 
 \end{itemize}
 
@@ -1048,7 +1104,7 @@ T_p&=\{c\mid r_{p,c}\geq0.1\}
 \end{itemize}
 
 \begin{itemize}
-  \item \RevisionText{候補が出現しない場合、ADL予測が欠けたmissing、語彙外ラベルを含むunknownは0点とする。出現はあるが正解ADL集合を定められないno\_adl\_overlapは、平均の対象から除く。}
+  \item \RevisionText{出現はあるが正解注釈との重複がないno\_adl\_overlapは、予測の状態にかかわらず平均から除く。残る候補について、出現しない場合、ADL予測が欠けたmissing、語彙外ラベルを含むunknownは0点とし、有効な予測と正解集合が得られた場合に上式を用いる。}
 
   \item Strictには、出力形式をそろえる段階で、形式に合わないレコードを除く制約がある。また、形式が正しい空配列でも、生成完了とは認めない。
 
@@ -1071,15 +1127,15 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item ここでのRecallは、各出力候補に対応する正解カテゴリを、どれだけ予測できたかを表す。住宅内の全行動を何割見つけたか、という意味ではない。
+  \item \RevisionText{この指標が測るのは、系列・時間帯ごとの複数出現をまとめた活動カテゴリとの対応である。Recallの分母は、その出力候補の正解ADL集合の大きさであり、住宅内の全活動数ではない。候補ごとのF1を平均する分母$|E_{m,r}|$には、出力しなかった候補と正解未定義の候補は含まれない。}
 
-  \item ADLを実行した順序や、個々の活動の開始・終了時刻も評価しない。そのため、この指標は「生活行動系列候補の解釈整合性」と、範囲を限って呼ぶ。
+  \item \RevisionText{ADLの実行順序、一回の出現内で活動がまとまっていたか、活動の開始・終了時刻は、この集合F1の評価対象に含まれない。}
 
-  \item 両手法で、同じ候補と同じ正解集合を比べているわけではない。各手法が出した候補を対象に、候補選択とADL付与を合わせて測る指標である。
+  \item \RevisionText{両手法が出力する候補と、それに対応する正解集合は異なる。比較値は候補選択とADL付与を合わせた結果であり、平均F1だけから候補の網羅性や固定候補への分類能力を判断しない。}
 
 \end{itemize}
 
-\subsection{\RevisionText{合成ログの系列回収指標}}
+\subsection{合成ログの系列回収指標}
 \label{sec:synthetic-metrics}
 
 \begin{itemize}
@@ -1088,14 +1144,39 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item 学習側の対象活動区間から、正解とする代表系列（canonical系列）の集合を定める。抽出した「時間帯と状態系列の組」を重複なく集め、正解集合との完全一致からP/R/F1を求める。
+  \item \RevisionText{合成ログでは、抽出した「時間帯と状態系列の組」の集合を$P$、系列F1用のcanonical正解集合を$G$、活動区間被覆率用の候補集合（catalog）を$C$とする。対象活動区間は、生成時に設定した対象活動の一回分の開始・終了を持つ正解区間である。$G$と$C$は、学習期間内に完結した対象活動区間と、代表状態へ写像した観測から作る。}
+  \item
+\RevisionText{canonicalを選ぶ際には、各対象活動区間の開始・終了で状態区間を切り、区間内の状態列を得る。連続する同じ状態をまとめ、時間帯と連続性が共通で状態Otherを含まない区間ごとに、長さ2--4の連続部分系列を列挙する。隣接同一状態と長さ4の交互反復$A\rightarrow B\rightarrow A\rightarrow B$は候補から除く。同じ行動設定を識別する対象活動IDと時間帯ごとに、各候補を含む活動区間数を支持数として数える。同じ活動区間に何回現れても支持は1とする。支持数が2以上の候補のうち、支持数最大、さらにその中で最長の系列を選び、同率の系列は全て残す。}
 
-  \item 正解系列は、観測を代表状態に変換した後の候補から選ぶ。元の生活行動テンプレートそのものではない。
+
+  \item \RevisionText{選ばれた系列から対象活動IDを外し、同じ「時間帯と系列の組」をまとめた集合が$G$である。これは学習側の支持数と長さによる操作的な正解であり、人が活動全体の意味的な完結性を認定したものでも、元の生活行動テンプレートそのものでもない。保存される正解表にはcanonicalの短い部分系列も含まれるが、系列F1の正解集合にはcanonicalだけを入れる。}
+  \item
+\RevisionText{系列のPrecision、Recall、F1は、$P$と$G$の完全一致から求める。
+\[
+\mathrm{Precision}_{\rm seq}=\frac{|P\cap G|}{|P|},\quad
+\mathrm{Recall}_{\rm seq}=\frac{|P\cap G|}{|G|},\quad
+\mathrm{F1}_{\rm seq}=\frac{2|P\cap G|}{|P|+|G|}.
+\]
+分母が0の指標は未定義とする。この採点では学習側で定めた系列集合の回収を調べ、testでの出現を正解集合の選択条件にはしない。}
+
+  \item
+\RevisionText{被覆率用のcatalog $C$は、同じ長さ・反復除外の条件を満たし、各対象活動区間に出現区間全体が収まる系列を集め、2区間以上の支持があるもの全てから作る。支持は各活動区間につき1とし、対象活動IDを区別せず「時間帯と系列の組」ごとに合算する。支持最大・最長というcanonicalの選定は行わない。}
+
+  \item
+\RevisionText{canonicalの候補は活動区間の端で状態区間を切って作るのに対し、catalogは元の出現区間が活動内に全て収まることを要求する。このため、$G$を$C$の部分集合とは一般には置けない。両者は、同じ代表状態空間で作る別の評価用集合である。}
+
 
 \end{itemize}
 
 \begin{itemize}
-  \item 補助的に、testの対象活動区間のうち、正解候補集合に属する抽出系列を含む割合（活動区間被覆率）を求める。さらに、testの正解活動の時間範囲でADL macro-F1を計算する。
+  \item \RevisionText{test内に完結する対象活動区間の集合を$\mathcal E$、その区間$e$に出現全体が収まる系列の集合を$Q_e$とする。活動区間被覆率は、
+\[
+\mathrm{Coverage}=\frac{|\{e\in\mathcal E\mid Q_e\cap C\cap P\ne\varnothing\}|}{|\mathcal E|}
+\]
+で求める。分母はtestの対象活動区間数であり、表現可能な系列がない区間も含む。分母が0なら未定義とする。一つの区間にcatalog内の抽出系列が一つでもあれば被覆と数えるため、canonicalの完全回収や活動時間全体の被覆とは異なる。}
+  \item
+\RevisionText{補助的なADL macro-F1では、testに現れた抽出系列の出現区間全体へ、その候補の予測ADLを付ける。同じラベルの重なりは時間区間の和集合として扱う。正解活動注釈がある時間だけを採点領域とし、未注釈の待ち時間を除く。各ラベルについて、予測時間、正解時間、両者が重なる時間からF1を求め、採点領域に予測または正解があるラベルを同じ重みで平均する。これは時間に基づく評価であり、Arubaの候補単位のADL集合F1とは評価単位が異なる。}
+
 
 \end{itemize}
 
@@ -1108,7 +1189,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \end{itemize}
 
-\subsection{\RevisionText{実宅ログの将来再出現指標}}
+\subsection{実宅ログの将来再出現指標}
 \label{sec:recurrence-metrics}
 
 \begin{itemize}
@@ -1127,7 +1208,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \label{sec:parameters}
 \begin{itemize}
-  \item \RevisionText{Solのvalidation F1の上位10条件を表\ref{tab:sensitivity}に示す。}
+  \item Solのvalidation F1の上位10条件を表\ref{tab:sensitivity}に示す。
 
   \item validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
 
@@ -1162,7 +1243,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{table}
 
 \begin{itemize}
-  \item \RevisionText{以降のFull・Strict比較では、選ばれた$K=10,h=2$をSolとfable5に共通して用いる。}
+  \item 以降のFull・Strict比較では、選ばれた$K=10,h=2$をSolとfable5に共通して用いる。
 
 \end{itemize}
 
@@ -1250,7 +1331,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{table}
 
 \begin{itemize}
-  \item \RevisionText{保存STNの境界処理と生成時入力には、第\ref{sec:limitations}節で述べる未解決事項がある。ここでの結果は保存条件下の観測として扱う。}
+  \item 保存STNの境界処理と生成時入力には、第\ref{sec:limitations}節で述べる未解決事項がある。ここでの結果は保存条件下の観測として扱う。
 
 \end{itemize}
 
@@ -1258,7 +1339,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \label{sec:frequency}
 
 \begin{itemize}
-  \item \RevisionText{Fullの出力候補を相対頻度で分け、どの層でtestのADL集合整合性が高いかを調べる。}
+  \item Fullの出力候補を相対頻度で分け、どの層でtestのADL集合整合性が高いかを調べる。
 
 \end{itemize}
 
@@ -1330,7 +1411,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
   \item compact/baseでは、fable5の系列F1は0だったが、活動区間被覆率は0.556だった。
 
-  \item 正解として選んだcanonical系列との完全一致と、その活動区間にある別の正解候補系列の抽出は、同じではない。そのため、系列F1と被覆率は違う結果になり得る。
+  \item \RevisionText{系列F1は$G$との完全一致を、活動区間被覆率はtestの各活動区間に$P\cap C$の系列があるかを測る（第\ref{sec:synthetic-metrics}節）。評価用集合と分母が異なるため、両指標は異なる値になり得る。}
 
 \end{itemize}
 
@@ -1381,7 +1462,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \begin{itemize}
   \item 14日条件のADL macro-F1は、Solが0.195、fable5が0.197で近かった。系列F1や被覆率の差を、そのまま意味解釈の正しさの差とは扱えない。
 
-  \item \RevisionText{学習期間によって、代表状態表とcanonical正解系列も変わる。}
+  \item 学習期間によって、代表状態表とcanonical正解系列も変わる。
 
 \end{itemize}
 
@@ -1420,7 +1501,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \paragraph{別条件の補助的な品質診断}
 
 \begin{itemize}
-  \item \RevisionText{別の生成条件で行った補助評価6の定義・比較手法・全結果は、付録\ref{app:quality}に示す。}
+  \item 別の生成条件で行った補助評価6の定義・比較手法・全結果は、付録\ref{app:quality}に示す。
 
   \item ADL注釈と対応する候補の割合ではルール法が、有用な候補の件数では遷移確率法が、提案手法を上回った。提案手法の断片化率は、比較できる系列の組がないため、N/Aである。
 
@@ -1456,7 +1537,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item この結果は、候補選択とADL付与を合わせて行うために、入力をどう作るかに関する知見である。
+  \item \RevisionText{この知見は、同じ系列・時間帯の複数出現をまとめた活動カテゴリとの対応に関するものである。一回のまとまった活動やADLの実行順序を検証した結果には広げられない。}
 
   \item 候補集合が違うため、同じ系列への分類がよくなったのか、正解と対応しやすい系列を選んだのか、その両方なのかは、分けて判断できない。
 
@@ -1471,7 +1552,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \begin{itemize}
   \item Fullの改善には、手法ごとの指示や出力後の処理の違いも含まれる。Strictにも、生成完了の判定や、空出力を再試行する規則が残っている。
 
-  \item Strictが比べるのは、入力形式を変えた処理全体である。グラフ構造、遷移確率、滞在時間を一つずつ操作して、効果を確かめた実験ではない。
+  \item \RevisionText{Strictは、Solの提案手法で選んだ共通の$K,h$の下で、属性付き遷移要約と時刻順状態列を比べた結果である。表\ref{tab:strict-inputs}のとおり、明示する統計量、履歴の詳しさ、入力長が一緒に変わるため、個々の要素の効果は分離していない。}
 
   \item また、第\ref{sec:limitations}節の保存入力の問題は、解決していない。そのため、ここで述べる効果は保存版の観測に限り、境界を正しく処理したSTNでも確定したとはしない。
 
@@ -1526,7 +1607,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
   \item ただし、保存STNの境界処理も未解決である。正解系列を十分に回収できなかった理由を、要約による情報損失だけと決めることはできない。
 
-  \item 活動区間被覆率と系列F1が違う点からも、二つを分けて読む必要がある。正解活動の中に候補を含むことと、代表の正解系列に完全一致することは別である。
+  \item \RevisionText{活動区間被覆率は、catalogに属する抽出系列がtestの活動区間内にあるかを測る。学習側で定めたcanonical集合との完全一致を測る系列F1とは、用いる集合と分母が異なる。}
 
 \end{itemize}
 
@@ -1565,7 +1646,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item 本研究は、状態の履歴を生活カテゴリの解釈につなげる入力構成を示した。また、処理全体の比較と入力形式の比較を設け、ADLの対応と、実際の系列への対応を分けて確かめた。
+  \item \RevisionText{本研究の貢献は、長期ログを調べるための候補抽出・解釈に向けて属性付き遷移要約を設計し、同じLLMへの時刻順入力との比較によって、その設計を検証した点にある。候補の活動カテゴリとの対応、正解系列回収、将来再出現は、その適用範囲を調べるための異なる評価である。}
 
   \item この結果から、候補選択、同じ候補へのADL付与、行動全体の回収、根拠文の品質を、別々に確かめる必要がある。具体的な追加評価は第\ref{sec:future-work}節に示す。
 
@@ -1582,9 +1663,9 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \chapter{結論と今後の課題}
 \section{結論}
 \begin{itemize}
-  \item 本研究は、長期ログの反復と生活上の意味を結び付ける仕組みを提案した。代表状態と時間帯別STNをLLMに渡し、状態系列の候補、ADL集合、解釈の根拠を生成する。
+  \item \RevisionText{本研究は、長期スマートホームログを調べる分析者に状態系列候補と活動解釈を提示するため、代表状態の特徴・1日当たり累積滞在時間・隣接遷移を時間帯別にまとめた属性付き遷移要約を提案した。}
 
-  \item ADL集合の対応を、抽出と解釈を調べる一つの側面として扱った。そのうえで、処理全体のFullと、共通条件で比べるStrictを分けて実施した。
+  \item \RevisionText{同じLLMへの時刻順入力を対照とし、処理系全体のFullと共通指示下のStrictで、候補の複数出現に対応するADL集合の整合性を調べた。}
 
   \item 以下では、保存済みの結果から、各RQに答える。
 
