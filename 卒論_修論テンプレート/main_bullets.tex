@@ -1,6 +1,6 @@
 % 2026-10-19改訂。488項目を平易化。数値・数式・図表・引用・研究上の限定を保持。
 % 文章版の8d7c9fc（2026-10-14改訂）に基づく箇条書き版。2026-10-18作成。
-% 本文は句点単位の項目に分け，図表・数式・引用・限定条件を保持する。
+% 本文は句点単位の項目に分け、図表・数式・引用・限定条件を保持する。
 %#! platex main_bullets.tex
 \documentclass[a4paper,12pt]{jreport}
 \usepackage{jgraduate}          % 卒論・修論用スタイル
@@ -23,7 +23,12 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 % 今回の本文修正を濃い緑で表示する（推敲コメントの赤とは区別）。
-\definecolor{revisiongreen}{RGB}{0,110,55}
+% 提出用はコンパイル時に \FinalSubmission を定義する。
+\ifdefined\FinalSubmission
+  \definecolor{revisiongreen}{RGB}{0,0,0}
+\else
+  \definecolor{revisiongreen}{RGB}{0,110,55}
+\fi
 \newcommand{\RevisionText}[1]{\leavevmode{\color{revisiongreen}#1}}
 
 \usetikzlibrary{arrows.meta,positioning}
@@ -49,12 +54,12 @@
 
 %------------------------------
 % hyperref
-%  日本語の文字コード設定が分からない人はコメントアウトすること．
+%  日本語の文字コード設定が分からない人はコメントアウトすること。
 %------------------------------
-% PDF化したときにしおりが作成され，図表へのジャンプも可能となる．
+% PDF化したときにしおりが作成され、図表へのジャンプも可能となる。
 \usepackage{atbegshi}
 % Mac/Linuxの場合
-%   ※Ubuntuの場合はEUC-UCS2を自分で入れないとダメ．
+%   ※Ubuntuの場合はEUC-UCS2を自分で入れないとダメ。
 % 日本語PDFしおりはhyperref読込後のpxjahyperで設定する。
 %% Winの場合
 %\AtBeginShipoutFirst{\special{pdf:tounicode 90ms-RKSJ-UCS2}}
@@ -78,7 +83,7 @@
 % 箇条書き版専用。文字サイズ・余白・元のクラスは文章版を引き継ぐ。
 \setlist[itemize]{leftmargin=1.5zw,labelsep=.45zw,itemsep=2pt,parsep=0pt,topsep=4pt,partopsep=0pt,before=\raggedright}
 \setlist[description]{style=nextline,leftmargin=1.8zw,font=\normalfont\bfseries,itemsep=4pt,parsep=0pt}
-% 小見出しの後にリストが来るため，paragraphを独立した行に置く。
+% 小見出しの後にリストが来るため、paragraphを独立した行に置く。
 \makeatletter
 \renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}{1.4ex\@plus.4ex}{.5ex}{\normalfont\normalsize\bfseries}}
 \makeatother
@@ -211,6 +216,10 @@
 \end{itemize}
 
 \begin{itemize}
+  \item \RevisionText{PIR人感センサの反応は動きを捉えるが、食事や作業といった活動の意味を直接示さない。Fioriらも、PIR中心の観測からLLMが活動を推定する難しさを論じている\cite{fiori2025explainable}。この曖昧さに対し、本研究では各時点の活動を確定するより前に、長期の反復から解釈候補を選び、後続期間の注釈との対応を調べる。これはPIRの情報不足を解消したという主張ではなく、その条件下で検証する課題の設定である。}
+\end{itemize}
+
+\begin{itemize}
   \item \RevisionText{本研究の目的は、長期スマートホームログを調べる分析者に向けて、生活行動に関係する代表状態の系列候補と、そのADLカテゴリ・解釈根拠を提示する枠組みを構築することである。候補一覧は、ログのどの状態変化を生活行動と関連付けて調べるかの手掛かりとなることを想定する。}
 
   \item 本稿の「生活行動系列候補」は、代表的なセンサ状態を順に並べた系列に対する、生活行動の解釈候補を指す。
@@ -240,6 +249,8 @@
   \item 代表状態化条件を決め、その条件で入力方法を比べ、正解系列の回収と将来の再出現を調べるため、次の三つの研究上の問い（RQ）を設定する。
 
 \end{itemize}
+
+
 
 \begin{description}
   \item[RQ1:]
@@ -342,6 +353,10 @@
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{Koschmiderらは、位置を含むセンサイベントを活動単位へまとめ、活動の開始・終了を持つイベントログを経てプロセスモデルを発見する枠組みを示し、CASASの人感センサ記録へ適用した\cite{koschmider2020process}。本研究と共通する課題は、低水準の反応を活動に関係する単位へ抽象化することである。同研究が活動インスタンスとプロセスモデルを出力するのに対し、本研究は隣接遷移を集約した要約から系列候補とADL集合を出す。STNのノードは活動インスタンスではなく代表センサ状態である。}
+\end{itemize}
+
 \section{センサ情報の言語表現・グラフ表現}
 \begin{itemize}
   \item ThukralらのTDOSTは、センサの種類や設置場所を含む文章へイベントを変換し、その文章の埋め込みを活動認識に使う\cite{thukral2025tdost}。
@@ -396,6 +411,10 @@
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{LiuらのLLMSEGは、代表的な活動を手掛かりにLLMで窓長を動的に変え、文脈を含むセンサ記述によるfew-shot活動認識へ接続する二段階の枠組みである\cite{liu2026llmseg}。本研究もLLMへ渡す情報構成を扱うが、活動区間の分割・分類ではなく、長期履歴から選ぶ状態系列候補を出力単位とする。したがって、区間の認識性能と本稿の候補単位の集合整合性は、それぞれの課題に対応する指標として区別する。}
+\end{itemize}
+
 \section{本研究の課題と比較対象の位置付け}
 \begin{table}[tb]
 \centering\small\color{revisiongreen}
@@ -408,6 +427,8 @@
 ADM & センサイベントの系列 & 反復する活動パターンと認識結果 & 活動の発見・追跡\\
 TDOST／GNN-XAR & 意味情報を含むセンサ記述／時間窓のグラフ & 活動分類結果 & 認識・住宅間転用／分類と説明\\
 ADL-LLM & 時間窓内のセンサ活性区間の記述 & 定義済み活動集合から一つのADL & 窓ごとの活動認識\\
+プロセス発見 & 位置を含むセンサイベント & 活動イベントログ・プロセスモデル & 観測から活動・実行過程への抽象化\\
+LLMSEG & センサ記録と活動・文脈の情報 & 動的に分割した窓の活動認識 & 活動区間の分割・分類\\
 本研究 & 長期状態履歴の属性付き遷移要約 & 状態系列候補・ADL集合・根拠 & ログ分析のための候補抽出と解釈\\
 \bottomrule
 \end{tabularx}
@@ -580,12 +601,12 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{itemize}
 
 \begin{itemize}
-  \item 候補の生成に使う学習期間で、圧縮後の出現回数が多い上位$K$個の状態を代表状態に選ぶ。表には出現回数の多い順に並べ、同じ回数なら学習ログで最初に現れた順にする。この順で「状態1」「状態2」などのIDを付ける。
+  \item \RevisionText{候補の生成に使う学習期間で、圧縮後の出現回数が多い上位$K$個の状態を代表状態に選ぶ。表には出現回数の多い順に並べ、同じ回数なら学習ログで最初に現れた順にする。この順で「状態1」「状態2」などのIDを付ける。ここで数えるのは状態区間の出現回数であり、長く続いた秒数ではない。繰り返し現れる状態を限られた数で保持する設計とし、状態の細かさと統合の程度は$K,h$によって調整する。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item 代表状態に選ばれなかった各時刻の状態について、代表状態とのハミング距離を求める。これは、ベクトルの中で値が違う成分の数である。
+  \item \RevisionText{代表状態に選ばれなかった各時刻の状態について、代表状態とのハミング距離を求める。これは、ベクトルの中で値が違う成分の数である。二値の各センサ成分を同じ重みで比べられ、どの反応の違いを統合するかが明確になるため採用する。ただし、設置場所やセンサ種類による意味の違いは距離に含まれない。}
 
   \item 完全に一致する代表状態があれば、その状態に割り当てる。一致しない場合は、最も近い代表状態との距離が閾値$h$以下なら、その代表状態に割り当てる。
 
@@ -636,6 +657,10 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{一次遷移の集計を用いるのは、系列全体を保持するより少ない情報で、どの状態が隣接しやすいかを提示するためである。$N_m(i,j)$から比率を求める操作自体は、生活行動がマルコフ性を満たすことを前提としない。ただし、遷移確率の積を長い系列の確率と解釈するには、現在の状態だけで次状態が決まるなどの追加仮定が要る。本手法では隣接関係の要約として使い、系列全体の観測支持は元ログとの照合で確認する。}
+\end{itemize}
+
 \section{LLMを用いたパターン検出}
 \label{sec:llm-extraction}
 
@@ -656,7 +681,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \end{itemize}
 
 \begin{itemize}
-  \item 各候補には、Sleep、Wake-up、Meal、Relax、Outing、Hygiene、Toileting、Housework、Work、Otherから1つ以上を選んだADL集合を付ける。加えて、候補の名前と、解釈の根拠も生成させる。
+  \item \RevisionText{各候補には、表\ref{tab:adl-vocabulary}の10カテゴリから1つ以上を選んだADL集合と、候補の名前・解釈の根拠を生成させる。}
 
 \end{itemize}
 
@@ -680,13 +705,38 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{カテゴリの意味を表\ref{tab:adl-vocabulary}に示す。例えば食器洗いはMealとHouseworkの両方に関係するため、カテゴリは相互排他的ではない。これらの指示はLLMに候補選択と意味付与を求めるものであり、出力された根拠の妥当性は生成後に確かめる。}
+\end{itemize}
+
+\begin{table}[tb]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{LLMに指定する10種類のADLカテゴリの意味}}
+\label{tab:adl-vocabulary}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+カテゴリ & 生成時に指定する意味\\
+\midrule
+Sleep & 睡眠、就寝、ベッド上の長時間休息\\
+Wake-up & 起床直後の移動、朝の身支度、睡眠から日中活動への移行\\
+Meal & 食事準備、調理、食事、食後の片付け\\
+Relax & リビング、椅子、ソファなどでの休息\\
+Outing & 外出、帰宅、玄関を中心とする移動\\
+Hygiene & 洗面、入浴、浴室利用、身支度\\
+Toileting & トイレ利用とその往復\\
+Housework & 掃除、洗濯、片付け、食器洗いなどの家事\\
+Work & 机、作業部屋、PC周辺などでの作業\\
+Other & 生活文脈はあるが、上記に明確に分類しにくい行動\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{センサの記録から解釈までの具体例}
 \label{sec:worked-example}
 
 \begin{itemize}
-  \item CASAS Arubaの生成用14日間、$K=10,h=2$の実験で保存された代表状態表・STN・LLM回答を使い、センサの記録から解釈までの流れを図\ref{fig:worked-flow}に示す。保存ファイルの所在は付録\ref{app:reproducibility}に記載する。
+  \item \RevisionText{図\ref{fig:worked-flow}は、二つのキッチンセンサを使う仮想例と、Arubaの14日間、$K=10,h=2$の実験で保存したSTN・LLM回答を結び付ける。保存ファイルは付録\ref{app:reproducibility}に示す。}
 
-  \item 前処理の説明には、キッチンの二つのセンサだけが反応する仮想のイベント列を使う。図\ref{fig:worked-flow}の上半分で、この説明用の記録がどの状態系列に変わるかを示す。
 
 \end{itemize}
 
@@ -731,7 +781,7 @@ ADL：Meal\\
 \clearpage
 
 \begin{itemize}
-  \item 表\ref{tab:worked-vector}に、説明用イベントを平滑化した後のセンサ状態と代表状態IDの対応を示す。変化するM015・M019の2列を表示し、残り32列は全て$0$とする。
+  \item \RevisionText{図\ref{fig:worked-flow}(2)では、変化するM015・M019の2列を示し、残り32列を0とする。平滑化によってOFFが反映される時刻と、対応する代表状態IDを同じ欄で確認できる。}
 
 \end{itemize}
 
@@ -740,21 +790,7 @@ ADL：Meal\\
 
 \end{itemize}
 
-\begin{table}[htbp]
-\centering\small\color{black}
-\caption{説明用イベントを平滑化した後の状態と、Arubaの代表状態表との対応。表示していない32個のセンサの値は全て0。}
-\label{tab:worked-vector}
-\begin{tabular}{lccc}
-\toprule
-状態が変わる時刻 & M015 & M019 & 対応する代表状態\\
-\midrule
-07:00:00 & 0 & 1 & 状態7\\
-07:00:10 & 1 & 1 & 状態3\\
-07:00:24 & 1 & 0 & 状態9\\
-07:00:34 & 0 & 0 & 状態1\\
-\bottomrule
-\end{tabular}
-\end{table}
+
 
 \begin{itemize}
   \item 最初のON以降の圧縮済み系列は、$7\rightarrow3\rightarrow9\rightarrow1$となる。
@@ -896,7 +932,15 @@ ADL系列ラベル & [Meal]\\
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{実験環境の出典と取得条件は、観測の意味を判断するために区別して示す。Arubaは公開された活動注釈付きセンサ記録、以下のHestiaは生成規則が既知の合成記録、SwitchBotは正解ADLを持たない実宅記録である。}
+\end{itemize}
+
 \subsection{Hestia：制御された合成環境}
+
+\begin{itemize}
+  \item \RevisionText{本稿のHestiaは、OliveiraらのHESTIA\cite{oliveira2025hestia}に着想を得て独立に実装した\path{hestia-cleanroom-sim}（宣言版0.1.0）であり、原著の公式実装とは区別する。住宅の接続、週間の行動予定、住人の移動と機器操作から、センサイベントと正解活動区間を生成する。Python上でSimPyが離散イベントの進行、NetworkXが移動経路、Pydanticが設定検証を担う。原著での実環境との検証結果を、この実装の妥当性の証拠として継承しない。ソースと版情報の所在を付録\ref{app:simulator-source}に示す。}
+\end{itemize}
 \label{sec:additional-settings}
 
 \begin{itemize}
@@ -983,6 +1027,11 @@ ADL系列ラベル & [Meal]\\
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{著者本人が一人で居住する住宅で取得した自己計測ログである。人感センサ3台を玄関、玄関とリビングの間、ベッドに設置し、リビングの照明とエアコンの操作記録を加えた5特徴を使う。第三者を計測対象に含めず、著者は同意取得・倫理審査を要しないと判断し、倫理審査は実施していない。}
+  \item \RevisionText{収集はイベント駆動であり、固定周期ではない。SwitchBot Loggerが人感センサの検知変化の通知と家電操作をFirestoreへ保存し、その記録をAsia/Tokyoの固定スナップショットへ変換する。検知／非検知はON／OFF、照明・エアコンも電源操作をON／OFFで表し、温度設定操作は入力から除く。家電の列は操作の記録であり、物理的な作動状態の直接観測ではない。1秒刻みは前処理の時刻格子であり、機器の収集周期を示さない。}
+\end{itemize}
+
 \section{比較条件と採点方法}
 \label{sec:metrics}
 
@@ -1044,17 +1093,16 @@ ADL系列ラベル & [Meal]\\
 \begin{itemize}
   \item ADL語彙は、第\ref{sec:llm-extraction}節でLLMへ指定した10カテゴリを使う。
 
-  \item CASASの正解ラベルも、このカテゴリ集合へ変換する。Bed\_to\_ToiletはToileting、Bathroom・Personal\_Hygiene・BathingはHygiene、Wash\_DishesはMealとHouseworkに対応させる。
+  \item \RevisionText{CASAS形式の正解ラベルを、表\ref{tab:adl-mapping}の規則で評価用集合へ変換する。この表は変換器が扱う全対応を示し、各元ラベルがArubaの採用期間に存在することを意味しない。Wash\_DishesはMealとHouseworkの両方へ対応し、その重複時間を各カテゴリに加算する。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item Wake-upは、Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。
+  \item \RevisionText{Wake-upは、Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。このとき基本ラベルは残す。睡眠終了と活動開始の差が0分以上30分以下かを調べ、朝の時間帯であることは条件にしない。したがって夜間の覚醒後の活動も含み得る、起床後行動の代理ラベルである。}
 
 \end{itemize}
 
 \begin{itemize}
-  \item ToiletingとWorkは、それぞれ独立したカテゴリとして残す。HygieneやOtherには置き換えない。
 
   \item NoiseとAmbiguousは、評価するADLカテゴリに含めない。
 
@@ -1081,6 +1129,32 @@ T_p&=\{c\mid r_{p,c}\geq0.1\}
 
 \end{itemize}
 
+\begin{itemize}
+  \item \RevisionText{生成語彙と採点語彙は名称を共通にするが、意味を完全には同一にできない。Fullの指示では深夜・就寝前のトイレ往復を主にToiletingとし、Wake-upを朝の活動と結び付ける。一方、採点側は上記30分規則を使う。また生成時のOtherは生活文脈がある残余カテゴリ、採点側のOtherは対応表にない元注釈の割当先であり、未注釈時間の補完ではない。この対応規則の下での集合整合性としてF1を解釈する。}
+\end{itemize}
+
+\begin{table}[tb]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{CASAS形式の元ラベルから評価用ADL集合への変換規則}}
+\label{tab:adl-mapping}
+\begin{tabularx}{\linewidth}{@{}XX@{}}
+\toprule
+元ラベル & 基本となるADL集合\\
+\midrule
+\texttt{Sleeping} & Sleep\\
+\texttt{Bed\_to\_Toilet}, \texttt{Toileting} & Toileting\\
+\texttt{Bathroom}, \texttt{Personal\_Hygiene}, \texttt{Bathing} & Hygiene\\
+\texttt{Meal\_Preparation}, \texttt{Eating} & Meal\\
+\texttt{Wash\_Dishes} & Meal, Housework\\
+\texttt{Leave\_Home}, \texttt{Enter\_Home} & Outing\\
+\texttt{Relax} & Relax\\
+\texttt{Housekeeping} & Housework\\
+\texttt{Work} & Work\\
+上記に対応しない元ラベル & Other\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{ADL集合F1と集計方法}
 \label{sec:adl-set-score}
 
@@ -1106,7 +1180,7 @@ T_p&=\{c\mid r_{p,c}\geq0.1\}
 \begin{itemize}
   \item \RevisionText{出現はあるが正解注釈との重複がないno\_adl\_overlapは、予測の状態にかかわらず平均から除く。残る候補について、出現しない場合、ADL予測が欠けたmissing、語彙外ラベルを含むunknownは0点とし、有効な予測と正解集合が得られた場合に上式を用いる。}
 
-  \item Strictには、出力形式をそろえる段階で、形式に合わないレコードを除く制約がある。また、形式が正しい空配列でも、生成完了とは認めない。
+  \item \RevisionText{Strictのプロンプトは、根拠がある候補がなければ空配列\texttt{[]}を返すよう指示する。一方、実行処理は形式に合わないレコードを除いた後に1件以上残ることを、その時間帯の生成完了条件とする。したがって、形式上妥当な棄却としての空配列と、解析失敗・形式不適合による有効件数0が、実行記録ではともに未完了となる。両者の原因は生回答から区別する必要がある。}
 
 \end{itemize}
 
@@ -1133,6 +1207,10 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
   \item \RevisionText{両手法が出力する候補と、それに対応する正解集合は異なる。比較値は候補選択とADL付与を合わせた結果であり、平均F1だけから候補の網羅性や固定候補への分類能力を判断しない。}
 
+\end{itemize}
+
+\begin{itemize}
+  \item \RevisionText{Strictの比較対象は、両手法の全時間帯が非空出力で完了したrunである。未完了の時間帯は再開時の生成対象となり得るため、このプロトコルは妥当な棄却を成功例として数えない。採用した保存記録では計80件の時間帯要求が全て最初のattemptで成功し、解析前後の件数減少も記録されていなかった（付録\ref{app:strict-completion}）。この確認範囲では空出力の再試行による影響は観測されておらず、指標を押し上げたと断定しない。}
 \end{itemize}
 
 \subsection{合成ログの系列回収指標}
@@ -1217,7 +1295,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{table}[htbp]
-  \caption{評価1：Solのvalidation F1上位10条件（全28条件を各5 run，平均$\pm$標本標準偏差）．}
+  \caption{評価1：Solのvalidation F1上位10条件（全28条件を各5 run、平均$\pm$標本標準偏差）。}
   \label{tab:sensitivity}
   \centering
   \small
@@ -1264,7 +1342,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \begin{table}[!tb]
   % RESULT_SLOT: eval6_full; replace only with the same verified track.
-  \caption{評価2 Full：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
+  \caption{評価2 Full：testのADL集合整合性（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
   \label{tab:adl-comparison}
   \centering
   \small
@@ -1287,7 +1365,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \label{sec:strict}
 
 \begin{itemize}
-  \item 両手法が全時間帯で完了したrunだけを、対応させて比較する。今回は両モデルとも5組を使う。
+  \item \RevisionText{両手法が全時間帯で完了したrunを、同じ番号で組にして比較する。今回は両モデルとも5組を使う。同番号は同じ乱数条件や同じ被験者を表さず、独立に生成した反復へ付けた管理番号である。}
 
   \item Strictの結果を、表\ref{tab:adl-strict}に示す。
 
@@ -1296,11 +1374,11 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item 対応させたrunの差から、参考として95\%信頼区間を求めた。Solは[0.091, 0.312]、fable5は[0.082, 0.264]だった。
+  \item \RevisionText{同番号で組にした生成反復の差から、参考として95\%信頼区間を求めた。Solは[0.091, 0.312]、fable5は[0.082, 0.264]だった。}
 
   \item この区間は、平均差$\pm t_{0.975,4}s_d/\sqrt{5}$で計算するStudent-$t$区間である。$s_d$は、runごとの差の標本標準偏差を表す。
 
-  \item 計算では、各組の差が独立で、おおむね正規分布に従うと仮定する。ただし5回のrunだけでは、その仮定を十分に確認できない。区間はrunの組み合わせ方にも依存する参考値である。
+  \item \RevisionText{計算では、各組の差が独立で、おおむね正規分布に従うと仮定する。ただし5回のrunだけでは、その仮定を十分に確認できない。区間はrunの組み合わせ方にも依存する参考値である。同じrun集合の組合せを替えても平均差は変わらないが、差の標準偏差と区間幅は変わり得る。自然な対応を利用して個体差を取り除いた比較としては解釈しない。}
 
 \end{itemize}
 
@@ -1311,7 +1389,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \begin{table}[!tb]
   % RESULT_SLOT: eval6_strict; replace only with the same verified track.
-  \caption{評価2 Strict：testのADL集合整合性（5 run，平均$\pm$標本標準偏差）．件数は抽出数/正解未定義を除いた評価対象数の平均．}
+  \caption{評価2 Strict：testのADL集合整合性（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
   \label{tab:adl-strict}
   \centering
   \small
@@ -1371,7 +1449,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run，平均$\pm$標本標準偏差）．出現数範囲は全runの最小--最大で，全220日を対象とする．同数の分割とrunごとの帯境界の違いにより範囲は重なり得る．}
+  \caption{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run、平均$\pm$標本標準偏差）。出現数範囲は全runの最小--最大で、全220日を対象とする。同数の分割とrunごとの帯境界の違いにより範囲は重なり得る。}
   \label{tab:frequency}
   \centering\small
   \setlength{\tabcolsep}{6pt}
@@ -1421,7 +1499,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{評価4：系列F1とtest活動区間被覆率．上段は14日学習の条件別，下段は期間別overall．共通testはDay 29--35．3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run，overallでは6条件も平均）．}
+  \caption{評価4：系列F1とtest活動区間被覆率。上段は14日学習の条件別、下段は期間別overall。共通testはDay 29--35。3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run、overallでは6条件も平均）。}
   \label{tab:hestia}
   \label{tab:hestia-duration}
   \centering
@@ -1481,7 +1559,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）．抽出数は各5 run，$n$はFRR・日単位再現率が定義できたrun数．}
+  \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）。抽出数は各5 run、$n$はFRR・日単位再現率が定義できたrun数。}
   \label{tab:home-recurrence}
   \centering
   \small
@@ -1512,7 +1590,11 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 % SOURCE: analysis.tex
 
 \chapter{考察}
-\section{RQ1：代表状態化条件の選定と影響}
+\begin{itemize}
+  \item \RevisionText{本章では、代表状態化による情報の選択、要約入力による候補選択と意味付与、評価対象の違いという三つの観点から結果を解釈する。各指標の値だけでなく、どの観測を保持し、何を正解として比較したかに着目する。}
+\end{itemize}
+
+\section{RQ1：状態の細かさと反復の保持}
 \begin{itemize}
   \item Solのvalidationでは、$K=10,h=2$と$h=3$の値が近かった。ただし、$K,h$を増やせば一方向に成績が上がるわけではなかった（表\ref{tab:sensitivity}）。
 
@@ -1524,7 +1606,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \end{itemize}
 
-\section{RQ2：入力表現・相対頻度とADL集合整合性}
+\section{RQ2：入力要約と候補選択を合わせた効果}
 \begin{itemize}
   \item RQ2のFull比較（表\ref{tab:adl-comparison}）では、両モデルで提案手法の平均ADL集合F1がLLM-onlyより高かった。一方、平均抽出数は少なかった。
 
@@ -1550,12 +1632,16 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item Fullの改善には、手法ごとの指示や出力後の処理の違いも含まれる。Strictにも、生成完了の判定や、空出力を再試行する規則が残っている。
+  \item \RevisionText{Fullの改善量には手法別の指示・後処理が含まれる。Strictの生成完了条件は第\ref{sec:metrics}節に従い、非空出力で完了した反復を比較する。}
 
   \item \RevisionText{Strictは、Solの提案手法で選んだ共通の$K,h$の下で、属性付き遷移要約と時刻順状態列を比べた結果である。表\ref{tab:strict-inputs}のとおり、明示する統計量、履歴の詳しさ、入力長が一緒に変わるため、個々の要素の効果は分離していない。}
 
   \item また、第\ref{sec:limitations}節の保存入力の問題は、解決していない。そのため、ここで述べる効果は保存版の観測に限り、境界を正しく処理したSTNでも確定したとはしない。
 
+\end{itemize}
+
+\begin{itemize}
+  \item \RevisionText{この比較から得られる設計上の示唆は、入力表現を選ぶ際に、解釈の対象としてどの候補が選ばれたかも合わせて評価すべきことである。属性付き遷移要約は隣接関係を明示する一方、直接入力は出現ごとの時刻と並びを残す。前者で整合する候補が選ばれたという観測は、両者が保持する情報の違いを踏まえて解釈できる。各属性の効果を特定するには、第\ref{sec:future-selection}節の分離評価が必要となる。}
 \end{itemize}
 
 \subsection{出力候補の相対頻度による違い}
@@ -1583,7 +1669,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \end{itemize}
 
-\section{RQ3：正解系列の回収と将来の再出現}
+\section{RQ3：意味的な対応・系列回収・再出現の違い}
 \label{sec:sequence-observation}
 \begin{itemize}
   \item 合成ログの評価4では、正解とするcanonical系列のF1が、頻度法より低い条件が多かった（表\ref{tab:hestia}）。
@@ -1603,7 +1689,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
   \item LLMが正解ADLと対応しやすい候補を選んでも、学習側で選んだcanonical系列に、完全一致するとは限らない。
 
-  \item 代表状態に対応せずOtherへ割り当てること、canonical系列の選び方、学習期間による正解集合の変化も、結果に関係する可能性がある。
+  \item \RevisionText{代表状態に対応せず状態Otherへ割り当てること、canonical系列の選び方、学習期間による正解集合の変化も、結果に関係する可能性がある。}
 
   \item ただし、保存STNの境界処理も未解決である。正解系列を十分に回収できなかった理由を、要約による情報損失だけと決めることはできない。
 
@@ -1637,7 +1723,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \begin{itemize}
   \item モデルを比べるときは、F1そのものの順位だけでなく、各モデルでLLM-onlyからどれだけ改善したかも見る。
 
-  \item Fullの平均F1差はfable5の方が大きく、Strictで対応させたrunの差はSolの方が大きかった。改善の方向は両モデルで同じでも、改善幅は比較条件によって異なる。
+  \item \RevisionText{Fullの平均F1差はfable5の方が大きく、Strictで同番号で組にしたrunの差はSolの方が大きかった。改善の方向は両モデルで同じでも、改善幅は比較条件によって異なる。}
 
   \item 実宅の再出現率は、fable5の方が高かった。このように、どのモデルが高い値を示すかは、指標とデータ条件によって異なった。
 
@@ -1650,7 +1736,6 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
   \item この結果から、候補選択、同じ候補へのADL付与、行動全体の回収、根拠文の品質を、別々に確かめる必要がある。具体的な追加評価は第\ref{sec:future-work}節に示す。
 
-  \item この区別により、次に何を確かめるべきかを整理できる。候補の選び方、同じ候補への意味付け、行動の見逃し、根拠文が入力に忠実かを、別々に検証する必要がある。
 
 \end{itemize}
 
@@ -1750,20 +1835,9 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \end{itemize}
 
-\paragraph{正解定義と生成完了条件}
 \begin{itemize}
-  \item 以前の作業では、Wake-upを無条件に付ける処理を修正した。そのうえで、保存済みの候補を使い、評価1--3・6を採点し直した。
-
-  \item ただし、Bed\_to\_Toiletの157区間は、すべて既存の30分ルールに当てはまった。また、対象となる衛生行動の注釈もなかったため、指標と順位は変わらなかった。
-
-  \item このルールでは、夜中に一度起きることと、朝の起床を区別しない。そのため、指示文にある夜間トイレの説明とは、意味の違いが残る。
-
-  \item Strictは、空出力を完了と認めず、形式に合わないレコードを除く。今回の採用記録は2モデル×2手法×5 run×4時間帯の計80件で、全て最初のattemptで成功していた。保存された解析前後の件数にも、形式不適合による減少の記録はなかった。
-
-  \item 最後に残る設定記録（metadata）には、両モデルとも失敗した試行や件数減少の記録はない。ただし、過去の除外・再開の履歴や、途中保存時の入力と指示文が同じだったかは、全runで保証されていない。
-
+  \item \RevisionText{ADL変換規則とStrictの完了条件は第\ref{sec:metrics}節で定義した。今後は夜間覚醒と朝の起床を区別できる正解定義と、妥当な棄却を生成失敗から区別する完了条件を検討する。保存記録の確認範囲は付録\ref{app:strict-completion}に示す。}
 \end{itemize}
-
 
 \begin{itemize}
   \item まず、日・時間帯を区切ったSTNと、区間全体の連続性を検査できる系列照合を用意する。候補と元ログの出現日時を対応付け、生成時の入力・指示文・設定・成功履歴を保存したうえで、条件選定から必要な評価をやり直す。
@@ -1803,7 +1877,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \end{itemize}
 
 \begin{itemize}
-  \item 系列の長さ、同じ状態へのループ、エッジの有無、設定した確率の条件を守るかの検査は、Structural Groundedness（構造制約遵守）である。意味に根拠があること（semantic groundedness）や、根拠文が入力に忠実なこと（rationale faithfulness）とは別である。
+  \item \RevisionText{Structural Groundedness（構造条件への適合度）は、系列長、自己ループ、入力エッジの存在、設定した遷移確率閾値を検査する診断である。Fullの20\%は候補検討の重点を示す目安であるため、全エッジに20\%以上を要求する診断は、指示への違反率とは一致しない。構造条件を満たしても、系列全体の観測支持、ADLの意味的な正しさ、根拠文の忠実性は別に確かめる必要がある。}
 
   \item Strictには、Fullの20\%を重視する候補規則がない。その閾値を使う指標を、そのままStrictに適用しない。
 
@@ -1856,11 +1930,9 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \end{itemize}
 
-\paragraph{説明品質とモデル範囲}
+\paragraph{モデル範囲}
 \begin{itemize}
-  \item 名称と根拠文の人手評価（Human Evaluation）は、まだ終わっていない。入力に忠実か、利用者に役立つかも未検証である。
 
-  \item 構造の規則を守ることや、ADL集合が対応することを、その代わりの証拠にはしない。
 
   \item 使ったLLMは、Solとfable5の2モデルだけである。改善の方向が同じでも、モデルに依存せず成り立つと証明したわけではない。
 
@@ -1969,6 +2041,21 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \clearpage
 
+\paragraph{Strictの完了記録と正解ラベルの確認}
+\label{app:strict-completion}
+\begin{itemize}
+  \item \RevisionText{採用記録の2モデル×2手法×5 run×4時間帯、計80件は全て最初のattemptで成功し、解析前後の件数減少も記録されていなかった。確認対象は前述のrun別metadataであり、それ以前の除外・再開履歴や完全なrequestの同一性までは確認できない。Wake-upの無条件付与を除いた既存の再採点では、Bed\_to\_Toiletの157区間が全て30分規則に該当し、対象の衛生行動注釈もなかったため、評価1--3・6の指標・順位は変わらなかった。これは既存の確認記録であり、今回の記述修正で再採点した結果ではない。}
+\end{itemize}
+
+\paragraph{シミュレータのソースと版情報}
+\label{app:simulator-source}
+\begin{itemize}
+  \item \RevisionText{独立実装の構成は\path{Hestia/README.md}と\path{Hestia/pyproject.toml}、実行処理は\path{Hestia/src/smart_home_sim/engine.py}、採用実験の仕様は\path{Hestia/docs/noise_free_evaluation.md}にある。宣言版0.1.0とPython 3.11以上という要件は現在のソースで確認した値である。依存関係の固定情報は\path{Hestia/uv.lock}にあるが、これだけから保存結果の生成時commit・実行環境を特定することはできない。配布時には採用結果に対応するソース版、シナリオ、依存関係の版を一組で保存・提示する。}
+\end{itemize}
+
+
+\clearpage
+
 % SOURCE: appendix_quality.tex
 
 \chapter{出力候補集合の補助的な品質診断}
@@ -2034,6 +2121,10 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 
 
+\end{itemize}
+
+\begin{itemize}
+  \item \RevisionText{ルール法の選択規則と、以下の反復・生活コンテキストの品質判定は、一部の構造条件を共有する。この診断では、その条件を満たすよう選別した手法が有利になり得るため、規則への適合を比較する結果として読む。人が有用と認める行動候補の優劣は、独立した人手評価を要する。}
 \end{itemize}
 
 \section{操作的な品質定義と分母}
@@ -2116,7 +2207,7 @@ FragmentationRateは、比べられる系列の組がある場合だけ計算す
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{補助評価6：修正版仕様のパターン品質．提案手法は5 runの平均$\pm$標本標準偏差，その他は1回（両モデルで同値）．件数は出力数/評価可能数の平均．提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run．}
+  \caption{補助評価6：修正版仕様のパターン品質。提案手法は5 runの平均$\pm$標本標準偏差、その他は1回（両モデルで同値）。件数は出力数/評価可能数の平均。提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run。}
   \label{tab:quality}
   \centering
   \small

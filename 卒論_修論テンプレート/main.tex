@@ -19,7 +19,12 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 % 今回の本文修正を濃い緑で表示する（推敲コメントの赤とは区別）。
-\definecolor{revisiongreen}{RGB}{0,110,55}
+% 提出用はコンパイル時に \FinalSubmission を定義する。
+\ifdefined\FinalSubmission
+  \definecolor{revisiongreen}{RGB}{0,0,0}
+\else
+  \definecolor{revisiongreen}{RGB}{0,110,55}
+\fi
 \newcommand{\RevisionText}[1]{\leavevmode{\color{revisiongreen}#1}}
 
 \usetikzlibrary{arrows.meta,positioning}

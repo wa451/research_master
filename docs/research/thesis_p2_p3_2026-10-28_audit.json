@@ -1,0 +1,975 @@
+{
+  "date": "2026-10-28",
+  "baseline_commit": "c0abcce",
+  "scope": [
+    "M07",
+    "M05",
+    "related-work",
+    "N01",
+    "N02",
+    "N03",
+    "N04",
+    "N05"
+  ],
+  "source_checks": {
+    "bullet_body_match": true,
+    "items": 428,
+    "review_notes": 411,
+    "preserved_existing_tables": 11,
+    "removed_duplicate_table": "tab:worked-vector",
+    "new_tables": [
+      "tab:adl-vocabulary",
+      "tab:adl-mapping"
+    ],
+    "result_numerals_and_equations_unchanged": true,
+    "P1_passages_preserved": true,
+    "excluded_issues_unchanged": true,
+    "result_source_hashes_unchanged": 17
+  },
+  "pdf_checks": {
+    "prose": {
+      "pages": 72,
+      "green_pages": [
+        2,
+        6,
+        7,
+        9,
+        11,
+        13,
+        14,
+        15,
+        18,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        29,
+        30,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        55,
+        57,
+        66,
+        69
+      ],
+      "comments": 0,
+      "all_comments_directly_below_item_on_same_page": true,
+      "figures": 4,
+      "tables": 14,
+      "references": 22,
+      "outline": [
+        [
+          "第1章はじめに",
+          6
+        ],
+        [
+          "第2章関連研究",
+          10
+        ],
+        [
+          "2.1系列パターンマイニング",
+          10
+        ],
+        [
+          "2.2スマートホームの習慣・ADLmining",
+          11
+        ],
+        [
+          "2.3センサ情報の言語表現・グラフ表現",
+          12
+        ],
+        [
+          "2.4スマートホーム推薦・個人化",
+          12
+        ],
+        [
+          "2.5スマートホームでのLLM利用と説明生成",
+          13
+        ],
+        [
+          "2.6本研究の課題と比較対象の位置付け",
+          14
+        ],
+        [
+          "第3章提案手法",
+          17
+        ],
+        [
+          "3.1データの前処理",
+          17
+        ],
+        [
+          "3.2代表状態検出と代表状態へのマッピング",
+          20
+        ],
+        [
+          "3.3状態遷移ネットワークの構築",
+          21
+        ],
+        [
+          "3.4LLMを用いたパターン検出",
+          22
+        ],
+        [
+          "3.5センサの記録から解釈までの具体例",
+          24
+        ],
+        [
+          "第4章評価",
+          28
+        ],
+        [
+          "4.1リサーチクエスチョンと評価プロトコル",
+          28
+        ],
+        [
+          "4.2データセットと実験条件",
+          29
+        ],
+        [
+          "4.2.1Arubaとモデル・期間分割",
+          29
+        ],
+        [
+          "4.2.2Hestia：制御された合成環境",
+          30
+        ],
+        [
+          "4.2.3SwitchBot：実宅の時間的再出現",
+          32
+        ],
+        [
+          "4.3比較条件と採点方法",
+          33
+        ],
+        [
+          "4.3.1比較対象とFull・Strictの条件",
+          33
+        ],
+        [
+          "4.3.2候補の出現と正解ADL集合",
+          34
+        ],
+        [
+          "4.3.3ADL集合F1と集計方法",
+          36
+        ],
+        [
+          "4.3.4合成ログの系列回収指標",
+          38
+        ],
+        [
+          "4.3.5実宅ログの将来再出現指標",
+          40
+        ],
+        [
+          "4.4評価1：代表状態化条件の比較と選定（RQ1）",
+          41
+        ],
+        [
+          "4.5評価2：STN入力と直接入力の比較結果（RQ2）",
+          42
+        ],
+        [
+          "4.5.1手法ごとの指示・処理を用いた比較（Full）",
+          42
+        ],
+        [
+          "4.5.2指示・出力処理を共通にした比較（Strict）",
+          42
+        ],
+        [
+          "4.6評価3：候補の相対頻度と整合性の関係（RQ2）",
+          43
+        ],
+        [
+          "4.7評価4：合成ログでの正解系列の回収（RQ3(a)）",
+          44
+        ],
+        [
+          "4.8評価5：同一実宅での将来再出現（RQ3(b)）",
+          46
+        ],
+        [
+          "第5章考察",
+          48
+        ],
+        [
+          "5.1RQ1：状態の細かさと反復の保持",
+          48
+        ],
+        [
+          "5.2RQ2：入力要約と候補選択を合わせた効果",
+          49
+        ],
+        [
+          "5.2.1出力候補の相対頻度による違い",
+          50
+        ],
+        [
+          "5.3RQ3：意味的な対応・系列回収・再出現の違い",
+          50
+        ],
+        [
+          "5.4モデル依存性と研究の貢献の範囲",
+          52
+        ],
+        [
+          "第6章結論と今後の課題",
+          53
+        ],
+        [
+          "6.1結論",
+          53
+        ],
+        [
+          "6.2今後の課題",
+          55
+        ],
+        [
+          "6.2.1入力・系列照合と評価条件の確定",
+          55
+        ],
+        [
+          "6.2.2候補選択・ADL付与と行動の網羅性",
+          56
+        ],
+        [
+          "6.2.3名称・根拠と構造制約の評価",
+          56
+        ],
+        [
+          "6.2.4効率とスケーラビリティ",
+          57
+        ],
+        [
+          "6.2.5住宅・居住者・モデルへの適用範囲",
+          57
+        ],
+        [
+          "謝辞",
+          59
+        ],
+        [
+          "参考文献",
+          60
+        ],
+        [
+          "付録A実装と保存成果物の再現性情報",
+          64
+        ],
+        [
+          "付録B出力候補集合の補助的な品質診断",
+          67
+        ],
+        [
+          "B.1目的と主要RQとの関係",
+          67
+        ],
+        [
+          "B.2比較手法",
+          68
+        ],
+        [
+          "B.3操作的な品質定義と分母",
+          70
+        ],
+        [
+          "B.4結果と解釈",
+          71
+        ],
+        [
+          "B.5この診断が補完するもの",
+          71
+        ]
+      ],
+      "rendered_all_pages": 72,
+      "unchanged_text_extraction_cids": [
+        "(cid:7722)",
+        "(cid:7975)"
+      ],
+      "underfull_hbox_count": 1,
+      "overfull_or_unresolved_reference_count": 0
+    },
+    "bullets": {
+      "pages": 71,
+      "green_pages": [
+        2,
+        6,
+        7,
+        9,
+        11,
+        12,
+        14,
+        15,
+        16,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        28,
+        29,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        43,
+        45,
+        46,
+        47,
+        48,
+        49,
+        51,
+        54,
+        55,
+        65,
+        68
+      ],
+      "comments": 0,
+      "all_comments_directly_below_item_on_same_page": true,
+      "figures": 4,
+      "tables": 14,
+      "references": 22,
+      "outline": [
+        [
+          "第1章はじめに",
+          6
+        ],
+        [
+          "第2章関連研究",
+          10
+        ],
+        [
+          "2.1系列パターンマイニング",
+          10
+        ],
+        [
+          "2.2スマートホームの習慣・ADLmining",
+          11
+        ],
+        [
+          "2.3センサ情報の言語表現・グラフ表現",
+          12
+        ],
+        [
+          "2.4スマートホーム推薦・個人化",
+          12
+        ],
+        [
+          "2.5スマートホームでのLLM利用と説明生成",
+          13
+        ],
+        [
+          "2.6本研究の課題と比較対象の位置付け",
+          14
+        ],
+        [
+          "第3章提案手法",
+          16
+        ],
+        [
+          "3.1データの前処理",
+          17
+        ],
+        [
+          "3.2代表状態検出と代表状態へのマッピング",
+          19
+        ],
+        [
+          "3.3状態遷移ネットワークの構築",
+          20
+        ],
+        [
+          "3.4LLMを用いたパターン検出",
+          21
+        ],
+        [
+          "3.5センサの記録から解釈までの具体例",
+          23
+        ],
+        [
+          "第4章評価",
+          27
+        ],
+        [
+          "4.1リサーチクエスチョンと評価プロトコル",
+          27
+        ],
+        [
+          "4.2データセットと実験条件",
+          27
+        ],
+        [
+          "4.2.1Arubaとモデル・期間分割",
+          27
+        ],
+        [
+          "4.2.2Hestia：制御された合成環境",
+          29
+        ],
+        [
+          "4.2.3SwitchBot：実宅の時間的再出現",
+          31
+        ],
+        [
+          "4.3比較条件と採点方法",
+          31
+        ],
+        [
+          "4.3.1比較対象とFull・Strictの条件",
+          31
+        ],
+        [
+          "4.3.2候補の出現と正解ADL集合",
+          32
+        ],
+        [
+          "4.3.3ADL集合F1と集計方法",
+          34
+        ],
+        [
+          "4.3.4合成ログの系列回収指標",
+          36
+        ],
+        [
+          "4.3.5実宅ログの将来再出現指標",
+          38
+        ],
+        [
+          "4.4評価1：代表状態化条件の比較と選定（RQ1）",
+          38
+        ],
+        [
+          "4.5評価2：STN入力と直接入力の比較結果（RQ2）",
+          39
+        ],
+        [
+          "4.5.1手法ごとの指示・処理を用いた比較（Full）",
+          39
+        ],
+        [
+          "4.5.2指示・出力処理を共通にした比較（Strict）",
+          39
+        ],
+        [
+          "4.6評価3：候補の相対頻度と整合性の関係（RQ2）",
+          41
+        ],
+        [
+          "4.7評価4：合成ログでの正解系列の回収（RQ3(a)）",
+          42
+        ],
+        [
+          "4.8評価5：同一実宅での将来再出現（RQ3(b)）",
+          44
+        ],
+        [
+          "第5章考察",
+          45
+        ],
+        [
+          "5.1RQ1：状態の細かさと反復の保持",
+          45
+        ],
+        [
+          "5.2RQ2：入力要約と候補選択を合わせた効果",
+          46
+        ],
+        [
+          "5.2.1出力候補の相対頻度による違い",
+          47
+        ],
+        [
+          "5.3RQ3：意味的な対応・系列回収・再出現の違い",
+          47
+        ],
+        [
+          "5.4モデル依存性と研究の貢献の範囲",
+          49
+        ],
+        [
+          "第6章結論と今後の課題",
+          51
+        ],
+        [
+          "6.1結論",
+          51
+        ],
+        [
+          "6.2今後の課題",
+          53
+        ],
+        [
+          "6.2.1入力・系列照合と評価条件の確定",
+          53
+        ],
+        [
+          "6.2.2候補選択・ADL付与と行動の網羅性",
+          54
+        ],
+        [
+          "6.2.3名称・根拠と構造制約の評価",
+          54
+        ],
+        [
+          "6.2.4効率とスケーラビリティ",
+          55
+        ],
+        [
+          "6.2.5住宅・居住者・モデルへの適用範囲",
+          56
+        ],
+        [
+          "謝辞",
+          57
+        ],
+        [
+          "参考文献",
+          58
+        ],
+        [
+          "付録A実装と保存成果物の再現性情報",
+          62
+        ],
+        [
+          "付録B出力候補集合の補助的な品質診断",
+          66
+        ],
+        [
+          "B.1目的と主要RQとの関係",
+          66
+        ],
+        [
+          "B.2比較手法",
+          67
+        ],
+        [
+          "B.3操作的な品質定義と分母",
+          68
+        ],
+        [
+          "B.4結果と解釈",
+          70
+        ],
+        [
+          "B.5この診断が補完するもの",
+          71
+        ]
+      ],
+      "rendered_all_pages": 71,
+      "unchanged_text_extraction_cids": [
+        "(cid:7975)"
+      ],
+      "underfull_hbox_count": 0,
+      "overfull_or_unresolved_reference_count": 0
+    },
+    "review": {
+      "pages": 94,
+      "green_pages": [
+        2,
+        7,
+        8,
+        9,
+        11,
+        12,
+        15,
+        18,
+        19,
+        20,
+        21,
+        23,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        36,
+        37,
+        38,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        52,
+        53,
+        56,
+        59,
+        60,
+        61,
+        64,
+        65,
+        66,
+        67,
+        71,
+        72,
+        85,
+        89
+      ],
+      "comments": 411,
+      "all_comments_directly_below_item_on_same_page": true,
+      "figures": 4,
+      "tables": 14,
+      "references": 22,
+      "outline": [
+        [
+          "第1章はじめに",
+          7
+        ],
+        [
+          "第2章関連研究",
+          13
+        ],
+        [
+          "2.1系列パターンマイニング",
+          13
+        ],
+        [
+          "2.2スマートホームの習慣・ADLmining",
+          14
+        ],
+        [
+          "2.3センサ情報の言語表現・グラフ表現",
+          15
+        ],
+        [
+          "2.4スマートホーム推薦・個人化",
+          16
+        ],
+        [
+          "2.5スマートホームでのLLM利用と説明生成",
+          17
+        ],
+        [
+          "2.6本研究の課題と比較対象の位置付け",
+          19
+        ],
+        [
+          "第3章提案手法",
+          22
+        ],
+        [
+          "3.1データの前処理",
+          22
+        ],
+        [
+          "3.2代表状態検出と代表状態へのマッピング",
+          26
+        ],
+        [
+          "3.3状態遷移ネットワークの構築",
+          27
+        ],
+        [
+          "3.4LLMを用いたパターン検出",
+          29
+        ],
+        [
+          "3.5センサの記録から解釈までの具体例",
+          30
+        ],
+        [
+          "第4章評価",
+          35
+        ],
+        [
+          "4.1リサーチクエスチョンと評価プロトコル",
+          35
+        ],
+        [
+          "4.2データセットと実験条件",
+          36
+        ],
+        [
+          "4.2.1Arubaとモデル・期間分割",
+          36
+        ],
+        [
+          "4.2.2Hestia：制御された合成環境",
+          38
+        ],
+        [
+          "4.2.3SwitchBot：実宅の時間的再出現",
+          40
+        ],
+        [
+          "4.3比較条件と採点方法",
+          41
+        ],
+        [
+          "4.3.1比較対象とFull・Strictの条件",
+          41
+        ],
+        [
+          "4.3.2候補の出現と正解ADL集合",
+          42
+        ],
+        [
+          "4.3.3ADL集合F1と集計方法",
+          44
+        ],
+        [
+          "4.3.4合成ログの系列回収指標",
+          47
+        ],
+        [
+          "4.3.5実宅ログの将来再出現指標",
+          50
+        ],
+        [
+          "4.4評価1：代表状態化条件の比較と選定（RQ1）",
+          50
+        ],
+        [
+          "4.5評価2：STN入力と直接入力の比較結果（RQ2）",
+          51
+        ],
+        [
+          "4.5.1手法ごとの指示・処理を用いた比較（Full）",
+          51
+        ],
+        [
+          "4.5.2指示・出力処理を共通にした比較（Strict）",
+          52
+        ],
+        [
+          "4.6評価3：候補の相対頻度と整合性の関係（RQ2）",
+          53
+        ],
+        [
+          "4.7評価4：合成ログでの正解系列の回収（RQ3(a)）",
+          55
+        ],
+        [
+          "4.8評価5：同一実宅での将来再出現（RQ3(b)）",
+          57
+        ],
+        [
+          "第5章考察",
+          59
+        ],
+        [
+          "5.1RQ1：状態の細かさと反復の保持",
+          59
+        ],
+        [
+          "5.2RQ2：入力要約と候補選択を合わせた効果",
+          60
+        ],
+        [
+          "5.2.1出力候補の相対頻度による違い",
+          62
+        ],
+        [
+          "5.3RQ3：意味的な対応・系列回収・再出現の違い",
+          63
+        ],
+        [
+          "5.4モデル依存性と研究の貢献の範囲",
+          65
+        ],
+        [
+          "第6章結論と今後の課題",
+          67
+        ],
+        [
+          "6.1結論",
+          67
+        ],
+        [
+          "6.2今後の課題",
+          70
+        ],
+        [
+          "6.2.1入力・系列照合と評価条件の確定",
+          70
+        ],
+        [
+          "6.2.2候補選択・ADL付与と行動の網羅性",
+          71
+        ],
+        [
+          "6.2.3名称・根拠と構造制約の評価",
+          72
+        ],
+        [
+          "6.2.4効率とスケーラビリティ",
+          73
+        ],
+        [
+          "6.2.5住宅・居住者・モデルへの適用範囲",
+          74
+        ],
+        [
+          "謝辞",
+          76
+        ],
+        [
+          "参考文献",
+          77
+        ],
+        [
+          "付録A実装と保存成果物の再現性情報",
+          81
+        ],
+        [
+          "付録B出力候補集合の補助的な品質診断",
+          86
+        ],
+        [
+          "B.1目的と主要RQとの関係",
+          86
+        ],
+        [
+          "B.2比較手法",
+          87
+        ],
+        [
+          "B.3操作的な品質定義と分母",
+          89
+        ],
+        [
+          "B.4結果と解釈",
+          92
+        ],
+        [
+          "B.5この診断が補完するもの",
+          93
+        ]
+      ],
+      "rendered_all_pages": 94,
+      "unchanged_text_extraction_cids": [
+        "(cid:7975)"
+      ],
+      "underfull_hbox_count": 0,
+      "overfull_or_unresolved_reference_count": 0
+    }
+  },
+  "black_submission_check": {
+    "pages": 72,
+    "text_identical_to_colored_version": true,
+    "all_text_black": true
+  },
+  "strict_saved_metadata_check": {
+    "requests": 80,
+    "first_attempt_success": 80,
+    "record_count_reductions": 0,
+    "scope": "採用済みrun metadataのみ。履歴全体と実requestの同一性は未確認。"
+  },
+  "source_sha256": {
+    "卒論_修論テンプレート/intro.tex": "7f8fa21e3b481cffeaad9992ce73d07c23fcb818ebb85cc8f709cc0225cc2d89",
+    "卒論_修論テンプレート/research.tex": "86634a4f88d2683b1dd5a83375150557c89e9c708cb3c0d6ac4f01dfa068b4fa",
+    "卒論_修論テンプレート/proposal.tex": "6d259a88a51f8f7315362dd7592ac21399efd8fa12d62dcc507f53ad5c8fdb55",
+    "卒論_修論テンプレート/experiment.tex": "21aa456a0cf0030ed375456c9824bdee3be7abbd198bff0c8998b822da860f30",
+    "卒論_修論テンプレート/analysis.tex": "a7f979a457b3767c1e3f13859f6054bf81a60e89d40d4526dbb8240fc1d7e934",
+    "卒論_修論テンプレート/conclu.tex": "70458f368ef8dacc0bf5432639e44c508c4dc59b105f90b0cb1e11f462302a07",
+    "卒論_修論テンプレート/appendix.tex": "74f5dfe9af3cfb8019434d9ebcb2fc703d8e6c40f189cf5bfa27b4e02aae618b",
+    "卒論_修論テンプレート/appendix_quality.tex": "4cdae7c5b7f3649fa8162051c8e5dda83388f025820a6b1e4b4557e6752a298a",
+    "卒論_修論テンプレート/main.tex": "c9124a4dbe6137fb1efd89c24fd6d7dc83b1daa2063c01ce3b05b3f391aea52f",
+    "卒論_修論テンプレート/main_bullets.tex": "0c97e9108a3bcac5cc962b58a5ca685c876d4e3b1700a868c778f4f5caf251f4",
+    "卒論_修論テンプレート/main_bullets_review.tex": "ee5ad54d25baeeb6fa550a6a43329ab25ac2523b27d76f76d292f4b7d9da78fb",
+    "卒論_修論テンプレート/bib/my.bib": "e186ce7e4ca5edcf80c6f9deff01e1e2c6ca8f0e5719250fce84d8091c2cbae8"
+  },
+  "pdf_sha256": {
+    "卒論_修論テンプレート/main.pdf": "11fbf9de7e5b82a7df68b8f2e076d2a4ab8b52e0d1c935fc2594df57efe3821e",
+    "卒論_修論テンプレート/main_bullets.pdf": "f352fdd7b63c5516811324629c46747e2919902685e8a4d2c7545c6cf566fa50",
+    "卒論_修論テンプレート/main_bullets_review.pdf": "94f7d6fa08175feeff832fe0b5a49dfc2cf831657ca662ad239d6ce5467a3744"
+  },
+  "adopted_result_source_sha256": {
+    "results/final_candidate/statistics_20261007/table_eval6_full_final.csv": "eb532c1d8876d2f6ced948855c5e2c8f12915f01b0a66e7b4c613fce1c526767",
+    "results/final_candidate/statistics_20261007/table_eval6_strict_final.csv": "58209fb2b16818fceb1a3369109900bedc63cbcf2c039a0a25beba9e02cf5bb2",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_full/evaluation6_method_comparison.csv": "5c43555189af494c912a0af1e132ad68dc0adbc7e9e37316eacbf83ed68cd375",
+    "results/wake_up_gt_reassessment_20261005/gpt-5.6-sol/eval6_strict/evaluation6_strict_ablation_summary.csv": "e31c58cc8d6534a8a1efbc45eeac703704d7df085aab17757bd6e0344db851b4",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_full/evaluation6_method_comparison.csv": "72055878b3fb867a1c7262d36708ad4ba7c6dcd1bd0a30f5f5aaac549df094e7",
+    "results/wake_up_gt_reassessment_20261005/claude-fable-5/eval6_strict/evaluation6_strict_ablation_summary.csv": "19c553b1d98df8303e7e5bcb32c5f590dd8b18cc77cc1d52d0e65312c92de122",
+    "results/final_candidate/statistics_20261007/eval6_strict_paired_differences.csv": "16c2b809ec73abc9040f14a1e8037911d25e911791090a5b5dec599014e01430",
+    "results/gpt-5.6-sol/5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv": "e876b97134e3435ff91cb27e5514ec4de0d668c9c67bbc1dbce35e61645dc7f9",
+    "results/claude-fable-5/5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv": "efe3dff56955066c7daed64184dd00e02417575890651b525aad7a596bc881d7",
+    "results/gpt-5.6-sol/7_param_search_14d_5runs_individual_holdout/evaluation7_condition_summary.csv": "a31f00772be936b7a52126611d632e8b3249c819d76715017a2ee21c90e493d3",
+    "results/final_candidate/statistics_20261007/table_eval8_frequency_final.csv": "0085571f2e77c8fd406166f5368a080f0601eefd2d3e956611bd10822f943f5b",
+    "results/gpt-5.6-sol/9_hestia/duration/evaluation9_duration_summary.csv": "d749ee1b79b4ed14cbcf43540575ca8a0e3c8dc77e5c6c6bb4d4e0435272eeb5",
+    "results/claude-fable-5/9_hestia/duration_54f94fee_6ae9208d/evaluation9_duration_summary.csv": "451a9a2bdb5e1a381abe6e6ca95e571c3e775729c19025de68aede3dd7878ea3",
+    "results/gpt-5.6-sol/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary.csv": "df78b6dc7409fd1e4ee7395971453ab585724012bf58d61bd866b0c9d57d2ca9",
+    "results/gpt-5.6-sol/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary_by_run.csv": "d82fb2b7e8c4013c2772df1263b7e5fb5a803ef3c1727257a673a72a03685fba",
+    "results/claude-fable-5/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary.csv": "9177c00e1499dbb8a91c3579626e766e1732d53e0435a0b1c5108f9bd0771f0a",
+    "results/claude-fable-5/10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary_by_run.csv": "0ba23d2d1320b8d68032f733f7bf16b794756c1dd7e997aa3f940ff9b016de08"
+  },
+  "research_execution": {
+    "code_changes": false,
+    "experiments": 0,
+    "pattern_generation": 0,
+    "llm_calls": 0,
+    "rescoring": 0,
+    "result_changes": false
+  },
+  "visual_review": {
+    "all_page_contact_sheets_inspected": true,
+    "latest_acquisition_pages_inspected": true,
+    "checks": [
+      "figures",
+      "tables",
+      "equations",
+      "references",
+      "headers_and_footers",
+      "page_breaks",
+      "red_comment_placement"
+    ],
+    "limits": "章末・独立図表ページの余白はテンプレートに従う。"
+  },
+  "remaining": [
+    "Hestiaの結果生成時ソース版・実行環境",
+    "人感センサ各論理IDと設置場所の対応順、実測欠測率・通知遅延",
+    "LLMSEG全文の詳細条件比較",
+    "対象外：日跨ぎ処理・Hestia評価条件・再生成・結果更新"
+  ],
+  "author_supplied_collection_context": "2026-10-28のユーザー回答。本人・単身・3設置場所・照明/エアコン。倫理審査不要は著者判断として記載。",
+  "collector_source_reference": {
+    "repository": "switchbot_logger",
+    "head_at_read": "b04428884f1588583e8ebcd23e5f7476ed059e68",
+    "files": [
+      "README.md",
+      "main.py",
+      "switchbot_aruba/exporter.py"
+    ],
+    "historical_deployment_identity_confirmed": false
+  }
+}
