@@ -4,7 +4,7 @@
 \section{リサーチクエスチョンと評価プロトコル}
 \label{sec:protocol}
 
-本章では、表\ref{tab:rq-evaluation-map}に示す評価1～5の順に結果を述べる。先にデータセットと条件、比較方法と採点規則を定める。補助評価6の品質診断は付録\ref{app:quality}に示す。
+\RevisionText{本章では、表\ref{tab:rq-evaluation-map}に示す評価1～6の順に結果を述べる。先にデータセットと条件、比較方法と採点規則を定める。評価6は、主要評価とは異なる生成・ラベル付与条件で候補集合を診断する補助評価である。}
 
 \begin{table}[t]
   \caption{研究上の問いと論文内の評価の対応}
@@ -20,7 +20,7 @@
     RQ2 & 評価3 & 出力候補の相対頻度と整合性の関係（事後分析） \\
     RQ3(a) & 評価4 & 合成ログの正解系列回収・環境や学習期間による違い \\
     RQ3(b) & 評価5 & 同一実宅の将来期間での再出現 \\
-    付録B & 補助評価6 & 別の生成条件による出力候補の品質診断 \\
+    補助診断 & 評価6 & 別の生成・ラベル付与条件による出力候補集合の品質比較 \\
     \bottomrule
   \end{tabularx}}
 \end{table}
@@ -64,14 +64,24 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
   \end{tabularx}}
 \end{table}
 
-FullとStrictで使う指示文、出力形式、保存された設定情報の参照先を、付録\ref{app:reproducibility}にまとめる。
+\paragraph{実装・生成記録と参照版}
+\label{sec:reproducibility}
+\RevisionText{本稿の公開ソースへのリンクは、閲覧用commit \href{https://github.com/wa451/research_master/tree/f449aa500aa423f2da5c410bc4bfac1bf5237bf2}{\texttt{f449aa5}}に固定する。これは保存済みの全実験を生成したコード版ではなく、手元で修正した評価定義とも差分がある。実行入口は、\repofile{scripts/run_build_network_from_labeled_casas.py}{状態表・STN構築}、\repofile{scripts/run_llm_extraction.py}{Full生成}、\repofile{scripts/run_evaluation6_strict_ablation.py}{Strict生成}であり、Full・Strictの期間分割と採点手順は\repofile{docs/evaluations/evaluation_6_adl_interpretation_set.md}{評価仕様}に示す。コマンド例の値ではなく、本章の採用条件を実験条件とする。}
+
+\RevisionText{前処理と状態要約の実装は、公開リポジトリの\repofile{configs/aruba_sensor_map_individual.json}{センサ対応設定}、\repofile{src/behavior_pattern_mining/data/state_vectors.py}{状態ベクトル生成}、\repofile{src/behavior_pattern_mining/visualization/state_transition_visualizer.py}{代表状態表・STN構築}を参照できる。}
+
+\RevisionText{Strictの保存manifestには、個別センサ表現、$K=10,h=2$、生成14日間、4時間帯、指示文・状態表・入力ログのSHA-256を記録している。34次元はセンサ対応設定と状態表ヘッダの照合により確認した。生成設定と完了状態は、モデル別の\texttt{model\_metadata.json}とrun別metadataに記録される。Fullにもモデル設定の記録はあるが、過去runの生成時指示文のhashは確認できず、公開指示文との同一性を遡及的に保証できない。これらの記録は、APIへ送った完全なrequestの復元を保証するものではない。}
+
+\RevisionText{具体例に用いた状態表・STN・P002のLLM出力を含む保存成果物は、参照した公開ソースには含まれない。現時点では公開ソースだけから保存確率や出力を照合できず、コード・論文・結果の版の対応付けと再現用成果物の公開が未解決である。}
 
 \RevisionText{実験環境の出典と取得条件は、観測の意味を判断するために区別して示す。Arubaは公開された活動注釈付きセンサ記録、以下のHestiaは生成規則が既知の合成記録、SwitchBotは正解ADLを持たない実宅記録である。}
 
 \subsection{Hestia：制御された合成環境}
 \label{sec:additional-settings}
 
-\RevisionText{本稿のHestiaは、OliveiraらのHESTIA\cite{oliveira2025hestia}に着想を得て独立に実装した\path{hestia-cleanroom-sim}（宣言版0.1.0）であり、原著の公式実装とは区別する。住宅の接続、週間の行動予定、住人の移動と機器操作から、センサイベントと正解活動区間を生成する。Python上でSimPyが離散イベントの進行、NetworkXが移動経路、Pydanticが設定検証を担う。原著での実環境との検証結果を、この実装の妥当性の証拠として継承しない。ソースと版情報の所在を付録\ref{app:simulator-source}に示す。}
+\RevisionText{本稿のHestiaは、OliveiraらのHESTIA\cite{oliveira2025hestia}に着想を得て独立に実装した\path{hestia-cleanroom-sim}（宣言版0.1.0）であり、原著の公式実装とは区別する。住宅の接続、週間の行動予定、住人の移動と機器操作から、センサイベントと正解活動区間を生成する。Python上でSimPyが離散イベントの進行、NetworkXが移動経路、Pydanticが設定検証を担う。原著での実環境との検証結果を、この実装の妥当性の証拠として継承しない。}
+
+\RevisionText{ソース構成と依存関係は独立実装の\path{README.md}、\path{pyproject.toml}、\path{uv.lock}、実行処理は\path{src/smart_home_sim/engine.py}、採用実験の仕様は\path{docs/noise_free_evaluation.md}に示される。宣言版0.1.0とPython 3.11以上は現在のソースで確認した要件であり、保存結果の生成時commit・実行環境はこれらだけでは特定できない。}
 
 図\ref{fig:hestia-homes}に3住宅の構成を示す。compactは居間、corridorは廊下を移動の中心とし、branchedでは廊下から居間を経由して書斎につながる。
 
@@ -175,6 +185,10 @@ Fullでは、手法ごとの指示文と結果の統合処理を用い、処理�
 
 \RevisionText{入力を替えると、明示される統計量、履歴の詳しさ、入力長も一緒に変わる。したがってStrictは、属性付き遷移要約という入力設計の比較であり、グラフ構造だけの効果を切り分ける実験ではない。}
 
+\paragraph{指示文と出力形式}
+\label{sec:output-formats}
+\RevisionText{指示文の全文は、\repofile{prompts/pattern_extraction_prompt.md}{Full提案手法}、\repofile{prompts/direct_log_pattern_extraction_prompt.md}{Full直接入力}、\repofile{prompts/evaluation6_strict_ablation_prompt.md}{Strict共通指示}として参照できる。Fullの時間帯別応答は「名前」「ADL系列ラベル」「解釈の根拠」「遷移のパターン」の4キーを持つJSON配列であり、統合後は\path{pattern_id}、\path{sequence}、\path{time_band_interpretations}へまとめる。Strictは\path{time_band}、\path{pattern_name}、\path{adl_sequence}、\path{rationale}、\path{state_sequence}の5キーを持つJSON配列で、形式名は\path{evaluation6_strict_ablation_v1}である。許可する10種類のADLは共通だが、Fullの20\%重点化指示はStrictにはない。}
+
 \subsection{候補の出現と正解ADL集合}
 
 圧縮済みの評価系列で、候補と連続する部分系列が完全一致する箇所を探す。開始位置を1状態ずつ動かし、区間が重なっていても開始位置が違えば、別の出現として数える。
@@ -257,7 +271,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 \RevisionText{この指標が測るのは、系列・時間帯ごとの複数出現をまとめた活動カテゴリとの対応である。ADLの実行順序、一回の出現内での活動のまとまり、活動の開始・終了時刻は評価対象に含まれない。Recallの分母は、その出力候補の正解ADL集合の大きさであり、住宅内の全活動数ではない。候補ごとのF1を平均する分母$|E_{m,r}|$には、出力しなかった候補と正解未定義の候補は含まれない。}
 \RevisionText{両手法が出力する候補と、それに対応する正解集合は異なる。比較値は候補選択とADL付与を合わせた結果であり、平均F1だけから候補の網羅性や固定候補への分類能力を判断しない。}
 
-\RevisionText{Strictの比較対象は、両手法の全時間帯が非空出力で完了したrunである。未完了の時間帯は再開時の生成対象となり得るため、このプロトコルは妥当な棄却を成功例として数えない。採用した保存記録では計80件の時間帯要求が全て最初のattemptで成功し、解析前後の件数減少も記録されていなかった（付録\ref{app:strict-completion}）。この確認範囲では空出力の再試行による影響は観測されておらず、指標を押し上げたと断定しない。}
+\RevisionText{Strictの比較対象は、両手法の全時間帯が非空出力で完了したrunである。未完了の時間帯は再開時の生成対象となり得るため、このプロトコルは妥当な棄却を成功例として数えない。採用した保存記録では計80件の時間帯要求が全て最初のattemptで成功し、解析前後の件数減少も記録されていなかった（2モデル×2手法×5 run×4時間帯のrun別metadata）。それ以前の除外・再開履歴や完全なrequestの同一性までは確認できない。この確認範囲では空出力の再試行による影響は観測されておらず、指標を押し上げたと断定しない。}
 
 \subsection{合成ログの系列回収指標}
 \label{sec:synthetic-metrics}
@@ -525,7 +539,171 @@ SolのFRRと日単位再現率は、空出力を除く4回のrunから平均し�
   \end{adjustbox}
 \end{table}
 
-\paragraph{別条件の補助的な品質診断}
+% 評価6を独立した補助診断として保持する。結果の再計算は行わない。
+\section{評価6：出力候補集合の品質比較}
+\label{sec:quality}
 
-別の生成条件で行った補助評価6の定義・比較手法・全結果は、付録\ref{app:quality}に示す。
-ADL注釈と対応する候補の割合ではルール法が、有用な候補の件数では遷移確率法が、提案手法を上回った。提案手法の断片化率は、比較できる系列の組がないため、N/Aである。
+
+評価6は、抽出した状態系列が学習側で対応付けたADLとtestでも対応するか、
+および出力集合内に構造的な反復・部分系列の重複がどの程度あるかを調べる補助診断である。
+候補選択とLLMが付与したADL集合の整合性を調べる主要評価2とは異なるため、独立したRQや主要性能の比較としては扱わない。
+候補選択による出力集合の品質を調べ、意味解釈の検証を補完する。
+
+評価6は同じ$K,h$でDay 1--154から状態表・候補・ADL対応を作成し、
+Day 155--220で品質を評価するため、評価2の14日生成とは区別する。
+
+すべての比較手法について、提案手法を含め、学習側の活動注釈との重複からADL集合を対応付け直す。
+このため、ここでのADL支持はLLM自身が付与したラベル集合や名称・根拠の正しさを測るものではない。
+「有用」は以下の操作的条件を満たすことを意味し、利用者にとって有用な生活行動解釈であるという判断とは区別する。
+
+\subsection{比較手法}
+パターン品質評価では、以下の手法を比較した。
+頻度、日付・時間帯ごとの支持度、局所遷移確率という候補選択基準と、規則追加の影響を切り分けるために採用した。
+実装定義は\repofile{src/behavior_pattern_mining/evaluation/adl_correspondence.py}{公開評価実装}の\path{count_contiguous_sequences}、\path{keep_rule_light/medium/strong}、\path{build_fp_growth_baseline_patterns}、\path{build_transition_probability_baseline_patterns}を参照する。
+文献は考え方の背景を示し、下記の個別条件は本稿の比較実装として定義する。
+以下で、$A$および$B$は代表状態を表し、$A\neq B$とする。
+
+\begin{itemize}
+  \item \textbf{Frequency（Freq）}：
+  学習期間の圧縮済み代表状態系列から、長さ2--4の
+  連続部分系列を列挙した。各系列の出現回数を算出し、
+  出現頻度の高い順に上位50件を出力した。
+  頻出系列を扱う基本的な比較\cite{agrawal1995sequential}として用いるが、間に別状態を挟む部分系列の探索は行わない。
+
+  \item \textbf{Rule-L}：
+  Freqの上位50件からOther等の未写像・ノイズ状態を含む系列を除外した。
+  Rule-L/M/Sは本稿で定義したrule-based filtersである。文脈に応じた推薦を扱う研究\cite{dilekh2024dynamic}とは目的と規則が異なり、ノイズ除去や反復除去だけで品質が改善するかを比較する。
+
+  \item \textbf{Rule-M}：
+  Rule-Lに加え、$A\rightarrow B\rightarrow A$型の直帰、
+  および2状態の交互反復を含む系列を除外した。
+  この規則は経過時間の閾値を用いない。
+
+  \item \textbf{Rule-S}：
+  Rule-Mに加え、系列内に同じ状態が再出現するものを除外した。
+
+  \item \textbf{FP-Growth-inspired（FP-inspired）}：
+  日付と時間帯の組を1トランザクションとし、
+  長さ2--4の連続部分系列をアイテムとして、その開始時刻が属するトランザクションへ割り当て、1-item支持度で順位付けした。
+  FP-Growthの頻出アイテム集合という考え方\cite{han2000fpgrowth}を参照するが、FP-tree構築や多アイテム集合探索を実行する原著アルゴリズムの再現ではない。
+  系列を含むトランザクションの割合を用いるため、同じ日・時間帯内の反復回数を数えるFreqとは異なる。最小支持度を0.05とし、
+  支持度の高い順に上位50件を出力した。
+
+  \item \textbf{FP-inspired+filter}：
+  FP-inspiredの出力に対し、本稿で定義した構造条件と時間条件による
+  追加フィルタを適用した。構造条件として、
+  $A\rightarrow A$、
+  $A\rightarrow\textit{Other}\rightarrow A$、
+  および
+  $A\rightarrow B\rightarrow A\rightarrow B$
+  を含む系列を除外した。さらに、各系列の出現区間について、
+  継続時間の中央値が1800秒を超える場合、または
+  90パーセンタイルが3600秒を超える場合に除外した。
+  これにより、単一の連続した生活行動としては長すぎる系列を
+  抑制した。
+
+  \item \textbf{Transition probability（Transition）}：
+  学習期間の圧縮済み代表状態系列の隣接遷移数から
+  $P(s_{i+1}\mid s_i)$を求めた。長さ2--4の経路について、
+  経路中の遷移確率の積をスコアとし、上位50件を出力した
+  （\repofile{src/behavior_pattern_mining/evaluation/adl_correspondence.py}{実装定義}）。
+  局所遷移の強さだけで候補を選ぶ比較であり、ADLラベルやLLMの解釈を候補順位に用いない。
+  実測の長さ2--4系列を直接数えるFreqと異なり、経路の全体が連続出現することを選択条件にしない。
+  % TODO: additional citation needed -- 1次Markovモデルに基づく経路順位付けの文献。
+
+\end{itemize}
+
+\RevisionText{ルール法の選択規則と、以下の反復・生活コンテキストの品質判定は、一部の構造条件を共有する。この診断では、その条件を満たすよう選別した手法が有利になり得るため、規則への適合を比較する結果として読む。人が有用と認める行動候補の優劣は、独立した人手評価を要する。}
+
+\subsection{評価指標}
+
+パターン品質評価では学習期間の重複時間比が0.1以上のADLを対応付け、
+最大重複ADLを必ず含む上位3カテゴリまでとした。非Otherとの
+重複があればOtherは除いた。テスト期間の出現数$N_p$、
+対応ADLに重なる出現数$N_p^{\mathrm{hit}}$、総出現時間$D_p$、
+対応ADLとの重複時間$D_p^{\mathrm{ADL}}$から
+\begin{equation}
+\label{eq:quality-support}
+\mathrm{Hit}(p)=\frac{N_p^{\mathrm{hit}}}{N_p},\qquad
+\mathrm{Purity}(p)=\frac{D_p^{\mathrm{ADL}}}{D_p}
+\end{equation}
+を求め、いずれかが0.3以上ならADL支持ありとした。
+
+生活コンテキストなしは、（i）自己・$A\!\to\!Other\!\to\!A$・
+$A\!\to\!B\!\to\!A\!\to\!B$反復、または（ii）非Other ADLへの
+HitとPurityがともに0.1未満、のいずれかとした。
+
+同一手法・試行・時間帯の評価可能パターン$p,q$について、
+$p\prec q$を$p$が$q$の真の連続部分系列であることと定義した。
+出現集合$O_p$について
+\begin{equation}
+\label{eq:quality-containment}
+\mathrm{Containment}(p,q)
+=
+\frac{|\{o\in O_p\mid\exists o'\in O_q:\ o\subseteq o'\}|}{|O_p|}
+\end{equation}
+が0.7以上となる$q$があれば$p$を断片とし、その集合を$F_{m,r}$
+とした。
+
+ADL支持あり、かつ構造的に無意味な系列でも断片でもないものを
+有用・非冗長とした。手法$m$、試行$r$の評価可能集合を$E_{m,r}$とし、
+\begin{equation}
+\label{eq:quality-rates}
+\mathrm{UsefulRate}
+  =\frac{N_{\mathrm{useful}}}{|E_{m,r}|},\qquad
+\mathrm{FragmentationRate}
+  =\frac{|F_{m,r}|}{|E_{m,r}|}
+\end{equation}
+と定義する（FragmentationRateは比較可能対が存在する場合のみ）。
+無文脈率は、上記の生活コンテキストなしに該当する候補数を$|E_{m,r}|$で割った値である。
+現行の評価6仕様では比較可能対がないrunはN/Aとし、平均・標準偏差から除外する。
+比較可能対があり断片数が0の場合だけ、評価可能な0と区別する。
+表\ref{tab:quality}はこの定義で保存された集計を用いる。
+比較機会がないことは、断片化を抑制した証拠ではない。
+UsefulRateも保存出力集合内の操作的指標であり、網羅性や非冗長性の保証ではない。
+評価4のfragmentationはcanonical正解の真の連続部分系列をpotential集合とする
+別の補助診断であり、評価6と分母を共有しない。本稿では評価4の断片化数値を追加せず、
+どちらからも断片化解消を主張しない。
+
+
+
+\subsection{評価結果と考察}
+% RESULT_SLOT: eval5_quality_reviewer_fixed; N/A excludes no-comparable-pair runs.
+表\ref{tab:quality}に評価6を示す。
+提案手法の有用・非冗長率はSol 0.731、fable5 0.725で近いが、
+有用パターン数はそれぞれ平均11.8件、15.8件である。
+両モデルともFreq、Rule-L、FP-inspired、FP-inspired+filter、Transitionを
+率では上回る一方、Rule-M/Sの0.800を下回った。
+Transitionは有用数30件で提案手法より多く、率と絶対数の順位は異なる。
+提案手法は両モデルとも全runで比較可能対がなく、現行仕様では断片化はN/Aである。
+すなわちN/A (no comparable pairs)であり、有効runは0、N/Aは5 runである。
+比較可能対があるRule-M/Sの断片化率0とは区別する。
+
+\begin{table}[!tb]
+  \caption{評価6：出力候補集合の品質。提案手法は5 runの平均$\pm$標本標準偏差、その他は1回（両モデルで同値）。件数は出力数/評価可能数の平均。提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run。}
+  \label{tab:quality}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    手法 & 件数 & 有用数 & 比較可能対 & 有用・非冗長率 & 断片化率 & 無文脈率 \\
+    \midrule
+    Freq & 50.0/50.0 & 15.0 & 72 & $0.300$ & $0.320$ & $0.220$ \\
+    Rule-L & 42.0/42.0 & 15.0 & 66 & $0.357$ & $0.381$ & $0.214$ \\
+    Rule-M & 20.0/20.0 & 16.0 & 4 & $0.800$ & $0.000$ & $0.000$ \\
+    Rule-S & 20.0/20.0 & 16.0 & 4 & $0.800$ & $0.000$ & $0.000$ \\
+    FP-inspired & 50.0/50.0 & 14.0 & 93 & $0.280$ & $0.380$ & $0.220$ \\
+    FP-inspired+filter & 43.0/43.0 & 17.0 & 67 & $0.395$ & $0.349$ & $0.093$ \\
+    Transition & 50.0/49.0 & 30.0 & 76 & $0.612$ & $0.122$ & $0.102$ \\
+    提案手法 (Sol) & 16.4/16.2 & 11.8 & 0 & $0.731\pm0.079$ & N/A & $0.147\pm0.024$ \\
+    提案手法 (fable5) & 22.0/21.8 & 15.8 & 0 & $0.725\pm0.052$ & N/A & $0.101\pm0.017$ \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+
+
+\RevisionText{これらの結果は、出力候補の割合と絶対件数で評価が変わることを示す。一方、評価2とは生成期間とラベル付与条件が異なるため、主要比較における候補選択と意味付与の寄与は分離できない。条件をそろえた品質比較と人手評価の計画は、第\ref{sec:future-selection}・\ref{sec:explanation}節に示す。}

@@ -167,7 +167,7 @@ Other & 生活文脈はあるが、上記に明確に分類しにくい行動\\
 \section{センサの記録から解釈までの具体例}
 \label{sec:worked-example}
 
-\RevisionText{図\ref{fig:worked-flow}は、二つのキッチンセンサを使う仮想例と、Arubaの14日間、$K=10,h=2$の実験で保存したSTN・LLM回答を結び付ける。保存ファイルは付録\ref{app:reproducibility}に示す。}
+\RevisionText{図\ref{fig:worked-flow}に、前処理の仮想例とArubaの保存情報を示す。成果物の公開範囲は第\ref{sec:reproducibility}節に示す。}
 
 \clearpage
 \begin{figure}[p]
@@ -209,7 +209,7 @@ ADL：Meal\\
 
 \clearpage
 
-\RevisionText{図\ref{fig:worked-flow}(2)では、変化するM015・M019の2列を示し、残り32列を0とする。平滑化によってOFFが反映される時刻と、対応する代表状態IDを同じ欄で確認できる。}
+\RevisionText{Arubaの例は14日間、$K=10,h=2$の保存結果を用いる。図\ref{fig:worked-flow}(2)では、変化するM015・M019の2列を示し、残り32列を0とする。平滑化によってOFFが反映される時刻と、対応する代表状態IDを同じ欄で確認できる。}
 
 過去5サンプルの最大値を使うため、07:00:20のM019のOFFは、平滑化後には07:00:24から現れる。07:00:23までは、07:00:19のONの値が窓内に残る。同じ理由で、M015のOFFは07:00:34から現れる。
 
