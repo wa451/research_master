@@ -8,7 +8,7 @@
 |---|---|
 | 無引数実行が正式条件とずれる。共通h=1／従来掲載h=0、CLI固定パス・設定未参照がある。 | [KI-01](../docs/research/known_issues.md#ki-01), [KI-05](../docs/research/known_issues.md#ki-05), [KI-14](../docs/research/known_issues.md#ki-14): 既定値・条件伝播の方針。現行掲載条件は結果manifestと照合する。 |
 | 評価2の独立runが疑わしい。batchから引数なし抽出でrun1 checkpointを再利用し得る。 | [KI-02](../docs/research/known_issues.md#ki-02), [KI-03](../docs/research/known_issues.md#ki-03): checkpointと集計契約。 |
-| ADLの期間・run分母に解釈差が残る。 | [KI-07](../docs/research/known_issues.md#ki-07), [KI-09](../docs/research/known_issues.md#ki-09): split、paired/pooled集計。Wake-up分類だけは2026-10-05に修正。STN境界は未修正。 |
+| ADLの期間・run分母に解釈差が残る。STN修正後の結果検証は未完了。 | [KI-07](../docs/research/known_issues.md#ki-07), [KI-09](../docs/research/known_issues.md#ki-09): split、paired/pooled集計。Wake-up分類は2026-10-05に修正。共通STN境界は2026-10-29に専用ブランチで実装修正、旧成果物は未更新（[KI-17](../docs/research/known_issues.md#ki-17)）。 |
 | 旧30日scopeは入力期間未検証／外部promptとfallbackのラベル差／成果物保管方針の不一致／遷移確率だけでは複数日の反復を保証しない。 | [KI-10](../docs/research/known_issues.md#ki-10), [KI-12](../docs/research/known_issues.md#ki-12), [KI-11](../docs/research/known_issues.md#ki-11), [KI-13](../docs/research/known_issues.md#ki-13)。 |
 
 これらの修正試行・効果がなかった方法は正本に記録されていないため不明。推測で補わず、文書の注意書きを実装修正済みと扱わない。

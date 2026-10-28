@@ -38,8 +38,9 @@ from src.behavior_pattern_mining.data.state_vectors import (
     compress_consecutive_state_vectors,
 )
 from src.behavior_pattern_mining.network.transitions import (
+    build_state_intervals,
     compress_consecutive_states,
-    compute_state_durations,
+    compute_interval_statistics,
     compute_transition_statistics,
 )
 from src.behavior_pattern_mining.states.state_mapping import (
@@ -126,6 +127,7 @@ class StateTransitionVisualizer:
         # データ保持用
         self.sensor_list = []
         self.state_vectors_df = None
+        self._observation_spans = None
         self.representative_states = []
         self.state_sequence = []
         self.transition_matrix = None
@@ -418,6 +420,21 @@ class StateTransitionVisualizer:
     def _compress_state_vectors(self):
         """連続する同じ状態ベクトルを除去"""
         original_length = len(self.state_vectors_df)
+        # 変化点だけでは最終状態の終了・変化のない日・欠測gapを復元できない。
+        # 圧縮対象や代表状態の頻度は変えず、圧縮前の観測範囲を別に保持する。
+        index = self.state_vectors_df.index
+        sample_duration = pd.Timedelta(SAMPLING_INTERVAL)
+        if not index.is_monotonic_increasing or not index.is_unique:
+            raise ValueError("sample timestamps must be strictly increasing")
+        if len(index) > 1 and (index[1:] - index[:-1] < sample_duration).any():
+            raise ValueError("sample intervals must not overlap")
+        breaks = np.flatnonzero(index[1:] - index[:-1] != sample_duration) + 1
+        starts = np.r_[0, breaks]
+        ends = np.r_[breaks, len(index)] - 1
+        self._observation_spans = [
+            (index[start], index[end] + sample_duration)
+            for start, end in zip(starts, ends)
+        ] if len(index) else []
         
         self.state_vectors_df = compress_consecutive_state_vectors(
             self.state_vectors_df
@@ -546,15 +563,23 @@ class StateTransitionVisualizer:
             for row in state_vectors.values
         ]
     
+    def _state_intervals(self, state_sequence=None):
+        """写像済み変化点を、圧縮前に保持した観測範囲へ戻す。"""
+        if self._observation_spans is None:
+            raise ValueError("create/compress state vectors before computing interval statistics")
+        return build_state_intervals(
+            self.state_sequence if state_sequence is None else state_sequence,
+            self.state_vectors_df.index,
+            self._observation_spans,
+        )
+
     def _calculate_state_durations(self):
         """各状態の滞在時間を計算（秒単位）"""
-        # データの日数を計算
-        self.num_days = max(len(self.state_vectors_df.index.normalize().unique()), 1)
-        self.state_durations = compute_state_durations(
-            state_sequence=self.state_sequence,
-            timestamps=self.state_vectors_df.index,
-            known_states=[*self.representative_states, "Other"],
+        statistics = compute_interval_statistics(
+            self._state_intervals(), [*self.representative_states, "Other"],
         )
+        self.num_days = max(statistics.num_days, 1)
+        self.state_durations = statistics.durations
         
         print(f"  滞在時間計算完了 (データ日数: {self.num_days}日):")
         for state in self.representative_states:
@@ -607,15 +632,15 @@ class StateTransitionVisualizer:
         """
         print("\nStep 5: 遷移確率行列の計算")
         
-        # マッピング後の自己遷移を圧縮
-        compressed_sequence = compress_consecutive_states(self.state_sequence)
-        
-        print(f"  マッピング後のパターン長: {len(self.state_sequence)}")
-        print(f"  圧縮後: {len(compressed_sequence)}")
-        
-        transition_statistics = compute_transition_statistics(
-            compressed_sequence
-        )
+        if self.state_vectors_df is None:
+            # 時刻なしの系列を直接渡す既存APIだけは系列統計として維持する。
+            transition_statistics = compute_transition_statistics(
+                compress_consecutive_states(self.state_sequence)
+            )
+        else:
+            transition_statistics = compute_interval_statistics(
+                self._state_intervals(), [*self.representative_states, "Other"],
+            )
         self.state_occurrences = transition_statistics.occurrences
         self.transition_matrix = transition_statistics.probabilities
         
@@ -637,66 +662,26 @@ class StateTransitionVisualizer:
         self.mode_transition_matrices = {}
         self.mode_state_occurrences = {}
         self.mode_state_sequences = {}
-        mapping_cache: Dict[StateVector, MappedState] = {}
+        self.mode_state_durations = {}
+        self.mode_num_days = {}
+        intervals = self._state_intervals(self._map_state_vectors(self.state_vectors_df))
         
         for mode_name, (start_time, end_time) in self.time_modes.items():
             print(f"\n  モード '{mode_name}' ({start_time} - {end_time}) を処理中...")
             
-            # 時間帯でフィルタリング
-            filtered_df = self._filter_by_time_mode(mode_name, start_time, end_time)
-            
-            # 空データチェック
-            if len(filtered_df) == 0:
+            statistics = compute_interval_statistics(
+                intervals, [*self.representative_states, "Other"],
+                time_mode=(start_time, end_time),
+            )
+            if not statistics.num_days:
                 print(f"    Warning: Mode '{mode_name}' has no data. Skipping...")
                 continue
-            
-            print(f"    データ行数: {len(filtered_df)}")
-            
-            # 代表状態順と閾値を維持しつつ、同じ生状態の距離計算を再利用する。
-            mode_sequence = self._map_state_vectors(
-                filtered_df,
-                mapping_cache=mapping_cache,
-            )
-            
-            # パターンが空の場合はスキップ
-            if len(mode_sequence) == 0:
-                print(f"    Warning: Mode '{mode_name}' has empty sequence. Skipping...")
-                continue
-            
-            self.mode_state_sequences[mode_name] = mode_sequence
-            
-            # 自己遷移を圧縮
-            compressed_sequence = compress_consecutive_states(mode_sequence)
-            
-            print(f"    パターン長: {len(mode_sequence)} -> 圧縮後: {len(compressed_sequence)}")
-            
-            # 遷移が計算できない場合（圧縮後のパターンが1以下）はスキップ
-            if len(compressed_sequence) <= 1:
-                print(f"    Warning: Mode '{mode_name}' has insufficient transitions. Skipping...")
-                continue
-            
-            transition_statistics = compute_transition_statistics(
-                compressed_sequence
-            )
-            self.mode_state_occurrences[mode_name] = (
-                transition_statistics.occurrences
-            )
-            
-            # 変化点の時刻差から、従来どおり最後の状態へ1秒を加えて集計する。
-            mode_durations = compute_state_durations(
-                state_sequence=mode_sequence,
-                timestamps=filtered_df.index,
-                known_states=[*self.representative_states, "Other"],
-            )
-            
-            # モード別の滞在時間を保存
-            self.mode_state_durations[mode_name] = mode_durations
-            
-            # このモードの日数を計算
-            self.mode_num_days[mode_name] = max(len(filtered_df.index.normalize().unique()), 1)
-            
-            mode_transition_matrix = transition_statistics.probabilities
-            
+            # 単一状態しかない帯もnodesと滞在時間を出力し、edgesだけ空にする。
+            self.mode_state_sequences[mode_name] = statistics.sequence
+            self.mode_state_occurrences[mode_name] = statistics.occurrences
+            self.mode_state_durations[mode_name] = statistics.durations
+            self.mode_num_days[mode_name] = statistics.num_days
+            mode_transition_matrix = statistics.probabilities
             self.mode_transition_matrices[mode_name] = mode_transition_matrix
             
             print(f"    遷移パターン数: {sum(len(v) for v in mode_transition_matrix.values())}")
