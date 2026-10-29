@@ -122,6 +122,11 @@ class Evaluation9Tests(unittest.TestCase):
         smoke_path, smoke = load_preset_plan(hestia, "本実験・小規模確認")
         full_path, full = load_preset_plan(hestia, "本実験")
         duration_path, duration = load_preset_plan(hestia, "期間感度評価")
+        for plan in (pilot, smoke, full, duration):
+            self.assertEqual(
+                (plan.n_states, plan.hamming_threshold, plan.smoothing_window_sec),
+                (10, 2, 5),
+            )
 
         self.assertEqual(pilot_path.name, "noise_free_pilot.yaml")
         self.assertEqual(len(pilot.conditions), 4)
@@ -150,9 +155,9 @@ class Evaluation9Tests(unittest.TestCase):
         self.assertEqual(full_path.name, "noise_free.yaml")
         self.assertEqual(len(full.conditions), 6)
         self.assertEqual(full.seeds, [11, 22, 33])
-        self.assertEqual(full.llm_runs, 3)
+        self.assertEqual(full.llm_runs, 5)
         self.assertEqual((full.train_days, full.test_days), (14, 7))
-        self.assertEqual(estimate_scale(full).fresh_api_calls, 216)
+        self.assertEqual(estimate_scale(full).fresh_api_calls, 360)
 
         self.assertEqual(duration_path.name, "noise_free_duration.yaml")
         self.assertEqual(duration.train_days, 28)
@@ -161,8 +166,8 @@ class Evaluation9Tests(unittest.TestCase):
             duration, duration_train_days=DURATION_TRAIN_DAYS
         )
         self.assertEqual(duration_scale.hestia_run_count, 18)
-        self.assertEqual(duration_scale.fresh_api_calls, 864)
-        self.assertEqual(duration_scale.parse_attempts_upper_bound, 2592)
+        self.assertEqual(duration_scale.fresh_api_calls, 1440)
+        self.assertEqual(duration_scale.parse_attempts_upper_bound, 4320)
 
         expected_smoke = full.model_dump(mode="json")
         expected_smoke.update({"seeds": [11], "llm_runs": 1})
@@ -355,6 +360,20 @@ class Evaluation9Tests(unittest.TestCase):
                 json.dumps(legacy_payload), encoding="utf-8"
             )
             self.assertFalse(experiment_snapshot_matches(full, experiment))
+
+    def test_legacy_hestia_parameters_require_a_new_experiment(self):
+        _, full = load_preset_plan(PROJECT_ROOT / "Hestia", "本実験")
+        for key, legacy in (("n_states", 15), ("hamming_threshold", 0),
+                            ("smoothing_window_sec", 0), ("llm_runs", 3)):
+            with self.subTest(parameter=key), tempfile.TemporaryDirectory() as directory:
+                experiment = Path(directory)
+                payload = full.model_dump(mode="json")
+                payload[key] = legacy
+                snapshot = experiment / "experiment.json"
+                snapshot.write_text(json.dumps(payload), encoding="utf-8")
+                before = snapshot.read_bytes()
+                self.assertFalse(experiment_snapshot_matches(full, experiment))
+                self.assertEqual(snapshot.read_bytes(), before)
 
     def test_preparation_provenance_detects_stale_eval9_outputs(self):
         with tempfile.TemporaryDirectory() as directory:

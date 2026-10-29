@@ -66,8 +66,8 @@ fragment包含率、活動観測可能件数、ADLのmicro・ラベル別指標�
 |---|---|
 | `Hestia/examples/experiments/noise_free_pilot.yaml` | 4条件 × 1seed × 4日、LLM各1反復の動作確認計画。前半2日・後半2日。 |
 | `Hestia/examples/experiments/controlled_gold_pilot.yaml` | 1人・2 target・4日・固定seed/揺らぎなしのAPI不要gold契約pilot。 |
-| `Hestia/examples/experiments/noise_free.yaml` | 本実験。3住宅 × 2条件（base / large variability）× 3seed = 18ログ。各ログ21日（train 14日/test 7日）、LLM各3反復。Arubaの正式評価と同じ14日間の履歴から系列を生成する。 |
-| `Hestia/examples/experiments/noise_free_duration.yaml` | 期間感度評価。既存本実験と同じ6条件・3seed・LLM各3反復で、各runの35日rawログを1回だけ生成する。 |
+| `Hestia/examples/experiments/noise_free.yaml` | 本実験。3住宅 × 2条件（base / large variability）× 3seed = 18ログ。各ログ21日（train 14日/test 7日）、LLM各5反復。Arubaの正式評価と同じ14日間の履歴から系列を生成する。 |
+| `Hestia/examples/experiments/noise_free_duration.yaml` | 期間感度評価。既存本実験と同じ6条件・3seed・LLM各5反復で、各runの35日rawログを1回だけ生成する。 |
 | Webの「本実験・小規模確認」 | `noise_free.yaml`の全条件・全設定を継承し、seed=[11]、LLM 1反復だけへoverrideするeffective plan。6ログ、fresh最大24 API calls。 |
 | `output/<model>/9_hestia/pilot/experiment.json` | 確定した計画snapshot。 |
 | `output/<model>/9_hestia/pilot/runs/<condition>/seed_<seed>/` | 元ログ、正解、学習入力、代表状態・network、抽出結果、個別採点、再現用hash。 |
@@ -85,7 +85,7 @@ Studioの `events.csv` / `casas_motion_door.txt` 単体には本評価が要求�
 
 1. 左サイドバーで **評価9** を選ぶ。
 2. **実験プリセット** でPilot、本実験・小規模確認、または本実験を選び、seed一覧と同一condition・seedあたりのLLM run数を設定する。小規模確認は`noise_free.yaml`を読み、他の全項目を維持してseed=[11]、LLM 1反復だけをoverrideする。既定パスは`output/<model>/9_hestia/full_smoke`と`results/<model>/9_hestia/full_smoke`。画面はconditions、train/test日数、seed・反復数を表示する。K・日数・平滑化・condition詳細はこの画面では変更せず、サイドバーの共通平滑化も評価9には適用しない。
-3. **実行規模** でcondition数、seed数、LLM run数、4時間帯、Hestia生成run数、推定Gemini API呼び出し回数を確認する。未実行時のfresh推定は `condition数 × seed数 × llm_runs × 4時間帯`で、小規模確認は24回、本実験は216回。prepare済みの同一experimentがあれば、既存`extraction_budget()`によるcheckpoint反映後の残件数を優先する。JSON parse retryを含む上限も表示するが、backendのtransport retryは予測に含まれない。
+3. **実行規模** でcondition数、seed数、LLM run数、4時間帯、Hestia生成run数、推定Gemini API呼び出し回数を確認する。未実行時のfresh推定は `condition数 × seed数 × llm_runs × 4時間帯`で、小規模確認は24回、本実験は360回。prepare済みの同一experimentがあれば、既存`extraction_budget()`によるcheckpoint反映後の残件数を優先する。JSON parse retryを含む上限も表示するが、backendのtransport retryは予測に含まれない。
 4. 詳細な配置を確認・変更する場合は **Hestia Studio** タブを開き、Studio内の compact / corridor / branched タブを切り替える。各住宅の未保存編集はページを開いている間保持される。編集は `Hestia/scenarios/` にYAML保存できるが、評価9の本実験planへは自動反映されない。**論文用SVG** / **論文用PNG** では部屋・接続・センサー／デバイス配置を論文向け画像として保存できる。この画像は住宅構造の説明用であり、ground truthや検出器入力には使用しない。
 5. 必要なら共通の **dry-run** でコマンドだけ記録する。コマンドには画面上に表示されたeffective planのパスが入り、実処理・API呼出しは行わない。
 6. **不足ファイル生成 + 評価本体** で一括実行する。API許可OFFでは、生成 → 前処理 → 頻度対照 → LLM予算表示 → 採点まで実行する。LLMはmissing、頻度対照は採点済みになる。
@@ -148,7 +148,7 @@ large variability（`*_variable`）は開始時刻±45分、活動・step時間�
 対する提案手法の頑健性確認のために採用する。2 residents / late / home / low / high / fixedは
 Hestiaの汎用条件として維持するが、この本実験planには含めない。
 
-このコマンドもAPIなし。本実験の新規モード抽出は全4時間帯がある場合最大216回で、通信・解析retryによってAPIリクエストが増える場合がある。続きの個別ステップでも同じ `--experiment` と `--output-dir` を指定する。
+このコマンドもAPIなし。本実験の新規モード抽出は全4時間帯がある場合最大360回で、通信・解析retryによってAPIリクエストが増える場合がある。続きの個別ステップでも同じ `--experiment` と `--output-dir` を指定する。
 
 ## train期間感度評価
 
@@ -156,7 +156,7 @@ Hestiaの汎用条件として維持するが、この本実験planには含め�
 
 各condition × seedについて35日ログを1回だけ生成し、Day 29〜35を共通testとする。trainはtest直前から遡るため、3日=Day 26〜28、7日=Day 22〜28、14日=Day 15〜28、28日=Day 1〜28である。同じrawログと同じtestを使うpaired comparisonであり、期間ごとのシミュレーション差を持ち込まない。`output/<model>/9_hestia/duration/raw/`が18個のraw run、`windows/train_{3,7,14,28}d/`が期間依存成果物である。派生windowにはraw生成markerのhash、window開始、train/test日数を保存し、状態表・network・checkpointを期間間で混同しない。
 
-各windowは対象train sliceだけで代表状態、canonical gold/catalog、状態遷移network、frequency候補、LLM入力を作る。testはそのwindowの代表状態表へ固定写像し、K、h、閾値、canonical選択、抽出には使用しない。28日状態表を短い条件へ流用しない。モデル、prompt、K=15、h=0、平滑化、targets、時間帯、採点は本実験と同一である。
+各windowは対象train sliceだけで代表状態、canonical gold/catalog、状態遷移network、frequency候補、LLM入力を作る。testはそのwindowの代表状態表へ固定写像し、K、h、閾値、canonical選択、抽出には使用しない。28日状態表を短い条件へ流用しない。モデル、prompt、K=10、h=2、平滑化5秒、targets、時間帯、採点は本実験と同一である。
 
 canonical goldはtrain期間ごとに変化し得る。このためexact-match `precision/recall/f1` は母集合が完全に同じ性能尺度とは限らず、単純な大小だけで結論を出さない。主比較では `adl_macro_f1`、`test_target_episode_coverage`、`test_visible_catalog_recall`を併読する。14日差分は同じcondition・seedを対応づけた「各期間の値 − 14日値」（相対変化率ではない差分）であり、LLM反復をseed内平均してからseed間平均・標本標準偏差を求める。
 
@@ -172,7 +172,7 @@ uv run python scripts/evaluate_9_duration.py --stage evaluate --method both
 
 `--duration-workers`（既定4）で、期間windowを同時に処理する数を指定できる。`generate` と `evaluate` は1回ずつ直列で実行し、`prepare`、`baseline`、`budget`／`extract` は同じ工程内の期間だけを並列にする。各工程は全期間の完了を待つため、window内の前処理→対照→抽出→集計という依存関係と既存の出力形式は変わらない。API利用時は同時リクエスト数も増えるので、利用枠に応じて値を下げる。`--duration-workers 1`は従来の直列実行である。
 
-`--train-days 3,7,14,28`でwindow一覧を明示できるが、14日baselineとraw planの最大train日数（28日）は必須である。API opt-inは既存評価と同じで、許可OFFは0 calls。fresh上限は `6 conditions × 3 seeds × 3 LLM runs × 4 time bands × 4 durations = 864 calls`、parse retry上限は現行3試行で2592回である。transport retryは含まない。raw生成は18回だけで、LLM抽出は異なるnetworkを持つ72 windowごとに行う。
+`--train-days 3,7,14,28`でwindow一覧を明示できるが、14日baselineとraw planの最大train日数（28日）は必須である。API opt-inは既存評価と同じで、許可OFFは0 calls。fresh上限は `6 conditions × 3 seeds × 5 LLM runs × 4 time bands × 4 durations = 1440 calls`、parse retry上限は現行3試行で4320回である。transport retryは含まない。raw生成は18回だけで、LLM抽出は異なるnetworkを持つ72 windowごとに行う。
 
 出力は `results/<model>/9_hestia/duration/evaluation9_duration_summary.csv`、`evaluation9_duration_summary_runs.csv`、`evaluation9_duration_summary.json`。summaryはtrain/test日数、condition（`overall`を含む）、method、model、各指標のmean/std/n_seeds、run status、主要指標のpaired `*_delta_vs_14d_*`を持つ。期間感度プロトコルはv2であり、旧7日基準のsummaryとは混在させず再集計する。`adl_macro_f1`、`test_target_episode_coverage`、`f1`のcondition別・overall SVGも生成し、Webの結果比較では同CSVを期間軸の折れ線で表示できる。Webは既存`prepared.json`の研究コード／設定指紋も実行前に照合し、不一致なら既存成果物を上書きせず、新しい出力先への切替または明示バックアップを要求する。前者は現在の指紋を出力先名にも含める。
 
@@ -187,6 +187,19 @@ uv run python scripts/evaluate_9_duration.py --stage evaluate --method both
 
 ## パラメータと注意点
 
-pilotの既定はK=15、h=0、平滑化0秒、観測ノイズなし、seed=11。評価6・7の正式workflowで採用した平滑化5秒・`network-equivalent`・holdoutとは独立した研究条件である。評価9の期間分割・正解なしという制約は [既知の不一致 KI-07](../research/known_issues.md) と混同しない。
+2026-10-29に、評価6・10等の現行採用条件へ生成側の初期値を統一した。共通設定ファイルの互換既定K=15/h=1ではなく、評価7で選定済みのK=10/h=2と平滑化5秒を使う。これはHestiaのtestを用いた再選定ではなく、STN境界修正後の最適性を確認したものでもない。
+
+| パラメータ | デフォルト |
+|---|---|
+| 代表状態数 / Hamming閾値 / 遅延OFF | K=10 / h=2 / 5秒（全4 planと新規生成planに共通） |
+| 本実験のtrain / test | 14日 / 7日（新規生成planも同じ） |
+| 本実験・期間感度のLLM反復 | 各condition・seedにつき5 run |
+| Pilot / controlled pilot | train 2日 / test 2日、seed=[11]、LLM 1 runを維持 |
+| 本実験・小規模確認 | 本実験を継承し、seed=[11]・LLM 1 runのみoverride |
+| 期間感度 | rawはtrain 28日＋test 7日、3/7/14/28日window、14日baselineを維持 |
+
+観測ノイズなし、3 seed、condition、target、train-onlyの状態表・gold構築、baseline上限20、支持数2、包含閾値0.7、指標・欠損規則・seed集計は変更しない。API呼出しは引き続き明示opt-in。UIはplanから値と呼出し規模を読み、サイドバーの共通設定を暗黙に上書き適用しない。
+
+保存済みplan・prepared・checkpoint・評価値は更新しない。明示された旧パラメータは読込時にも保持するが、新しいplanと旧experimentのhash不一致は従来どおり停止する。新条件で実行する場合は新しいexperiment/output先を指定し、旧値を新条件の結果へ付け替えない。
 
 後半の結果を見てKや閾値を調整した成績を、未使用testの性能として報告しない。pilotの1seedから統計的結論を出さない。詳細な条件、catalogの境界条件、missing集計、制約は [Hestia評価仕様](../../Hestia/docs/noise_free_evaluation.md) を参照する。

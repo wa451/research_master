@@ -83,16 +83,16 @@ class ExperimentPlan(StrictModel):
     schema_version: Literal[1] = 1
     observation_noise: Literal[False] = False
     start_datetime: datetime = datetime.fromisoformat("2025-01-06T00:00:00+09:00")
-    train_days: int = Field(default=7, ge=1)
+    train_days: int = Field(default=14, ge=1)
     test_days: int = Field(default=7, ge=1)
     seeds: list[int] = Field(default_factory=lambda: [11, 22, 33], min_length=1)
     conditions: list[Condition] = Field(default_factory=default_conditions, min_length=1)
-    n_states: int = Field(default=15, ge=2)
-    hamming_threshold: int = Field(default=0, ge=0)
-    smoothing_window_sec: int = Field(default=0, ge=0)
+    n_states: int = Field(default=10, ge=2)
+    hamming_threshold: int = Field(default=2, ge=0)
+    smoothing_window_sec: int = Field(default=5, ge=0)
     min_train_support: int = Field(default=2, ge=1)
     baseline_top_k: int = Field(default=20, ge=1)
-    llm_runs: int = Field(default=3, ge=1)
+    llm_runs: int = Field(default=5, ge=1)
     targets: list[TargetActivity] | None = Field(default=None, min_length=1)
     fragmentation_containment_threshold: float = Field(default=0.7, ge=0, le=1)
 

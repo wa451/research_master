@@ -125,10 +125,10 @@ def test_full_evaluation_plan_has_only_base_and_large_variability() -> None:
     examples = Path(__file__).resolve().parents[1] / "examples/experiments"
     plan = load_plan(examples / "noise_free.yaml")
     assert (plan.train_days, plan.test_days) == (14, 7)
-    assert plan.n_states == 15
-    assert plan.hamming_threshold == 0
-    assert plan.smoothing_window_sec == 0
-    assert plan.llm_runs == 3
+    assert plan.n_states == 10
+    assert plan.hamming_threshold == 2
+    assert plan.smoothing_window_sec == 5
+    assert plan.llm_runs == 5
     assert plan.min_train_support == 2
     assert plan.fragmentation_containment_threshold == 0.7
     assert plan.seeds == [11, 22, 33]
@@ -157,6 +157,38 @@ def test_full_evaluation_plan_has_only_base_and_large_variability() -> None:
     controlled = load_plan(examples / "controlled_gold_pilot.yaml")
     assert (controlled.train_days, controlled.test_days, controlled.seeds) == (2, 2, [11])
     assert [condition.id for condition in controlled.conditions] == ["compact_controlled"]
+    for preset in (pilot, controlled):
+        assert (preset.n_states, preset.hamming_threshold, preset.smoothing_window_sec) == (
+            10,
+            2,
+            5,
+        )
+        assert preset.llm_runs == 1
+
+
+@pytest.mark.parametrize("pilot", [False, True])
+def test_generated_plan_uses_aligned_defaults(tmp_path: Path, pilot: bool) -> None:
+    path = tmp_path / "plan.json"
+    args = ["experiment", "plan", "--output", str(path)]
+    if pilot:
+        args.append("--pilot")
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    plan = load_plan(path)
+    assert (plan.n_states, plan.hamming_threshold, plan.smoothing_window_sec) == (10, 2, 5)
+    assert (plan.train_days, plan.test_days, plan.llm_runs) == ((2, 2, 1) if pilot else (14, 7, 5))
+    assert plan.min_train_support == 2
+    assert plan.baseline_top_k == 20
+    assert plan.fragmentation_containment_threshold == 0.7
+    assert set(read_json(path)) == set(ExperimentPlan().model_dump())
+
+
+def test_explicit_legacy_parameters_are_not_replaced_by_defaults() -> None:
+    payload = ExperimentPlan().model_dump(mode="json")
+    payload.update(
+        train_days=7, n_states=15, hamming_threshold=0, smoothing_window_sec=0, llm_runs=3
+    )
+    assert ExperimentPlan.model_validate(payload).model_dump(mode="json") == payload
 
 
 def test_duration_plan_changes_only_generation_duration() -> None:

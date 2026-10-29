@@ -10,3 +10,5 @@
 - **CASAS互換を別presetで提供**: 既存`legacy`を維持し、研究parser向けは`motion-door` / `all-devices`（センサー4列、ADL境界6列・begin/end）。旧5列だけではADL区間を読めない。詳細: [出力形式](../output_formats.md)。
 - **Studioは共通モデルの薄い入口**: `editor_layout`は表示専用で出力・乱数に影響させない。保存・実行・extendsのパス境界、検証済み設定の反映、実行先の非上書きを維持。詳細: [Studio設計](../architecture.md)。
 - **校正は意味的妥当性を優先**: 生Aruba系列のコピーや無意味な反転で密度を稼がず設定だけを校正。既存比較条件はK=15 / h=0 / 1秒保持 / 5秒OFF遅延。合成データをAruba代替・統計的等価と主張しない。選定理由: [校正方法](../calibration_method.md)、利用範囲: [研究利用](../research_usage.md)。
+
+- **評価9の生成初期値（2026-10-29）**: 全planと新規planのK=10/h=2/平滑化5秒、本実験・期間感度5 runを親の現行採用条件へ統一。通常の新規planは14+7日。Pilotは2+2日・1 runを維持し、旧成果物は未更新。校正時の旧条件と区別する。[採用値・移行](../noise_free_evaluation.md#2026-10-29のデフォルト統一)。

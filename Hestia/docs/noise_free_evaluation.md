@@ -35,12 +35,24 @@ fixed variabilityは削除せず、汎用Hestia実験や別planから引き続�
 実生活の完全な日程・行動分布を再現する設定ではありません。
 
 本実験は3住宅 × 2条件 × 3seed = 18ログ、各21日（train 14日/test 7日）で、LLMは
-各ログ3反復です。全4時間帯がある場合、新規のモード抽出は最大216回で、さらに
+各ログ5反復です。全4時間帯がある場合、新規のモード抽出は最大360回で、さらに
 parse/通信retryがあり得ます。
 この規模は費用の承認を意味しません。接続確認用の従来pilotに加えて、正解系列の契約を
 APIなしで確認する `examples/experiments/controlled_gold_pilot.yaml` を用意しています。
 後者はcompact・1人・固定seed・4日（train 2日/test 2日）で、mealとworkを1日1回ずつ
 反復します。どちらも統計的結論には不十分です。
+
+## 2026-10-29のデフォルト統一
+
+全4つの同梱planと `experiment plan` の生成初期値を、master-researchの現行採用条件
+K=10 / h=2 / 平滑化5秒へ合わせました。通常の新規planはtrain 14日/test 7日・LLM 5 run、
+本実験と期間感度planも5 runです。Pilotとcontrolled pilotは2+2日・1 runの小規模設定を維持し、
+期間感度のraw 28+7日と3/7/14/28日window、seed、gold、評価指標、baselineは変えません。
+現行採用条件の移植であり、Hestiaのtestで選定した値やSTN修正後の最適値ではありません。
+
+既存snapshotの明示値は読込時に維持します。保存済み成果物は再生成・再採点していません。
+新しい設定で既存experimentを再利用するとplan hash検証が停止するため、新しい出力先を使います。
+親側のCLI・Web・API規模と移行条件は [評価9ガイド](../../docs/evaluations/evaluation_9_hestia.md#パラメータと注意点) を参照してください。
 
 ## 明示target設定
 
@@ -133,7 +145,7 @@ uv run smart-home-sim experiment evaluate outputs/noise_free_pilot --method both
   生の `events_simple.csv` にも真値列が残るため、それをそのまま検出器へ渡しません。
 - `research_worker.py` は既存の状態抽出・写像・ネットワークexport・LLM抽出関数を呼びます。
   PNG描画だけを省略。既存手法を別アルゴリズムで置換しません。
-- 1秒Sample-and-Hold、K=15、Hamming閾値=0、平滑化0秒を計画に明記。
+- 1秒Sample-and-Hold、K=10、Hamming閾値=2、平滑化5秒を計画に明記。
   観測ノイズなしと平滑化は別設定です。平滑化を変える場合は別出力で実験します。
 - 前半で選ばれた状態表に入らない状態はOtherとなります。その割合は検出精度と別に報告。
   Kを後半の正解・成績を見て選び直さないでください。

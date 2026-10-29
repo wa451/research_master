@@ -61,12 +61,12 @@ Webは評価9を選び、plan preset/seed/LLM runを設定する。共通平滑�
 
 `evaluate_9_duration.py`は本実験と同じ14日trainを正式baselineとする追加評価。各condition×seedで35日rawを1回生成し、Day29–35を共通test、trainは直前の3/7/14/28日へ変えるpaired比較。各windowで状態表・canonical・network・checkpointを独立に作り、28日状態表を短期間へ流用しない。canonicalがtrain期間で変わるため、exact P/R/F1だけの単純大小で結論せず、`adl_macro_f1`、target coverage、visible catalog recallを併読する。14日との差は相対率でなく同condition/seedの値差である。
 
-本実験は6 condition×3 seed×3 LLM run×4帯、durationはさらに4期間を掛ける（fresh最大864 API calls、parse retry上限2592、transport retry除く）。API許可前に予算を確認する。
+本実験は6 condition×3 seed×5 LLM run×4帯、durationはさらに4期間を掛ける（fresh最大1440 API calls、parse retry上限4320、transport retry除く）。API許可前に予算を確認する。
 
 durationは`evaluate_9_duration.py`へ順に`--stage generate`、`prepare`、`baseline`、`budget`、`extract --allow-api`、`evaluate --method both`を渡す。出力は`results/<model>/9_hestia/duration/evaluation9_duration_summary.csv`、`..._summary_runs.csv`、`..._summary.json`と、`adl_macro_f1`・target coverage・F1のcondition別/overall SVGである。
 
 ## 不変条件
 
 - 評価9の指標を親側へ再実装しない。Hestiaの評価仕様とCLIを正本として使う。
-- pilot既定はK=15、h=0、平滑化0秒、観測ノイズなし、seed=11。評価6・7で採用した5秒・`network-equivalent`・holdoutとは独立した条件である。
+- 2026-10-29に全planのK=10/h=2・平滑化5秒を現行採用条件へ統一。本実験・新規planはtrain14日/test7日・5 run、期間感度も5 run。Pilotは2+2日・seed11・1 runを維持。旧成果物は未更新。詳細: [評価9の初期値](../../docs/evaluations/evaluation_9_hestia.md#パラメータと注意点)。
 - testを見てK/hやtargetを調整した値を未使用test性能として報告しない。pilot 1 seedから統計的結論を出さない。
