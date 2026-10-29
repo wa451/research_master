@@ -8,14 +8,14 @@
 |---|---|
 | 無引数実行が正式条件とずれる。共通h=1／従来掲載h=0、CLI固定パス・設定未参照がある。 | [KI-01](../docs/research/known_issues.md#ki-01), [KI-05](../docs/research/known_issues.md#ki-05), [KI-14](../docs/research/known_issues.md#ki-14): 既定値・条件伝播の方針。現行掲載条件は結果manifestと照合する。 |
 | 旧評価2のrun受け渡しを修正。旧成果物の独立性は別検証。 | [KI-02](../docs/research/known_issues.md#ki-02), [KI-03](../docs/research/known_issues.md#ki-03): run IDを明示する実装修正と新規生成契約は[実装確認](../docs/research/implementation_readiness_2026-10-29.md)。旧集計契約は維持。 |
-| ADLの期間・run分母に解釈差が残る。STN修正後の結果検証は未完了。 | [KI-07](../docs/research/known_issues.md#ki-07), [KI-09](../docs/research/known_issues.md#ki-09): split、paired/pooled集計。Wake-up分類は2026-10-05に修正。共通STN境界は2026-10-29に専用ブランチで実装修正、旧成果物は未更新（[KI-17](../docs/research/known_issues.md#ki-17)）。 |
+| ADLの期間・run分母に解釈差が残る。STN修正入力で再生成した性能は未検証。 | [KI-07](../docs/research/known_issues.md#ki-07), [KI-09](../docs/research/known_issues.md#ki-09): split、paired/pooled集計。Wake-upは2026-10-29に主睡眠時点イベント化、新10カテゴリ統合は未決。共通STN境界は2026-10-29に専用ブランチで実装修正、旧成果物は未更新（[KI-17](../docs/research/known_issues.md#ki-17)）。 |
 | 旧30日scopeは入力期間未検証／外部promptとfallbackのラベル差／成果物保管方針の不一致／遷移確率だけでは複数日の反復を保証しない。 | [KI-10](../docs/research/known_issues.md#ki-10), [KI-12](../docs/research/known_issues.md#ki-12), [KI-11](../docs/research/known_issues.md#ki-11), [KI-13](../docs/research/known_issues.md#ki-13)。 |
 
 これらの修正試行・効果がなかった方法は正本に記録されていないため不明。推測で補わず、文書の注意書きを実装修正済みと扱わない。
 
 ## 採用済み仕様
 
-- [KI-07の分類部分](../docs/research/known_issues.md#ki-07): raw Bed_to_Toilet→Toileting、Bathroom/Personal_Hygiene/Bathing→Hygiene。Wake-upは既存Sleep終了後30分のprimary補正の場合だけ集合に加える。夜間覚醒と朝の起床の区別は未解決。旧GTを再構築しpatternは保持する。[再評価](../docs/research/wake_up_gt_reassessment_2026-10-05.md)、[テスト](../tests/test_wake_up_ground_truth.py)。
+- [KI-07の分類部分](../docs/research/known_issues.md#ki-07): [主睡眠終了イベント](../docs/research/wakeup_event_definition.md)と9カテゴリを実装、旧30分proxyはlegacy感度用。新10カテゴリ統合は未決。C1/H7/H3の実データ監査・保存済みパターン再採点は[追加監査](../docs/research/reviewer_c1_h7_h3_audit.md)を参照。
 
 - [KI-04](../docs/research/known_issues.md#ki-04): 評価3・6のLLM-onlyは提案手法と同じ `map_vector_to_state` による完全一致→閾値内Hamming最近傍→`その他` の写像を使う。旧LLM-only成果物は再利用しない。
 - [KI-06](../docs/research/known_issues.md#ki-06): 評価6・7の正式workflowは `network-equivalent`、network構築と同じ遅延OFF平滑化、Day 1–14生成／Day 15–154 validation／Day 155–220 testを使う。CLI単体の `event-driven` 既定は互換用途である。

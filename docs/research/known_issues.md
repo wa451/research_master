@@ -29,7 +29,7 @@
 
 ### <a id="ki-17"></a>KI-17: STNの日・時間帯境界
 
-**共通構築実装を修正（2026-10-29）、既存結果の検証は未完了。** 圧縮前の観測範囲を保持し、日・帯・gapで切った半開区間内だけで遷移と滞在時間を計算する。carry-in、変化のない日、末尾の滞在を含める。採用する集計定義と互換性は [pipeline](../architecture/pipeline.md#stnの日時間帯境界2026-10-29修正)、回帰テストは [test_stn_boundaries.py](../../tests/test_stn_boundaries.py) を参照。
+**共通構築実装を修正（2026-10-29）。[追加監査](reviewer_c1_h7_h3_audit.md)でAruba全116 STNの変化と独立oracle一致を検証、修正入力による再生成は未実施。** 圧縮前の観測範囲を保持し、日・帯・gapで切った半開区間内だけで遷移と滞在時間を計算する。carry-in、変化のない日、末尾の滞在を含める。採用する集計定義と互換性は [pipeline](../architecture/pipeline.md#stnの日時間帯境界2026-10-29修正)、回帰テストは [test_stn_boundaries.py](../../tests/test_stn_boundaries.py) を参照。
 
 これは[監査C1](reliability_audit_2026-10-04.md#c1-時間帯フィルタ後の隣接行を結び時間帯外翌日までの時間と人工的遷移を計上する)への実装修正であり、保存済みSTN・LLM出力・評価値の訂正ではない。共有visualizerを使う経路に適用される。旧成果物、評価の期間・分母・閾値、baselineの定義、評価10独自実装、系列照合は変更していない。必要な再生成・評価7再選定・下流再評価・入力証跡の対応は[検証待ち記録](stn_boundary_pending_validation.md)に残す。
 

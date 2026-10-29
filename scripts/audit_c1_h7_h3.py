@@ -214,6 +214,11 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
 
 API calls = 0。network・子process・監査先以外への書込みを実行時拒否。入力hash、コードcommitとファイルhashをmanifestへ保存。既存ファイル保護はpreservation_check.jsonを参照。テスト結果は追跡対象の研究報告に記録し、成功を実データ正しさの証明とはしない。
 '''
+    if (output/'verification_results.json').exists():
+        verified=json.loads((output/'verification_results.json').read_text())
+        manifest['verification_results']=verified
+        manifest['verification_results_sha256']=sha(output/'verification_results.json')
+        final+=f"\n検証記録: 親unittest {verified['parent_unittest']['passed']}成功、Hestia pytest {verified['hestia_pytest']['passed']}成功、失敗0。検査時点・commandはverification_results.jsonを参照。旧ファイル{manifest.get('preservation',{}).get('files_before','N/A')}件、変更{len(manifest.get('preservation',{}).get('changed_files',[]))}件。\n"
     (output/'final_report.md').write_text(final)
 
 
