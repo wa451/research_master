@@ -45,6 +45,7 @@ def main():
     parser.add_argument('--audit-dir',type=Path,default=ROOT/'results/reviewer_pre_generation_20261030')
     parser.add_argument('--source-commit',required=True)
     parser.add_argument('--namespace',default='full_regeneration_20261030')
+    parser.add_argument('--resume',action='store_true',help='Resume only this recorded fresh preparation; native hashes must still agree.')
     args=parser.parse_args()
     from src.behavior_pattern_mining.evaluation.evaluation6_manifest import validate_artifact_namespace
     validate_artifact_namespace(args.namespace)
@@ -53,8 +54,11 @@ def main():
     models=('gpt-5.6-sol','claude-fable-5')
     targets=[ROOT/'output'/model/'9_hestia'/args.namespace for model in models]
     marker=audit/'formal_preparation.json'
-    if marker.exists():raise ValueError('this preparation is already recorded; use a fresh namespace/audit')
-    if any(path.exists() for path in targets):raise ValueError('preparation targets must be new directories')
+    previous=json.loads(marker.read_text()) if marker.exists() else None
+    if previous and not args.resume:raise ValueError('use --resume for the recorded preparation')
+    if args.resume and not previous:raise ValueError('no owned preparation record to resume')
+    if not previous and any(path.exists() for path in targets):raise ValueError('preparation targets must be new directories')
+    if previous and previous['namespace']!=args.namespace:raise ValueError('namespace differs from the recorded preparation')
     os.environ['MPLCONFIGDIR']=str(audit/'matplotlib_cache')
     from smart_home_sim.experiments.artifacts import generate,write_json,file_hash
     from smart_home_sim.experiments.plan import load_plan
@@ -69,6 +73,11 @@ def main():
         permitted_new_artifact_roots=[str(p.relative_to(ROOT)) for p in targets],
         llm_patterns_generated=False,frequency_patterns_generated=False,
         worker_mode='native prepare worker in-process; only local --version subprocess permitted')
+    if previous:
+        if previous['plan']!=record['plan'] or previous['permitted_new_artifact_roots']!=record['permitted_new_artifact_roots']:
+            raise ValueError('recorded plan/artifact roots changed')
+        record['previous_preparation_source_commit']=previous['source_commit']
+    record['frozen_source_root']=str(ROOT)
     save_json(marker,record)
     def worker(action,run,root,run_id=1,llm_output_dir=None,expected_model_id=None):
         if action!='prepare' or llm_output_dir is not None:raise RuntimeError('only prepare is permitted')
@@ -80,7 +89,7 @@ def main():
             for run in runs:
                 research.prepare(run,ROOT)
                 research.verify_prepared(run)
-                record['runs'].append(dict(model=model,run=str(run.relative_to(ROOT)),
+                record['runs'].append(dict(model=model,run=str(Path('output')/model/'9_hestia'/args.namespace/run.relative_to(target.resolve())),
                     generated_sha256=file_hash(run/'generated.json'),prepared_sha256=file_hash(run/'prepared.json'),
                     state_table_sha256=file_hash(run/'analysis/states.txt'),
                     networks={p.name:file_hash(p) for p in sorted((run/'analysis/networks').glob('*.json'))}))
