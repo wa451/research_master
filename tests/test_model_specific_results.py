@@ -108,6 +108,8 @@ class ModelSpecificResultTests(unittest.TestCase):
                 return_value=([], 0),
             ) as planner, patch.object(
                 pattern_extractor, "print_bedrock_cost_estimate"
+            ), patch.object(
+                pattern_extractor, "ensure_generation_contract"
             ):
                 pattern_extractor.main(
                     days=14,

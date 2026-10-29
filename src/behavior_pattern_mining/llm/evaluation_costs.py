@@ -185,6 +185,8 @@ def build_direct_log_message(
         state_labels, _ = direct_log_extractor.map_vectors_to_states(
             state_vectors_df,
             vector_to_label,
+            hamming_threshold,
+            sensor_columns=direct_log_extractor.load_state_mapping(state_file)[0],
         )
         lines = [
             f"{timestamp}\t{state_label}"

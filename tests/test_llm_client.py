@@ -196,9 +196,10 @@ class LlmClientTests(unittest.TestCase):
         self.assertEqual(text, "first\nsecond")
         self.assertEqual(backend, "aws-bedrock-converse")
         self.assertEqual(
-            usage,
+            {key: usage[key] for key in ("prompt_tokens", "response_tokens", "total_tokens")},
             {"prompt_tokens": 10, "response_tokens": 4, "total_tokens": 14},
         )
+        self.assertEqual(usage["provider_usage"], {"inputTokens": 10, "outputTokens": 4, "totalTokens": 14})
         self.assertGreaterEqual(duration, 0.0)
         boto3_module.client.assert_called_once()
         client_args, client_kwargs = boto3_module.client.call_args

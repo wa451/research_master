@@ -11,6 +11,9 @@ LLM APIを用いて、時間帯モード別JSONからパターンを抽出し統
 from __future__ import annotations
 
 import json
+from src.behavior_pattern_mining.llm.provenance import (
+    ensure_generation_contract, generation_contract, recorded_call,
+)
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List, Tuple
@@ -494,7 +497,8 @@ def extract_sequences_for_mode_file(
             if attempt == 1
             else build_retry_message(user_message, last_error or RuntimeError("unknown"), attempt)
         )
-        llm_text, backend, usage, duration_sec = call_llm(llm_config, request_message)
+        llm_text, backend, usage, duration_sec = recorded_call(llm_config, request_message,
+            output_dir, f"run{run_idx}_{mode_path.stem}_attempt{attempt}", call_llm)
 
         try:
             if not llm_text:
@@ -656,6 +660,18 @@ def main(
             identity,
             f"{dataset_name}_{effective_n_states}_{effective_hamming_threshold}_{effective_days}days",
         )
+    )
+    contract = generation_contract(
+        llm_config, {path.name: build_mode_user_message(path) for path in mode_files},
+        {"days": effective_days, "K": effective_n_states, "h": effective_hamming_threshold,
+         "max_parse_retries": MAX_PARSE_RETRIES},
+    )
+    ensure_generation_contract(
+        effective_output_dir, contract,
+        [*effective_output_dir.glob("llm_mode_records_run*/*.json"),
+         *effective_output_dir.glob("llm_sequences_modes_*.json"),
+         *([Path(OUTPUT_FILE_PATH)] if OUTPUT_FILE_PATH is not None else [])],
+        read_only=estimate_cost,
     )
     if estimate_cost:
         user_messages, skipped_count = plan_mode_llm_requests(

@@ -115,6 +115,8 @@ class StateTransitionVisualizer:
             ONになったセンサーをこの間経過後まで ONのまま維持する。
             0以下でスムージング無効。
         """
+        if SAMPLING_INTERVAL != "1s":
+            raise ValueError("the research preprocessing requires sampling_interval=1s")
         self.n_representative_states = n_representative_states
         self.min_transition_prob = min_transition_prob
         self.hamming_threshold = hamming_threshold
@@ -201,13 +203,15 @@ class StateTransitionVisualizer:
         if len(df_csv.columns) == 4:
             df_csv.columns = ['date', 'time', 'sensor_id', 'value']
             # 日付と時刻を結合してタイムスタンプを作成（混在する形式に対応）
-            df_csv['timestamp'] = pd.to_datetime(df_csv['date'] + ' ' + df_csv['time'], format='mixed', errors='coerce')
+            df_csv['timestamp'] = pd.to_datetime(df_csv['date'] + ' ' + df_csv['time'], format='mixed', errors='raise')
         elif len(df_csv.columns) == 3:
             df_csv.columns = ['timestamp', 'sensor_id', 'value']
-            df_csv['timestamp'] = pd.to_datetime(df_csv['timestamp'], format='mixed', errors='coerce')
+            df_csv['timestamp'] = pd.to_datetime(df_csv['timestamp'], format='mixed', errors='raise')
         else:
             raise ValueError(f"不明なイベントログ形式: {len(df_csv.columns)}列")
         
+        if df_csv[['timestamp', 'sensor_id', 'value']].isna().any().any():
+            raise ValueError("event log contains missing timestamp/sensor/value")
         # センサー一覧を取得
         sensor_list = sorted(df_csv['sensor_id'].unique())
         
@@ -231,7 +235,9 @@ class StateTransitionVisualizer:
                 'binary_value': binary_value
             })
         
-        df = pd.DataFrame(events).sort_values('timestamp').reset_index(drop=True)
+        if not events:
+            raise ValueError("event log contains no binary sensor events")
+        df = pd.DataFrame(events).sort_values('timestamp', kind='stable').reset_index(drop=True)
         print(f"  イベント数: {len(df)}")
         print(df.head(3))
         
@@ -264,7 +270,7 @@ class StateTransitionVisualizer:
                     'binary_value': int(row[sensor])
                 })
         
-        df = pd.DataFrame(events).sort_values('timestamp').reset_index(drop=True)
+        df = pd.DataFrame(events).sort_values('timestamp', kind='stable').reset_index(drop=True)
         print(f"  イベント数: {len(df)}")
         print(df.head(3))
         

@@ -67,3 +67,7 @@ results/
 5. 生成物を削除する場合は、論文再現に不要であることを確認してから行う。
 
 現在の `.gitignore` は `output/`, `picture/`, `results/` を除外しており、この文書が想定する「固定成果物の最小限管理」と運用が一致していない。正本の保管先を決めるまでは、既存成果物を一括でGitへ追加せず [known_issues.md](../research/known_issues.md) のKI-11として扱う。
+
+## 2026-10-29: 再開とsnapshotの入力同一性
+
+新規LLM出力は `generation_contract.json` と `requests/` に完成prompt・実行設定・コードhash・attempt応答を保存する。旧契約なし・不一致の出力へ現在の記録を後付けせず、新しい出力先で停止する。新規凍結は独立copyを使い、旧hardlink snapshotは自動移行しない。詳細と適用経路: [実装確認](../research/implementation_readiness_2026-10-29.md)。

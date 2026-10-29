@@ -240,6 +240,7 @@ class DirectLogTimeSplitTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             output_dir = Path(tmpdir) / "direct"
+            (Path(tmpdir) / "states.txt").write_text("state\tsensor\n状態1\t1\n", encoding="utf-8")
             with (
                 patch.object(extractor, "load_dotenv"),
                 patch.object(extractor, "resolve_llm_runtime_config", return_value=config),

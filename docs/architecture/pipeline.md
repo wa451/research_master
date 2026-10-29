@@ -110,3 +110,7 @@ JSONのキー、状態ID、代表状態順、遷移の初出順、3桁丸め、C
 - 出力: `picture/*/state_transition_*.png`, `state_transition_*.eps`, `timeline_*.png`
 - 対応ファイル: `src/behavior_pattern_mining/visualization/state_transition_visualizer.py`
 - 役割: NetworkXで状態遷移グラフを描画し、代表状態タイムラインをヒートマップとして保存する。
+
+## 2026-10-29: イベントの競合と状態表の整合性
+
+同時刻は元の行順を安定sortで維持し、同一センサーは最後の行を採用する。日時不正・欠落を黙って除外しない。固定状態表へ写像するときはセンサー列名で並べ直し、列集合とベクトル次元の不一致を拒否する。[検証と影響](../research/implementation_readiness_2026-10-29.md)。

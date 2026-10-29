@@ -66,7 +66,7 @@ class Evaluation6StrictAblationTests(unittest.TestCase):
                 {"time_band", "pattern_name", "adl_sequence", "rationale", "state_sequence"},
             )
 
-    def test_resume_reuses_only_nonempty_validated_time_band(self) -> None:
+    def test_resume_reuses_validated_empty_and_nonempty_time_bands(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             normalized_path = Path(tmpdir) / "normalized.json"
             normalized_path.write_text(json.dumps([{
@@ -79,7 +79,7 @@ class Evaluation6StrictAblationTests(unittest.TestCase):
             }
             self.assertTrue(strict_generator._valid_completed_band(complete))
             normalized_path.write_text("[]", encoding="utf-8")
-            self.assertFalse(strict_generator._valid_completed_band(complete))
+            self.assertTrue(strict_generator._valid_completed_band(complete))
 
     def test_one_prompt_template_has_no_proposed_only_threshold(self) -> None:
         prompt_path = Path(__file__).resolve().parents[1] / "prompts" / "evaluation6_strict_ablation_prompt.md"

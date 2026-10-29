@@ -271,15 +271,16 @@ def read_event_log(csv_path: Path) -> pd.DataFrame:
         df.columns = ["date", "time", "sensor", "value"]
         df["timestamp"] = pd.to_datetime(
             df["date"].astype(str) + " " + df["time"].astype(str),
-            errors="coerce",
+            format="mixed", errors="raise",
         )
     else:
         df = df.iloc[:, :3].copy()
         df.columns = ["timestamp", "sensor", "value"]
-        df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce")
+        df["timestamp"] = pd.to_datetime(df["timestamp"], format="mixed", errors="raise")
 
-    df = df.dropna(subset=["timestamp", "sensor", "value"]).copy()
-    df = df.sort_values("timestamp").reset_index(drop=True)
+    if df[["timestamp", "sensor", "value"]].isna().any().any():
+        raise ValueError("event log contains missing timestamp/sensor/value")
+    df = df.sort_values("timestamp", kind="stable").reset_index(drop=True)
     return df[["timestamp", "sensor", "value"]]
 
 
@@ -498,6 +499,7 @@ def map_vectors_to_states(
     state_vectors_df: pd.DataFrame,
     vector_to_label: dict[tuple[int, ...], str],
     hamming_threshold: int,
+    sensor_columns: list[str] | None = None,
 ) -> Tuple[List[str], dict]:
     """
     圧縮された状態ベクトル DataFrame の各行を、状態ラベルにマッピング
@@ -516,6 +518,10 @@ def map_vectors_to_states(
         - state_labels: 各行のラベル（"状態1" など）
         - state_labels_dict: デバッグ情報
     """
+    if sensor_columns is not None:
+        if not state_vectors_df.columns.is_unique or set(state_vectors_df.columns) != set(sensor_columns):
+            raise ValueError("sensor columns differ from the fixed state table")
+        state_vectors_df = state_vectors_df.loc[:, sensor_columns]
     state_labels = []
     state_labels_dict = {}
     
@@ -634,6 +640,9 @@ def main(
     estimate_cost: bool = False,
     llm_only_time_mode: str = "split",
 ) -> None:
+    from src.behavior_pattern_mining.llm.provenance import (
+        ensure_generation_contract, generation_contract, recorded_call,
+    )
     effective_log_days = log_days if log_days is not None else LOG_DAYS
     if effective_log_days <= 0:
         raise ValueError("log_days must be >= 1")
@@ -743,6 +752,7 @@ def main(
             state_vectors_df,
             vector_to_label,
             effective_hamming_threshold,
+            sensor_columns=load_state_mapping(state_file)[0],
         )
     
         print("状態マッピング完了:")
@@ -767,6 +777,23 @@ def main(
                 time_period: compress_consecutive_state_labels(items)
                 for time_period, items in period_items.items()
             }
+            prompts = {}
+            for time_period, items in period_items.items():
+                if items:
+                    period_lines = state_lines_for_time_period(items)
+                    cut = MAX_ROWS > 0 and len(period_lines) > MAX_ROWS
+                    if cut:
+                        period_lines = period_lines[:MAX_ROWS]
+                    prompts[time_period] = build_prompt(
+                        dataset_name=dataset_name, days=effective_log_days,
+                        log_text="\n".join(period_lines), truncated=cut, time_period=time_period,
+                    ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text)
+            contract = generation_contract(llm_config, prompts, {
+                "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,
+                "time_mode": "split", "max_retries": MAX_RETRIES_PER_RUN,
+            })
+            ensure_generation_contract(effective_output_dir, contract,
+                list(effective_output_dir.glob("[0-9]*.json")), read_only=estimate_cost)
             metrics_path = effective_output_dir / f"llm_direct_metrics_{effective_log_days}days.csv"
             metrics_by_key = load_direct_metrics_by_run_and_period(metrics_path)
             mismatched_metrics = [
@@ -867,9 +894,9 @@ def main(
                     attempt = 0
                     while True:
                         try:
-                            llm_text, backend, usage, duration_sec = call_llm(
-                                llm_config, user_message
-                            )
+                            llm_text, backend, usage, duration_sec = recorded_call(
+                                llm_config, user_message, effective_output_dir,
+                                f"run{run_idx}_{time_period}_attempt{attempt + 1}", call_llm)
                             if not llm_text:
                                 raise RuntimeError("LLMから空の応答が返されました。")
                             records = parse_pattern_records(llm_text)
@@ -957,6 +984,12 @@ def main(
             truncated=truncated
         ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text)
 
+        contract = generation_contract(llm_config, {"legacy": user_message}, {
+            "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,
+            "time_mode": "legacy", "max_retries": MAX_RETRIES_PER_RUN,
+        })
+        ensure_generation_contract(effective_output_dir, contract,
+            list(effective_output_dir.glob("[0-9]*.json")), read_only=estimate_cost)
         if estimate_cost:
             run_ids = list(range(1, effective_runs + 1))
             user_messages: list[str] = []
@@ -1008,10 +1041,9 @@ def main(
             attempt = 0
             while True:
                 try:
-                    llm_text, backend, usage, duration_sec = call_llm(
-                        llm_config,
-                        user_message,
-                    )
+                    llm_text, backend, usage, duration_sec = recorded_call(
+                        llm_config, user_message, effective_output_dir,
+                        f"run{run_idx}_legacy_attempt{attempt + 1}", call_llm)
 
                     if not llm_text:
                         raise RuntimeError("LLMから空の応答が返されました。")

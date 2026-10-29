@@ -192,6 +192,8 @@ def completed_run_ids(method_dir: Path, requested_runs: Iterable[int]) -> list[i
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if any(entry.get("invalid_prediction") for entry in metadata.get("time_bands", [])):
+            raise ValueError(f"invalid strict prediction cannot be silently excluded from paired scoring: {metadata_path}")
         if metadata.get("status") == "complete":
             completed.append(run_id)
     return completed

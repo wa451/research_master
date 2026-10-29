@@ -223,7 +223,7 @@ class LlmCostEstimationTests(unittest.TestCase):
             with patch.dict(os.environ, env, clear=True), patch(
                 "src.behavior_pattern_mining.llm.client.importlib.import_module",
                 return_value=boto3_module,
-            ), redirect_stdout(stdout):
+            ), patch.object(pattern_extractor, "ensure_generation_contract"), redirect_stdout(stdout):
                 pattern_extractor.main(
                     input_modes_dir=input_dir,
                     output_dir=output_dir,

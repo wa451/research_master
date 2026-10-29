@@ -456,6 +456,29 @@ def parse_pattern_records(response_text: str) -> List[dict]:
     )
 
 
+def parse_pattern_records_with_audit(response_text: str):
+    """Expose discarded raw elements instead of silently accepting partial Strict output."""
+    records = parse_pattern_records(response_text)
+    for candidate in _response_json_candidates(response_text):
+        try:
+            raw = _unwrap_pattern_container(json.loads(candidate))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(raw, list) and (not raw or _normalize_pattern_records(raw) == records):
+            rejected = sum(
+                not isinstance(item, dict)
+                or not _normalize_pattern_records([item])
+                or not any(isinstance(item.get(key), str) and item[key].strip()
+                           for key in ("パターン名", "pattern_name", "name", "名称", "title"))
+                or not any(isinstance(item.get(key), str) and item[key].strip()
+                           for key in ("rationale", "解釈の根拠", "reason", "根拠", "explanation", "説明", "description"))
+                for item in raw
+            )
+            return records, {"raw_record_count": len(raw), "parsed_record_count": len(records),
+                             "rejected_record_count": rejected}
+    raise RuntimeError("strict response could not be audited")
+
+
 def extract_usage_from_response(response: object) -> dict:
     """Extract token usage metadata from a response object."""
     usage = getattr(response, "usage_metadata", None)
@@ -830,6 +853,11 @@ def call_bedrock(
         )
 
     usage = extract_usage_from_bedrock_response(response)
+    usage["provider_usage"] = response.get("usage")
+    metadata = response.get("ResponseMetadata") or {}
+    usage["request_id"] = metadata.get("RequestId")
+    usage["stop_reason"] = response.get("stopReason")
+    usage["provider_metrics"] = response.get("metrics")
     return "\n".join(text_parts).strip(), "aws-bedrock-converse", usage, duration_sec
 
 

@@ -23,6 +23,7 @@ from experiment_config import (
     LLM_MODEL_NAME,
     LLM_PROVIDER,
     LLM_TEMPERATURE,
+    LLM_MAX_RETRIES_PER_RUN,
     SMOOTHING_WINDOW_SEC,
     TIME_MODES,
     current_model_identity,
@@ -98,7 +99,8 @@ def _load_direct_series(condition: Any, state_table: Path) -> dict[str, str]:
         vectors = visualizer.create_state_vectors(visualizer.load_data(str(csv_path)))
         _, vector_to_label = direct_log_extractor.load_state_definition(state_table)
         labels, _ = direct_log_extractor.map_vectors_to_states(
-            vectors, vector_to_label, condition.hamming_threshold
+            vectors, vector_to_label, condition.hamming_threshold,
+            sensor_columns=direct_log_extractor.load_state_mapping(state_table)[0],
         )
         grouped = direct_log_extractor.split_state_labels_by_time_period(vectors.index, labels)
         return {
@@ -187,12 +189,12 @@ def _read_json(path: Path, default: Any) -> Any:
 
 
 def _valid_completed_band(entry: dict[str, Any]) -> bool:
-    """Reuse only a successful band with a non-empty strict-schema output."""
+    """Reuse successful strict outputs, including a legitimate empty prediction."""
     normalized_path = entry.get("normalized_output_path")
     if entry.get("status") != "success" or not normalized_path:
         return False
-    records = _read_json(Path(normalized_path), [])
-    return isinstance(records, list) and bool(records) and all(
+    records = _read_json(Path(normalized_path), None)
+    return isinstance(records, list) and all(
         isinstance(record, dict)
         and set(record) == {"time_band", "pattern_name", "adl_sequence", "rationale", "state_sequence"}
         and bool(record["adl_sequence"])
@@ -200,6 +202,17 @@ def _valid_completed_band(entry: dict[str, Any]) -> bool:
         and 2 <= len(record["state_sequence"]) <= 4
         for record in records
     )
+
+
+def _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config):
+    from src.behavior_pattern_mining.llm.provenance import generation_contract
+    prompts = {band: build_strict_prompt(
+        prompt_template, state_table=state_table_text, time_band=band,
+        representation_description=REPRESENTATION_DESCRIPTIONS[method], representation_data=data,
+    ) for band, data in inputs.items()}
+    return generation_contract(llm_config, prompts, {
+        "provenance": provenance, "method": method, "max_attempts": LLM_MAX_RETRIES_PER_RUN,
+    })
 
 
 def _generate_method(
@@ -213,6 +226,11 @@ def _generate_method(
     llm_config: Any,
     run_id: int,
 ) -> None:
+    from src.behavior_pattern_mining.llm.provenance import (
+        ensure_generation_contract, generation_contract, recorded_call,
+    )
+    contract = _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config)
+    ensure_generation_contract(method_dir, contract, list(method_dir.glob("run_*.json")))
     metadata_path = method_dir / f"run_{run_id}_metadata.json"
     previous_metadata = _read_json(metadata_path, {})
     previous_bands = {
@@ -223,6 +241,9 @@ def _generate_method(
     time_band_metadata: list[dict[str, Any]] = []
     for time_band, representation_data in inputs.items():
         previous_entry = previous_bands.get(time_band, {"time_band": time_band})
+        if previous_entry.get("invalid_prediction"):
+            time_band_metadata.append(previous_entry)
+            continue
         if _valid_completed_band(previous_entry):
             time_band_metadata.append(previous_entry)
             continue
@@ -235,24 +256,31 @@ def _generate_method(
             representation_data=representation_data,
         )
         attempts = list(previous_entry.get("attempts", []))
+        if len(attempts) >= LLM_MAX_RETRIES_PER_RUN:
+            time_band_metadata.append(previous_entry)
+            continue
         attempt_number = len(attempts) + 1
         entry: dict[str, Any] = {"time_band": time_band, "status": "failure", "attempts": attempts}
         raw_response_path: Path | None = None
         parsed_path: Path | None = None
         try:
-            response_text, backend, usage, duration_sec = call_llm(llm_config, prompt)
+            response_text, backend, usage, duration_sec = recorded_call(llm_config, prompt,
+                method_dir, f"run{run_id}_{time_band}_attempt{attempt_number}", call_llm)
             raw_response_path = method_dir / "raw_api" / f"run_{run_id}_{time_band}_attempt_{attempt_number}.txt"
             raw_response_path.parent.mkdir(parents=True, exist_ok=True)
             raw_response_path.write_text(response_text, encoding="utf-8")
-            parsed = parse_pattern_records(response_text)
+            from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
+            parsed, parsing_audit = parse_pattern_records_with_audit(response_text)
             parsed_path = method_dir / "parsed" / f"run_{run_id}_{time_band}_attempt_{attempt_number}.json"
             _write_json(parsed_path, parsed)
             canonical = [
                 record for item in parsed
                 if (record := normalize_strict_record(item, time_band)) is not None
             ]
-            if not canonical:
-                raise RuntimeError("LLM response contained no valid strict-ablation records")
+            entry.update(parsing_audit)
+            if len(canonical) != len(parsed) or parsing_audit["rejected_record_count"]:
+                entry["invalid_prediction"] = True
+                raise RuntimeError("strict schema rejected records; raw response retained, no partial output accepted")
             normalized_path = method_dir / "normalized" / f"run_{run_id}_{time_band}.json"
             _write_json(normalized_path, postprocess_strict_records(canonical))
             attempt = {
@@ -275,6 +303,8 @@ def _generate_method(
                 "attempts": [*attempts, attempt],
             })
         except Exception as exc:  # Preserve a failed run for paired-run selection.
+            if raw_response_path is not None and parsed_path is None:
+                entry["invalid_prediction"] = True
             failure = {
                 "attempt": attempt_number,
                 "status": "failure",
@@ -291,7 +321,8 @@ def _generate_method(
         "method": method,
         "run_id": run_id,
         "status": status,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": previous_metadata.get("generated_at") or datetime.now(timezone.utc).isoformat(),
+        "generation_contract_sha256": contract["sha256"],
         "time_bands": time_band_metadata,
     }
     _write_json(metadata_path, metadata)
@@ -347,6 +378,11 @@ def main() -> None:
     )
     if llm_config.model_name != identity.model_id:
         raise RuntimeError("active LLM runtime does not match the result namespace model")
+    from src.behavior_pattern_mining.llm.provenance import ensure_generation_contract
+    for method, inputs, directory in (("proposed", stn_inputs, paths.proposed_dir), ("llm_only", direct_inputs, paths.llm_only_dir)):
+        ensure_generation_contract(directory,
+            _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config),
+            list(directory.glob("run_*.json")), read_only=True)
     for method_dir in (paths.proposed_dir, paths.llm_only_dir):
         ensure_model_artifact_directory(
             method_dir, identity, temperature=llm_config.temperature, region=llm_config.region_name,
@@ -361,6 +397,12 @@ def main() -> None:
         for method, inputs, directory in (("proposed", stn_inputs, paths.proposed_dir), ("llm_only", direct_inputs, paths.llm_only_dir)):
             _generate_method(method=method, inputs=inputs, prompt_template=prompt_template, state_table_text=state_table_text,
                              method_dir=directory, provenance=provenance, llm_config=llm_config, run_id=run_id)
+    failed = [str(directory / f"run_{run_id}_metadata.json")
+              for directory in (paths.proposed_dir, paths.llm_only_dir)
+              for run_id in range(1, args.runs + 1)
+              if _read_json(directory / f"run_{run_id}_metadata.json", {}).get("status") != "complete"]
+    if failed:
+        raise RuntimeError("Strict generation is incomplete; do not score as completed runs: " + ", ".join(failed))
     print(f"Strict ablation generation saved to: {paths.root}")
 
 

@@ -178,7 +178,7 @@ def ensure_model_artifact_directory(
     existing_entries = [
         path
         for path in directory.iterdir()
-        if path.name not in {".DS_Store", "request.json"}
+        if path.name not in {".DS_Store", "request.json", "generation_contract.json"}
     ]
     if existing_entries:
         raise RuntimeError(

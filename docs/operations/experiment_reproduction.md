@@ -138,3 +138,7 @@ uv run python scripts/run_all.py
 ## 9. 再現性上の未解決事項
 
 run独立性、direct-logの写像、公平なK/h伝播、ADL状態系列の前処理、評価6のrun母集団、評価8の30日互換scopeなどは、意図した仕様が未確定である。詳細と判断事項は [known_issues.md](../research/known_issues.md) を参照し、現在の挙動を正当化する説明へ置き換えない。
+
+## 2026-10-29: 再実験前の確認
+
+Full proposal・LLM-only・Strictの再開には生成時の入力契約が必要。入力・prompt・設定・コードが変わった場合、または旧成果物に契約がない場合は新しい出力先を使う。旧runを移行して同一性を推測しない。[修正範囲・検証・残る研究判断](../research/implementation_readiness_2026-10-29.md)を参照。

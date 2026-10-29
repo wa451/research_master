@@ -28,14 +28,15 @@ def load_event_log(csv_path: Path, filter_value: str | None = None) -> pd.DataFr
     df.columns = ["date", "time", "sensor", "value"]
     df["timestamp"] = pd.to_datetime(
         df["date"].astype(str) + " " + df["time"].astype(str),
-        errors="coerce",
+        format="mixed", errors="raise",
     )
 
-    df = df.dropna(subset=["timestamp", "sensor", "value"]).copy()
+    if df[["timestamp", "sensor", "value"]].isna().any().any():
+        raise ValueError("event log contains missing timestamp/sensor/value")
     if filter_value is not None:
         df = df[df["value"].astype(str) == str(filter_value)].copy()
 
-    df = df.sort_values("timestamp").reset_index(drop=True)
+    df = df.sort_values("timestamp", kind="stable").reset_index(drop=True)
     return df[["timestamp", "sensor", "value"]]
 
 
@@ -59,6 +60,8 @@ def load_state_mapping(
         state_name = str(row[state_col]).strip()
         if state_name == unknown_state:
             continue
+        if pd.isna(row[state_col]) or not state_name:
+            raise ValueError("state table contains a missing state ID")
 
         bits: list[int] = []
         valid = True
@@ -69,8 +72,11 @@ def load_state_mapping(
                 break
             bits.append(int(value))
 
-        if valid:
-            mapping[tuple(bits)] = state_name
+        if not valid:
+            raise ValueError(f"state table contains non-binary values: {state_name}")
+        if tuple(bits) in mapping or state_name in mapping.values():
+            raise ValueError("state table contains duplicate states or vectors")
+        mapping[tuple(bits)] = state_name
 
     return sensor_cols, mapping
 
@@ -93,6 +99,8 @@ def clip_period(events: pd.DataFrame, start: str | None, period_days: int) -> pd
 
 def hamming_distance(vec1: StateVector, vec2: StateVector) -> int:
     """2つの0/1状態ベクトルで値が異なる要素数を返す。"""
+    if len(vec1) != len(vec2):
+        raise ValueError("state vectors must have identical sensor dimensions")
     return sum(v1 != v2 for v1, v2 in zip(vec1, vec2))
 
 
