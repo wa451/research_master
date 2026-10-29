@@ -155,7 +155,7 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
         dict(evaluation='7 Sol',dependency='C1 input; H7 matcher; H3 GT',action='regenerate affected inputs and reselect; diagnostic ranks only, no downstream propagation'),
         dict(evaluation='7 Fable',dependency='no saved full search',action='indeterminate: model-specific ranking unavailable'),
         dict(evaluation='8',dependency='inherits Eval6 details and shared own-ID matcher',action='diagnostic fixed/tertile reaggregation completed on saved Full patterns; redo after final upstream inputs'),
-        dict(evaluation='9',dependency='own Hestia metrics.match_occurrences; shared STN producer',action='H7/H3 no direct dependency; no forced rescore; changed STN/default conditions require separately versioned generation'),
+        dict(evaluation='9',dependency='own Hestia metrics.occurrences; shared STN producer',action='H7/H3 no direct dependency; no forced rescore; changed STN/default conditions require separately versioned generation'),
         dict(evaluation='10',dependency='own date/band segments; no ADL GT',action='H7/H3 no direct dependency; no forced rescore; revisit only if final selected K/h changes'),
     ]
     (output/'evaluation_impact_summary.md').write_text('# Evaluation dependency and rerun plan\n\n'+markdown_table(dependencies,['evaluation','dependency','action'])+'\n')
@@ -275,8 +275,10 @@ def main():
                       c1_corrected_input_performance=False,diagnostic_saved_patterns_only=True,
                       new_conditions_propagated=False,label_versions=['legacy-30m','main-sleep-event-v1','nine'],
                       new_event10_status='integration_pending_independent_event_fallback')
+        manifest['stage_metadata']={p.stem:json.loads(p.read_text()) for p in output.glob('stage_metadata_*.json')}
         reports(output,c1,runs,patterns,events,frequency,missing,gt,manifest)
         write_json(output/'audit_manifest.json',manifest)
+    write_json(output/f'stage_metadata_{stage}.json',dict(source_commit=args.source_commit,source_sha256=sources,safety=counters,completed_at=datetime.now(timezone.utc).isoformat()))
     write_json(output/f'source_sha256_{stage}.json',sources)
     write_json(output/f'safety_{stage}.json',counters)
     if stage in ('verify','all'):

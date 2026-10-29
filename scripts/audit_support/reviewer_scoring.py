@@ -94,6 +94,19 @@ def metric_fields(summary):
             "na_patterns":summary.get("num_matched_but_no_adl_overlap",0)}
 
 
+def score_prefiltered(patterns, occurrences, truth, mode):
+    """Score own-ID, already-band-filtered matches without legacy sequence fallback."""
+    by_id=defaultdict(list)
+    for occurrence in occurrences:
+        by_id[occurrence.pattern_id].append(occurrence)
+    rows=[]
+    for pattern in patterns:
+        details,_=evaluate_adl_sets([replace(pattern,time_band="All")],by_id[pattern.pattern_id],
+                                    truth,0.10,label_mode=mode)
+        rows.extend(details)
+    return rows,summary_from_details(rows)
+
+
 def run_scoring(root, output, legacy_truth, raw_truth, observed_start, observed_end, source):
     run_rows, pattern_rows, event_rows, unavailable, frequency_rows = [], [], [], [], []
     event_decisions = {}
@@ -154,15 +167,21 @@ def run_scoring(root, output, legacy_truth, raw_truth, observed_start, observed_
         for job,run,path,patterns in loaded:
             prefix={k:job[k] for k in ("evaluation","model","method","condition")}
             prefix.update(run=run,period_start=str(start),period_end=str(end))
-            old_occ=[o for p in patterns for o in select_matches(p,before,False)]
-            new_occ=[o for p in patterns for o in select_matches(p,after,True)]
+            old_by_id={p.pattern_id:select_matches(p,before,False) for p in patterns}
+            new_by_id={p.pattern_id:select_matches(p,after,True) for p in patterns}
+            old_occ=[o for values in old_by_id.values() for o in values]
+            new_occ=[o for values in new_by_id.values() for o in values]
+            changes={}
+            for p in patterns:
+                a={(o.start_time,o.end_time) for o in old_by_id[p.pattern_id]}
+                b={(o.start_time,o.end_time) for o in new_by_id[p.pattern_id]}
+                changes[p.pattern_id]=(len(a-b),len(b-a))
             # Filtering is already done above; All avoids applying today's band filter to the legacy counterfactual.
-            scoring_patterns=[replace(p,time_band="All") for p in patterns]
             variant_f1={}
             for variant,occ,truth,mode in (("legacy_h7_legacy10",old_occ,old_labels,"legacy10"),
                                             ("fixed_h7_legacy10",new_occ,old_labels,"legacy10"),
                                             ("fixed_h7_nine",new_occ,new_labels,"nine")):
-                rows,summary=evaluate_adl_sets(scoring_patterns,occ,truth,0.10,label_mode=mode)
+                rows,summary=score_prefiltered(patterns,occ,truth,mode)
                 variant_f1[variant]=summary["mean_multilabel_f1"]
                 summary["num_pattern_occurrences"]=sum(r["num_occurrences"] for r in rows)
                 run_rows.append({**prefix,"variant":variant,**metric_fields(summary),
@@ -172,11 +191,9 @@ def run_scoring(root, output, legacy_truth, raw_truth, observed_start, observed_
                     native_details[variant].extend({**row, "method": job["method"], "run": run,
                         "time_band": p.time_band} for p,row in zip(patterns,rows))
                 for p,row in zip(patterns,rows):
-                    old_set={(o.start_time,o.end_time) for o in select_matches(p,before,False)}
-                    new_set={(o.start_time,o.end_time) for o in select_matches(p,after,True)}
                     pattern_rows.append({**prefix,"variant":variant,"pattern_id":p.pattern_id,"time_band":p.time_band,
                         "sequence":"->".join(p.sequence),"occurrences":row["num_occurrences"],
-                        "removed_legacy_occurrences":len(old_set-new_set),"added_carry_in_occurrences":len(new_set-old_set),
+                        "removed_legacy_occurrences":changes[p.pattern_id][0],"added_carry_in_occurrences":changes[p.pattern_id][1],
                         "true_labels":row["true_adl_labels"],"predicted_labels":row["pred_adl_labels"],
                         "precision":row["multilabel_precision"],"recall":row["multilabel_recall"],"f1":row["multilabel_f1"],
                         "truth_status":row["truth_status"],"evaluable":row["is_end_to_end_evaluable"]})

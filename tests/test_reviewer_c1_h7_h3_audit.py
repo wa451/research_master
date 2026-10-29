@@ -2,9 +2,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
-from scripts.audit_support.reviewer_scoring import indexes, select_matches
+from scripts.audit_support.reviewer_scoring import indexes, select_matches, score_prefiltered
 from scripts.audit_c1_h7_h3 import guard, aggregate_runs
 from src.behavior_pattern_mining.evaluation.adl import StateInterval
 from src.behavior_pattern_mining.evaluation.adl_interpretation_set import InterpretationPattern
@@ -22,6 +23,18 @@ class ReviewerAuditTests(unittest.TestCase):
         self.assertEqual(len(select_matches(pattern,after,True)),1)
         spans[1]=StateInterval(start+timedelta(minutes=3),start+timedelta(minutes=4),'B')
         self.assertEqual(indexes(spans,{pattern.sequence},True).get(pattern.sequence,[]),[])
+
+    def test_prefiltered_scoring_does_not_fallback_to_another_time_band_id(self):
+        from src.behavior_pattern_mining.evaluation.adl import ADLInterval
+        from src.behavior_pattern_mining.evaluation.adl_interpretation_set import PatternOccurrenceInterval
+        start=datetime(2020,1,1,7)
+        pattern=InterpretationPattern('P_Morning','routine',('A','B'),('Meal',),time_band='Morning')
+        other=replace(pattern,pattern_id='P_Night',time_band='Night')
+        occurrence=PatternOccurrenceInterval(pattern.pattern_id,'routine',pattern.sequence,start,start+timedelta(minutes=1))
+        truth=[ADLInterval(start,start+timedelta(minutes=1),'Meal_Preparation','Meal')]
+        rows,_=score_prefiltered([pattern,other],[occurrence],truth,'legacy10')
+        self.assertEqual([row['num_occurrences'] for row in rows],[1,0])
+        self.assertEqual(rows[1]['occurrence_status'],'no_occurrence')
 
     def test_offline_guard_rejects_network_process_and_protected_write(self):
         with tempfile.TemporaryDirectory() as directory,patch('sys.addaudithook') as install:
