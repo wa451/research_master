@@ -120,7 +120,7 @@ def parse_args() -> argparse.Namespace:
         "--wake-window-minutes",
         type=float,
         default=30.0,
-        help="Minutes after Sleeping end treated as Wake-up context",
+        help="Deprecated compatibility option; point-event Wake-up is evaluated separately, no 30-minute relabeling",
     )
     parser.add_argument(
         "--match-mode",

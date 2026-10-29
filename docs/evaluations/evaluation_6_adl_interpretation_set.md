@@ -374,11 +374,11 @@ uv run python scripts/evaluate_6_compare_adl_interpretation_set.py \
 1. LLM出力JSONから `ADL系列ラベル` と `遷移のパターン` を読む。
 2. 提案手法の `time_band_interpretations` とsplit LLM-onlyの `time_period` は、ともに `sequence × time_period` 単位の評価recordにする。
 3. パターン出現区間を用意する。比較スクリプトでは、両手法を同じ `state_series.csv` 上で検索し直す。詳細CSVには、この検索結果に基づく `num_occurrences` も保存する。
-4. `time_band` が `All` でない評価レコードは、半開区間 `[start,end)` の開始時刻と `end-\epsilon` がともに当該時間帯へ属するoccurrenceだけを使う。境界を横断する出現は除外し、件数と割合を保存する。`All` は時間帯制約を持たないため除外しないが、監査用の横断件数は保存する。
+4. `time_band` が `All` でない評価レコードは、半開区間 `[start,end)` の開始と終了直前が同じ日・指定時間帯へ属するoccurrenceだけを使う。`All`には特定の時間帯指定がないが、CLIで系列を検索する段階の同日・同帯・端点連続の制約は共通。境界で状態区間を分割しcarry-inを保持する。過去CSVを直接読む補助関数の互換動作とは区別する。
 5. `new_labeled_data/aruba.txt` からADL正解区間を内部生成する。
 6. 対象occurrenceについて、ADLカテゴリ別の重なり時間を合計する。
 7. `category_overlap / total_overlap >= --min-overlap-ratio-for-true-label` のカテゴリを正解ADL集合に入れる。
-8. LLMの `ADL系列ラベル` を10カテゴリ語彙に対して検証する。欠落は `prediction_status=missing`、語彙外を1つでも含む場合は `prediction_status=unknown` とし、rawラベルを保持して警告する。
+8. LLMの `ADL系列ラベル` を10カテゴリ語彙に対して検証し、`label-mode=nine`ならWake-upを予測・正解の両集合から除く。欠落は `prediction_status=missing`、語彙外を1つでも含む場合は `prediction_status=unknown` とし、rawラベルを保持して警告する。
 9. 出現なし、正解ADL重なりなし、予測欠落、語彙外を別々の評価状態として記録し、定義済みの分母規則でset指標を計算する。
 10. 両手法とも各runの時間帯別メトリクスを合計し、run合計の平均と標準偏差を算出する。split LLM-onlyは各時間帯のprompt tokens、completion tokens、total tokensを保存する。
 
