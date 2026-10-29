@@ -1,5 +1,7 @@
 # 再生成前の確認（2026-10-30）
 
+準備1〜4（生成コード・設定の凍結、再選定順序、Wake-upの意味、空出力・失敗・分母）は[正式protocol](regeneration_protocol_2026-10-30.md)で確定し、[凍結記録](../../artifacts/regeneration_release_20261030/README.md)を作成した。生成用commitは`a150785`、親445 unittest・Hestia130 pytest成功。ここでの完了は準備1〜4に限り、正式入力確認・実API通し確認・再生成・再選定の完了を意味しない。
+
 対象ブランチは`codex/fix-stn-boundaries`。LLM API・パターン生成・旧成果物の変更を行わず、[C1/H7/H3監査](reviewer_c1_h7_h3_audit.md)後の準備を確認する。利用者が編集中の修論TeXには触れない。
 
 ## Hestia入力監査
