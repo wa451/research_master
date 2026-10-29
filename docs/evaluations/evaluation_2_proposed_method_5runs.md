@@ -133,3 +133,7 @@ uv run python scripts/run_all.py
 - 評価2の出力は、評価3、評価4、評価5の入力にも使える。
 - 現在のExcelはrun別値と平均だけを保存し、標準偏差と出力パターン数は保存しない（[KI-03](../research/known_issues.md)）。
 - 無引数実行の `h=1` と現論文採用条件 `h=0` の関係は未解決である（[KI-01](../research/known_issues.md)）。
+
+## 2026-10-29: runの独立した入力と補助指標
+
+旧batchもrun IDを抽出入口へ明示し、同じ入力契約のrun別checkpointだけを再利用する。ファイル存在だけではスキップしない。補助的な包含一致は最大一対一matchingにより順序依存を解消し、旧conditionのconfidenceはprefix-only区間も分母に含める。完全一致・包含フラグの既定値は維持する。[詳細](../research/implementation_readiness_2026-10-29.md)。

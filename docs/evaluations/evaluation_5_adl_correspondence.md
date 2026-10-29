@@ -400,3 +400,7 @@ Wake-upはraw labelから無条件には付与しない。既存の `apply_wake_
 - `Other_ADL` は既定で `any_adl_hit_rate` と `any_adl_purity` の意味あるADLから除外する。
 - `frequency` とFP-Growth系は出現区間数が多く、フルデータでは実行に時間がかかる。
 - 旧評価5のIoU/境界/hit系CSVが同じディレクトリに残っている場合でも、現在の主出力は `evaluation5_*` ファイルである。`evaluation5_summary_by_method_by_run.csv` は複数run時に出力される。
+
+## 2026-10-29: 自動生成baselineの再利用
+
+frequency/ruleの自動生成物に `.input_contract.json` を付け、train状態区間・長さ・top-k・コードの一致を確認する。契約なしの旧ファイルや不一致を存在だけで再利用せず、新しいbaseline出力先を要求する。共通matcherは日/帯/gap越しの一致を除外する。baselineの候補生成定義・支持閾値・指標を今回変更していない。[詳細](../research/implementation_readiness_2026-10-29.md)。

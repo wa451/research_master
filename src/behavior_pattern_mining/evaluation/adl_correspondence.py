@@ -435,6 +435,19 @@ def ensure_baseline_pattern_files(
     top_k: int,
 ) -> list[str]:
     """Create missing frequency and rule-filtered baselines from state-series CSV."""
+    import hashlib
+    from src.behavior_pattern_mining.llm.provenance import digest
+    fingerprint = digest({
+        "intervals": [(str(item.start_time), str(item.end_time), item.state_id) for item in state_intervals],
+        "min_length": min_length, "max_length": max_length, "top_k": top_k,
+        "code_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    })
+    managed = {method: path for method, path in method_paths.items()
+               if method in {"frequency", "rule_light", "rule_medium", "rule_strong"} and path is not None}
+    for method, path in managed.items():
+        sidecar = path.with_suffix(path.suffix + ".input_contract.json")
+        if path.exists() and (not sidecar.exists() or json.loads(sidecar.read_text()).get("sha256") != fingerprint):
+            raise ValueError(f"unverified or changed {method} baseline inputs; use a new baseline path: {path}")
     notes: list[str] = []
     frequency_path = method_paths.get("frequency")
     if frequency_path is not None and not frequency_path.exists():
@@ -470,6 +483,11 @@ def ensure_baseline_pattern_files(
         write_rule_patterns_csv(path, filtered, method)
         notes.append(f"{method}: generated missing rule-filtered baseline from frequency baseline: {path}")
 
+    for path in managed.values():
+        if path.exists():
+            sidecar = path.with_suffix(path.suffix + ".input_contract.json")
+            if not sidecar.exists():
+                sidecar.write_text(json.dumps({"sha256": fingerprint}, indent=2) + "\n", encoding="utf-8")
     return notes
 
 

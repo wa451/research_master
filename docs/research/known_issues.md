@@ -5,7 +5,7 @@
 | ID | 対象 | 現在観測される挙動 | 影響と必要な判断 | 主な確認箇所 |
 |---|---|---|---|---|
 | <a id="ki-01"></a>KI-01 | 共通の `h` | `configs/default.yaml` と一部の無引数実行は `h=1`、論文採用条件と一部の正式評価手順は `h=0` を使う。 | 無引数実行を論文結果の再現手順とみなせない。各評価の正式条件と共通既定値を統一するか、用途別に維持するかを決める。 | `configs/default.yaml`, `scripts/run_all.py`, `docs/research/paper_parameters.md` |
-| <a id="ki-02"></a>KI-02 | 評価2のrun | 外側のbatchはrun番号を切り替えるが、抽出処理は引数なしで呼ばれ、`run1` のcheckpointを参照し得る。 | 5 runが独立試行でない可能性がある。run別checkpointへ変更する場合は既存結果を再評価する。 | `src/behavior_pattern_mining/pipelines/llm_eval_batch.py`, `src/behavior_pattern_mining/llm/pattern_extractor.py` |
+| <a id="ki-02"></a>KI-02 | 評価2のrun | **実装修正（2026-10-29）**: batchはrun IDを抽出入口へ明示し、生成契約を検証してrun別checkpointを再利用する。 | 旧成果物の独立性は未検証。新実装の修正を過去5 runの独立性の証拠としない。[確認](implementation_readiness_2026-10-29.md)。 | `src/behavior_pattern_mining/pipelines/llm_eval_batch.py`, `src/behavior_pattern_mining/llm/pattern_extractor.py` |
 | <a id="ki-03"></a>KI-03 | 評価2の集計 | Excelにはrun別Precision/Recall/F1と平均が出力されるが、標準偏差や出力パターン数は出力されない。 | 文書上の研究要件に標準偏差を含めるか、現在の出力契約を正式とするかを決める。 | `src/behavior_pattern_mining/pipelines/llm_eval_batch.py` |
 | <a id="ki-04"></a>KI-04 | 評価3・6のLLM-only写像 | **Resolved / 採用仕様（2026-09-26）**: direct-log/LLM-onlyは `map_vector_to_state` を再利用し、完全一致後に閾値内の最近傍Hamming写像、同距離はstate table順、範囲外は `その他` とする。h=0は完全一致のみで従来互換。評価6のsplitは時間帯分割後に写像済みの連続同一状態も圧縮し、提案ネットワークの自己遷移除去と揃える。legacyはIoT2026再現の1入力系列を維持する。この写像は評価3だけでなく、評価6のsplit/legacy LLM-only生成にも共通である。 | 提案法とLLM-onlyのK,h・state table・写像規則を揃える。過去のLLM-only成果物は旧完全一致写像またはsplitの写像後圧縮前であるため、正式比較には再生成が必要。テスト: `tests/test_direct_log_time_split.py`。 | `src/behavior_pattern_mining/llm/direct_log_extractor.py`, `src/behavior_pattern_mining/states/state_mapping.py` |
 | <a id="ki-05"></a>KI-05 | 評価3の条件と集計 | 評価側の入力パスはK=15を固定し、頻度baselineはh=1を参照する。Excelはrun別行のみで平均行を持たない。 | 非既定K/hで異なる条件の成果物を比較し得る。可変条件の伝播方法と集計行の契約を決める。 | `src/behavior_pattern_mining/evaluation/direct_log.py`, `scripts/run_direct_log_baseline.py` |
@@ -20,6 +20,10 @@
 | <a id="ki-14"></a>KI-14 | 設定ファイルの適用範囲 | `dataset.input_csv` や一部の出力ディレクトリ設定を参照せず、スクリプト内の固定パスを使う入口がある。 | 設定を正本にするか、入口ごとの固定パスを互換仕様として維持するかを決める。 | `configs/default.yaml`, `scripts/run_build_network.py` |
 | <a id="ki-15"></a>KI-15 | Arubaセンサ表現間の比較 | 2026-09-25から既定は物理センサ34個を個別に保持する `individual`、従来の10部屋・場所ラベル統合は `room` として選択できる。個別成果物は `aruba_individual_*`、従来成果物は互換の `aruba_*` に分離する。 | 特徴量数が違うため、hamming閾値の絶対値や既存のh=0採用結果を表現間で直接比較できない。各表現で同じ評価範囲・run集合による感度分析を行い、表現自体を実験条件として報告する必要がある。 | `configs/aruba_sensor_map*.json`, `scripts/run_build_network_from_labeled_casas.py`, `scripts/run_llm_extraction.py`, `scripts/evaluate_adl_labels.py` |
 | <a id="ki-16"></a>KI-16 | 評価10の妥当性範囲 | **Resolved / 採用仕様（2026-09-29）**: 実宅ログの正式評価はEval7 manifest固定のK=10/h=2、時系列70/30 split、train-only STN、同時間帯完全一致FRR、GPT-5.6 Solの5 runとする。旧 `10_switchbot` はパイロットとして保持し、正式成果物は新namespaceへ分離する。 | Ground Truth ADLがないため、FRRは将来再現性だけを示す。ADL解釈・行動検出精度・一般化を主張しない。2026-10-01にSol/Fable各5 runの保存済み比較表を確認したが、この限界は残る。主指標とoverviewの列名の不一致は[結果の読み方](results_guide.md)を参照。 | `docs/evaluations/evaluation_10_switchbot_holdout.md`, `scripts/evaluate_10_switchbot.py`, `src/behavior_pattern_mining/evaluation/evaluation10_switchbot.py` |
+
+## 2026-10-29の実装修正
+
+照合・再開provenance・同時刻入力の修正と、監査全項目の現在の判定は[実装確認](implementation_readiness_2026-10-29.md)を参照。KI-02のrun受け渡しと監査H1/H2/H7/H9/H10、旧補助指標・比較表の不具合はコードを修正した。保存済みの成果物・表・実験履歴は未移行であり、以下の過去の観測記録を削除しない。
 
 ## 取り扱い
 

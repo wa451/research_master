@@ -2,6 +2,8 @@
 
 ## 2026-10-29: 共通STN構築の実装修正
 
+照合・生成再開・同時刻入力などの追加修正と監査全項目の判定は[実装確認](implementation_readiness_2026-10-29.md)。Hestiaの新規本実験planは5 runへ統一したが、以下の旧成果物・旧条件の記録は移行していない。
+
 専用ブランチ `codex/fix-stn-boundaries` で、日・時間帯・観測gapの切断、carry-in、圧縮前の観測終端、変化のない日の集計を修正した。採用定義は [pipeline](../architecture/pipeline.md#stnの日時間帯境界2026-10-29修正)、合成データによる回帰検証は [test_stn_boundaries.py](../../tests/test_stn_boundaries.py)。mainへはマージしない。
 
 保存済み成果物の再生成、LLM呼出し、評価7再選定、下流評価、原稿の数値更新は実施していない。以下の過去記録の「未修正」は保存済み結果を生成したコードを指す。実装修正だけで、後述の検証後の対応条件が完了したとは扱わない。

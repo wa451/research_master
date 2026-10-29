@@ -73,30 +73,18 @@ def main() -> None:
             f"{DAYS}days_{run_idx}.json"
         )
         
-        # ファイルが既に存在する場合はLLM抽出をスキップ
-        if llm_output_path.exists():
-            print(f"\nRun {run_idx}: LLM output already exists, skipping extraction")
-        else:
-            # LLM抽出を実行
-            print(f"\nRun {run_idx}: Starting LLM extraction...")
-            llm_extractor_modes.OUTPUT_FILE_PATH = llm_output_path
-
-            # 失敗した場合は同じ run_idx をやり直す
-            attempt = 0
-            while True:
-                try:
-                    llm_extractor_modes.main()
-                    break
-                except Exception as exc:
-                    attempt += 1
-                    print(
-                        f"Run {run_idx} failed (attempt {attempt}/{MAX_RETRIES_PER_RUN}): {exc}"
-                    )
-                    if attempt >= MAX_RETRIES_PER_RUN:
-                        print(f"Run {run_idx} exceeded max retries. Aborting.")
-                        raise
-                    if SLEEP_BETWEEN_RUNS_SEC > 0:
-                        time.sleep(SLEEP_BETWEEN_RUNS_SEC)
+        # 全runを抽出入口へ渡し、入力契約を検証してからrun別checkpointを再利用する。
+        attempt = 0
+        while True:
+            try:
+                llm_extractor_modes.main(output_dir=batch_dir, runs=1, run_ids=[run_idx])
+                break
+            except Exception:
+                attempt += 1
+                if attempt >= MAX_RETRIES_PER_RUN:
+                    raise
+                if SLEEP_BETWEEN_RUNS_SEC > 0:
+                    time.sleep(SLEEP_BETWEEN_RUNS_SEC)
 
         # 2) 評価レポートを書き出し（modes_only）
         report_path = batch_dir / (

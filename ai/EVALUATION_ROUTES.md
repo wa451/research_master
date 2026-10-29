@@ -15,7 +15,7 @@
 - 文書: [評価2](../docs/evaluations/evaluation_2_proposed_method_5runs.md)。
 - 入口/実装: [run_llm_eval_batch.py](../scripts/run_llm_eval_batch.py) → [pipelines/llm_eval_batch.py](../src/behavior_pattern_mining/pipelines/llm_eval_batch.py)、指標 [metrics.py](../src/behavior_pattern_mining/evaluation/metrics.py)。
 - テスト: [test_core_logic.py](../tests/test_core_logic.py)（部品のみ、run独立性の専用テストなし）。
-- 注意: KI-02/03。batchは非argparse。run1 checkpoint再利用の疑いを解決済みと扱わない。
+- 注意: KI-02/03。batchは非argparse。run ID・生成契約は2026-10-29に修正、旧成果物の独立性は別検証（[確認](../docs/research/implementation_readiness_2026-10-29.md)）。
 
 ## eval3 direct-log比較
 

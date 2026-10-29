@@ -7,7 +7,7 @@
 | 症状・判明している要因 | 参照先・残る判断 |
 |---|---|
 | 無引数実行が正式条件とずれる。共通h=1／従来掲載h=0、CLI固定パス・設定未参照がある。 | [KI-01](../docs/research/known_issues.md#ki-01), [KI-05](../docs/research/known_issues.md#ki-05), [KI-14](../docs/research/known_issues.md#ki-14): 既定値・条件伝播の方針。現行掲載条件は結果manifestと照合する。 |
-| 評価2の独立runが疑わしい。batchから引数なし抽出でrun1 checkpointを再利用し得る。 | [KI-02](../docs/research/known_issues.md#ki-02), [KI-03](../docs/research/known_issues.md#ki-03): checkpointと集計契約。 |
+| 旧評価2のrun受け渡しを修正。旧成果物の独立性は別検証。 | [KI-02](../docs/research/known_issues.md#ki-02), [KI-03](../docs/research/known_issues.md#ki-03): run IDを明示する実装修正と新規生成契約は[実装確認](../docs/research/implementation_readiness_2026-10-29.md)。旧集計契約は維持。 |
 | ADLの期間・run分母に解釈差が残る。STN修正後の結果検証は未完了。 | [KI-07](../docs/research/known_issues.md#ki-07), [KI-09](../docs/research/known_issues.md#ki-09): split、paired/pooled集計。Wake-up分類は2026-10-05に修正。共通STN境界は2026-10-29に専用ブランチで実装修正、旧成果物は未更新（[KI-17](../docs/research/known_issues.md#ki-17)）。 |
 | 旧30日scopeは入力期間未検証／外部promptとfallbackのラベル差／成果物保管方針の不一致／遷移確率だけでは複数日の反復を保証しない。 | [KI-10](../docs/research/known_issues.md#ki-10), [KI-12](../docs/research/known_issues.md#ki-12), [KI-11](../docs/research/known_issues.md#ki-11), [KI-13](../docs/research/known_issues.md#ki-13)。 |
 
@@ -30,3 +30,5 @@
 
 - **評価8の出現数重複**: 系列一致で別IDの出現を取得すると頻度・重みを誤る。現行 `scripts/evaluate_8_frequency_stratified_adl_consistency.py::attach_own_id_occurrences()` はown-ID取得→物理区間一意化→method/run内で辞書順最小IDへ所有権を付与する。ID内だけの重複除去ではID間共有を解消できないため、系列fallbackを復活させない。
 - 検証先: `tests/test_evaluation8_frequency_stratified.py`、`occurrence_weight_validation()`。一意出現数と重み総和の一致を確認する。過去結果の再検証状況は今回未確認。詳細: [評価8の出現数定義](../docs/evaluations/evaluation_8_frequency_stratified_adl_consistency.md)。
+
+- **再生成前の実装修正（2026-10-29）**: 照合のgap/日/帯、holdout入力期間、入力sort/センサー次元、Full/Strict再開契約、空・不正Strict、baseline cache、独立snapshotと比較表を修正。[検証・監査全項目の判定](../docs/research/implementation_readiness_2026-10-29.md)。研究定義と旧結果の検証は未完了。

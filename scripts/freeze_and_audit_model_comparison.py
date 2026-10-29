@@ -2,7 +2,7 @@
 """Freeze and audit existing Evaluation 5--10 results without executing an LLM.
 
 This is intentionally a read-only consumer of experiment artifacts.  It creates
-new checksum manifests, hard-link snapshots (where the filesystem permits it),
+new checksum manifests, independent snapshots,
 tables, figures, and audit reports under ``results/``.  It never invokes an
 evaluation CLI and never writes to an existing experiment directory.
 """
@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import re
 import statistics
 import subprocess
@@ -65,7 +66,7 @@ def sha256(path: Path) -> str:
 
 def rel(path: Path) -> str:
     try:
-        return str(path.resolve().relative_to(ROOT))
+        return str(path.resolve().relative_to(ROOT.resolve()))
     except ValueError:
         return str(path.resolve())
 
@@ -172,7 +173,7 @@ def hardlink_snapshot(model_name: str, evaluations: dict[str, list[Path]], info:
         "model_identity_source": rel(info["identity_source"]),
         "git": git,
         "evaluations": {},
-        "snapshot_method": "hard_link_when_possible; checksum_manifest_for_all_files",
+        "snapshot_method": "independent_copy; checksum_manifest_for_all_files",
     }
     checksums: list[dict[str, Any]] = []
     for evaluation, summaries in evaluations.items():
@@ -198,17 +199,15 @@ def hardlink_snapshot(model_name: str, evaluations: dict[str, list[Path]], info:
                 checksums.append({"evaluation": evaluation, **record})
                 if str(source).startswith(str(ROOT / "output")):
                     entry["raw_output_directories"].append(rel(source.parent))
-                # A hard link is a recoverable snapshot if source filenames are removed.
-                target = snapshot_dir / "artifacts" / evaluation / rel(source)
+                source_relative = source.resolve().relative_to(ROOT.resolve())
+                target = snapshot_dir / "artifacts" / evaluation / source_relative
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if not target.exists():
-                    try:
-                        os.link(source, target)
-                    except OSError:
-                        # Leave checksum-only evidence when cross-device hardlinks are unavailable.
-                        record["hardlink"] = "unavailable"
-                    else:
-                        record["hardlink"] = rel(target)
+                if target.exists():
+                    if os.path.samefile(source, target) or sha256(target) != record["sha256"]:
+                        raise ValueError(f"snapshot exists with shared storage or different content; use a new snapshot root: {target}")
+                else:
+                    shutil.copy2(source, target)
+                record["copy"] = rel(target)
         entry["raw_output_directories"] = sorted(set(entry["raw_output_directories"]))
         entry["file_count"] = len(entry["files"])
         entry["total_bytes"] = sum(item["bytes"] for item in entry["files"])
@@ -275,23 +274,51 @@ def metric_table(rows: list[dict[str, Any]], metrics: tuple[str, ...] = METRICS)
 
 
 def aggregate_eval9(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    groups: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    from smart_home_sim.experiments.evaluation import SUMMARY_METRICS, aggregate
+    groups = defaultdict(list)
     for row in rows:
-        if row.get("method") == "llm" and str(row.get("complete")) == "1":
-            groups[(row["model"], row["experiment"], row.get("train_days", ""), row.get("test_days", ""), row["condition"])].append(row)
+        if row.get("method") == "llm":
+            groups[(row["model"], row["experiment"], row.get("train_days", ""), row.get("test_days", ""))].append(row)
     output = []
-    for (model, experiment, train_days, test_days, condition), values in sorted(groups.items()):
-        record: dict[str, Any] = {"model": model, "experiment": experiment, "train_days": train_days, "test_days": test_days, "condition": condition, "completed_rows": len(values), "seeds": ";".join(sorted({str(row.get("seed", "")) for row in values}))}
-        for metric in ("precision", "recall", "f1", "test_target_episode_coverage", "fragmentation_rate"):
-            average, sd = mean_sd(row.get(metric) for row in values)
-            record[f"{metric}_mean"] = average
-            record[f"{metric}_sd"] = sd
-        jaccard = []
+    for (model, experiment, train_days, test_days), values in sorted(groups.items()):
+        native = []
         for row in values:
-            tp, fp, fn = numeric(row.get("TP")), numeric(row.get("FP")), numeric(row.get("FN"))
-            jaccard.append(tp / (tp + fp + fn) if tp is not None and fp is not None and fn is not None and tp + fp + fn else None)
-        record["jaccard_mean"], record["jaccard_sd"] = mean_sd(jaccard)
-        output.append(record)
+            metrics = {key: numeric(row.get(key)) for key in SUMMARY_METRICS}
+            metrics["adl"] = {"macro_f1": numeric(row.get("adl_macro_f1"))}
+            metrics["fragmentation_status"] = row.get("fragmentation_status", "unknown")
+            native.append({"condition": row["condition"], "method": "llm", "seed": row["seed"],
+                           "model": model, "provider": row.get("provider"),
+                           "status": row.get("status") or ("complete" if str(row.get("complete")) == "1" else "missing"),
+                           "metrics": metrics})
+        for summary in aggregate(native):
+            record = {"model": model, "experiment": experiment, "train_days": train_days,
+                      "test_days": test_days, **summary,
+                      "n_seeds": summary["complete_seeds"], "n_llm_runs": summary["complete_runs"],
+                      "completed_rows": summary["complete_runs"]}
+            for metric in SUMMARY_METRICS:
+                record[f"{metric}_sd"] = summary[f"{metric}_std"]
+            # Jaccard follows the same complete-seed hierarchy as native metrics.
+            by_seed = defaultdict(list)
+            for row in native:
+                if row["condition"] == summary["condition"]:
+                    by_seed[row["seed"]].append(row)
+            record["seeds"] = ";".join(sorted(str(seed) for seed, items in by_seed.items()
+                                              if all(item["status"] == "complete" for item in items)))
+            record["n_llm_runs_used"] = sum(len(items) for items in by_seed.values()
+                                           if all(item["status"] == "complete" for item in items))
+            seed_scores = []
+            for items in by_seed.values():
+                if not all(item["status"] == "complete" for item in items):
+                    continue
+                scores = []
+                for item in items:
+                    tp, fp, fn = (item["metrics"][key] for key in ("TP", "FP", "FN"))
+                    if all(value is not None for value in (tp, fp, fn)) and tp + fp + fn:
+                        scores.append(tp / (tp + fp + fn))
+                if len(scores) == len(items):
+                    seed_scores.append(statistics.mean(scores))
+            record["jaccard_mean"], record["jaccard_sd"] = mean_sd(seed_scores)
+            output.append(record)
     return output
 
 
@@ -566,7 +593,7 @@ def main() -> None:
     for row in e9agg:
         overview.append({"evaluation": "Eval9", "model": row["model"], "method": row["condition"], "F1_mean": row.get("f1_mean"), "F1_sd": row.get("f1_sd")})
     for row in e10agg:
-        overview.append({"evaluation": "Eval10", "model": row["model"], "method": row["method"], "FRR_mean": row.get("mean_test_day_recurrence_mean"), "FRR_sd": row.get("mean_test_day_recurrence_sd")})
+        overview.append({"evaluation": "Eval10", "model": row["model"], "method": row["method"], "FRR_mean": row.get("test_supported_pattern_fraction_mean"), "FRR_sd": row.get("test_supported_pattern_fraction_sd")})
     write_csv(tables / "table_model_comparison_overview.csv", overview)
     write_csv(tables / "table_model_comparison_eval6_strict_delta_f1.csv", strict_delta)
     (tables / "table_model_comparison_overview.md").write_text(
