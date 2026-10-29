@@ -141,24 +141,30 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
     c1_text='# C1: saved STN versus current production kernel\n\n'
     c1_text+='Fixed saved representative tables; K/h, 34-sensor representation and smoothing=5 unchanged. Counts before are reconstructed only when the legacy graph reproduces the saved graph. Production probabilities/dwell/JSON agree with an independent interval oracle.\n\n'
     c1_text+=markdown_table([dict(model=m,comparison=c,count=n) for (m,c),n in sorted(c1_groups.items())],['model','comparison','count'])
+    unique_c1={(r['condition'],r['time_band']):r for r in c1}
+    artificial=sum(int(r['artificial_occurrences_before'] or 0) for r in unique_c1.values())
+    c1_text+=f"\n\nUnique saved STNs: {len(unique_c1)}; artificial legacy occurrences: {artificial}; corrected artificial occurrences: 0. Representative-state/sensor definitions are fixed and asserted unchanged.\n\nFormal K=10/h=2,14-day condition (one shared STN per band):\n\n"
+    c1_text+=markdown_table([r for r in c1 if r['model']=='gpt-5.6-sol' and r['condition']=='aruba_individual_10_2_14days'],
+        ['time_band','nodes_before','nodes_after','edges_before','edges_after','transition_count_before','transition_count_after','artificial_occurrences_before','dwell_seconds_after'])
     c1_text+='\n\nHistorical request/prompt bytes are not available for these saved runs: actual-request verdict INDETERMINATE, reusable-with-proof=0. Saved STN difference is not itself a historical request hash. Changed saved graphs require generation with the corrected input for corrected-input performance; unchanged graphs still need historical request evidence before reuse. See c1_stn_diff.csv and c1_stn_diff_details.json.\n'
     (output/'c1_stn_diff.md').write_text(c1_text)
     selected=[r for r in aggregated if r['evaluation'] in ('6 Full','6 Strict')]
     h7=[r for r in pattern_rows if r['variant']=='fixed_h7_legacy10']
     changed=sum(bool(r['removed_legacy_occurrences'] or r['added_carry_in_occurrences']) for r in h7)
-    manifest.update(h7_changed_pattern_records=changed,h7_removed_occurrences=sum(r['removed_legacy_occurrences'] for r in h7),
+    changed_units=len({tuple(r[k] for k in ('evaluation','model','method','condition','sequence','time_band')) for r in h7 if r['removed_legacy_occurrences'] or r['added_carry_in_occurrences']})
+    manifest.update(h7_changed_pattern_records=changed,h7_changed_sequence_band_units=changed_units,h7_removed_occurrences=sum(r['removed_legacy_occurrences'] for r in h7),
                     h7_added_carry_in_occurrences=sum(r['added_carry_in_occurrences'] for r in h7),gt_audit=gt_audit,
                     evaluation7_best={variant:next((r['condition'] for r in rank_rows if r['variant']==variant and r['rank']==1),None)
                                       for variant in sorted({r['variant'] for r in rank_rows})},unavailable=unavailable)
     dependencies=[
-        dict(evaluation='6 Full/Strict',dependency='C1 input; H7 matcher; H3 GT',action='regenerate affected STN-input patterns; diagnostic rescore completed; legacy LLM-only input must be checked separately'),
-        dict(evaluation='7 Sol',dependency='C1 input; H7 matcher; H3 GT',action='regenerate affected inputs and reselect; diagnostic ranks only, no downstream propagation'),
-        dict(evaluation='7 Fable',dependency='no saved full search',action='indeterminate: model-specific ranking unavailable'),
-        dict(evaluation='8',dependency='inherits Eval6 details and shared own-ID matcher',action='diagnostic fixed/tertile reaggregation completed on saved Full patterns; redo after final upstream inputs'),
-        dict(evaluation='9',dependency='own Hestia metrics.occurrences; shared STN producer',action='H7/H3 no direct dependency; no forced rescore; changed STN/default conditions require separately versioned generation'),
-        dict(evaluation='10',dependency='own date/band segments; no ADL GT',action='H7/H3 no direct dependency; no forced rescore; revisit only if final selected K/h changes'),
+        dict(evaluation='6 Full/Strict',classification='再生成が必要（提案）・再採点のみ必要（LLM-only、過去入力条件は別途確認）',dependency='C1 input; H7 matcher; H3 GT',action='regenerate affected STN-input patterns; diagnostic rescore completed; legacy LLM-only input must be checked separately'),
+        dict(evaluation='7 Sol',classification='再生成が必要',dependency='C1 input; H7 matcher; H3 GT',action='regenerate affected inputs and reselect; diagnostic ranks only, no downstream propagation'),
+        dict(evaluation='7 Fable',classification='判定不能',dependency='no saved full search',action='indeterminate: model-specific ranking unavailable'),
+        dict(evaluation='8',classification='再集計のみ必要（新Eval6後）',dependency='inherits Eval6 details and shared own-ID matcher',action='diagnostic fixed/tertile reaggregation completed on saved Full patterns; redo after final upstream inputs'),
+        dict(evaluation='9',classification='判定不能（C1入力差分未監査）・H7/H3は変更不要',dependency='own Hestia metrics.occurrences; shared STN producer',action='H7/H3 no direct dependency; no forced rescore; changed STN/default conditions require separately versioned generation'),
+        dict(evaluation='10',classification='変更不要（K/h固定中）',dependency='own date/band segments; no ADL GT',action='H7/H3 no direct dependency; no forced rescore; revisit only if final selected K/h changes'),
     ]
-    (output/'evaluation_impact_summary.md').write_text('# Evaluation dependency and rerun plan\n\n'+markdown_table(dependencies,['evaluation','dependency','action'])+'\n')
+    (output/'evaluation_impact_summary.md').write_text('# Evaluation dependency and rerun plan\n\n'+markdown_table(dependencies,['evaluation','classification','dependency','action'])+'\n')
     final='''# A. 修正状況
 
 | 項目 | 既存修正 | 今回 | 残課題 |
@@ -172,13 +178,13 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
 '''+c1_text.split('\n\n',1)[1]+f'''
 ## C. H7の影響
 
-出現区間が変わったpattern/run/time-bandレコード: {changed}。除外した旧出現: {manifest['h7_removed_occurrences']}、追加したcarry-in出現: {manifest['h7_added_carry_in_occurrences']}。同じ系列の異なるrunを独立recordとして数える。`h7_matching_diff.csv`を参照。
+出現区間が変わったpattern/run/time-bandレコード: {changed}。除外した旧出現: {manifest['h7_removed_occurrences']}、追加したcarry-in出現: {manifest['h7_added_carry_in_occurrences']}。同じ系列の異なるrunを独立recordとして数える。runをまとめた条件・手法・期間別sequence×band単位では{changed_units}件。`h7_matching_diff.csv`を参照。
 
 ## D. H3の影響
 
 旧30分の区間proxyと新しい時点イベントは単位が異なる。`ground_truth_audit.json` と `wakeup_events_by_period.json` に主睡眠規則、確認不能、再入眠、昼寝を分けて保存。新10カテゴリF1はN/A（統合未確定）とし、旧10カテゴリF1・新9カテゴリF1・独立event containment P/R/F1を混ぜない。`h3_wakeup_diff.csv`、`eval7_rank_comparison.csv`、`score_summary.csv`を参照。
 
-'''+markdown_table(selected,['evaluation','model','method','variant','f1_mean','precision_mean','recall_mean'])+'''
+'''+f"旧30分proxy {gt_audit['legacy_wakeup_interval_proxies']}区間、新confirmed {gt_audit['event_statuses'].get('confirmed',0)}イベント、unknown {gt_audit['event_statuses'].get('unknown',0)}件。棄却理由: {gt_audit['event_reasons']}。\n\nEvaluation 7の診断best: {manifest['evaluation7_best']}。\n\n"+markdown_table(selected,['evaluation','model','method','variant','f1_mean','precision_mean','recall_mean'])+'''
 
 ## E. 最終的な再実行計画
 

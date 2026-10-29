@@ -82,6 +82,8 @@ def run_c1(root, output, source):
                 if not patterns.exists():
                     continue
                 row = dict(model=model,condition=condition,time_band=band,
+                    generation_start=intervals[0][0].isoformat(),generation_end=intervals[-1][1].isoformat(),
+                    sensor_count=len(columns),smoothing_seconds=5,
                     table_sha256=file_sha(table), saved_stn_sha256=file_sha(saved), corrected_stn_sha256=file_sha(target),
                     legacy_reproduction=reproduction, json_comparison=compare_json(original, raw),
                     nodes_before=len(before["nodes"]), nodes_after=len(current["nodes"]),
