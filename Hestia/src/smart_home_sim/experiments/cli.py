@@ -148,7 +148,7 @@ def extract_command(
     ] = None,
     model_id: Annotated[
         str | None,
-        typer.Option(help="Active provider model ID for workload reporting"),
+        typer.Option(help="Expected runtime model ID; mismatches stop extraction before any API call"),
     ] = None,
     condition: ConditionOption = None,
     seed: SeedOption = None,

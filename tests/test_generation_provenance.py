@@ -88,6 +88,17 @@ class GenerationProvenanceTests(unittest.TestCase):
                 self.assertEqual(api.call_count, 1)
                 self.assertEqual(before, {path.relative_to(output): path.read_bytes() for path in output.rglob("*") if path.is_file()})
 
+    def test_expected_model_mismatch_stops_before_api_or_output_creation(self):
+        from src.behavior_pattern_mining.llm import pattern_extractor as extractor
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/"new-output"
+            config=SimpleNamespace(provider="bedrock",model_name="us.openai.gpt-5.6-sol")
+            with patch.object(extractor,"load_dotenv"), patch.object(extractor,"resolve_llm_runtime_config",return_value=config), patch.object(extractor,"call_llm") as api:
+                with self.assertRaisesRegex(ValueError,"does not match expected model"):
+                    extractor.main(output_dir=output,expected_model_id="us.anthropic.claude-fable-5")
+                api.assert_not_called()
+            self.assertFalse(output.exists())
+
     def test_estimate_does_not_write_and_tampered_contract_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "new"

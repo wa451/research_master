@@ -120,6 +120,7 @@ def _worker(
     root: Path,
     run_id: int = 1,
     llm_output_dir: Path | None = None,
+    expected_model_id: str | None = None,
 ) -> None:
     environment = dict(os.environ)
     runtime_root = (
@@ -144,6 +145,8 @@ def _worker(
     ]
     if llm_output_dir is not None:
         command.extend(["--llm-output-dir", str(llm_output_dir)])
+    if expected_model_id is not None:
+        command.extend(["--expected-model-id", expected_model_id])
     with log.open("w", encoding="utf-8") as stream:
         result = subprocess.run(
             command, cwd=run, env=environment, stdout=stream, stderr=subprocess.STDOUT, check=False
@@ -286,6 +289,7 @@ def extract(
             root,
             index,
             artifact_run / "predictions/llm",
+            model_id,
         )
         if not output.is_file():
             raise ValueError(f"missing or invalid completed LLM output: {output}")

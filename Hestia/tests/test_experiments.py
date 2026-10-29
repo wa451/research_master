@@ -943,13 +943,14 @@ def test_worker_extract_uses_saved_prompt_model_and_distinct_run_id(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["worker", "extract", "--research-root", str(tmp_path), "--run", str(run), "--run-id", "2"],
+        ["worker", "extract", "--research-root", str(tmp_path), "--run", str(run), "--run-id", "2", "--expected-model-id", "expected-model"],
     )
     research_worker_main()
     assert calls[0]["run_ids"] == [2]
     assert calls[0]["input_modes_dir"] == run / "analysis/networks"
     assert calls[0]["days"] == 1
     assert extractor.PROMPT_TEMPLATE == "saved prompt"
+    assert calls[0]["expected_model_id"] == "expected-model"
     assert extractor.MODEL_NAME == "saved-model"
     assert extractor.TEMPERATURE == 0.12
     assert extractor.OUTPUT_FILE_PATH is None

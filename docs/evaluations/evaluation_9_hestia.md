@@ -203,3 +203,9 @@ uv run python scripts/evaluate_9_duration.py --stage evaluate --method both
 保存済みplan・prepared・checkpoint・評価値は更新しない。明示された旧パラメータは読込時にも保持するが、新しいplanと旧experimentのhash不一致は従来どおり停止する。新条件で実行する場合は新しいexperiment/output先を指定し、旧値を新条件の結果へ付け替えない。
 
 後半の結果を見てKや閾値を調整した成績を、未使用testの性能として報告しない。pilotの1seedから統計的結論を出さない。詳細な条件、catalogの境界条件、missing集計、制約は [Hestia評価仕様](../../Hestia/docs/noise_free_evaluation.md) を参照する。
+
+## 再生成前の入力監査（2026-10-30）
+
+保存済み180 prepared run・720 STNの旧JSONを全件byte一致で再現し、C1単独で全件が変わることを確認した。旧K=15/h=0/平滑化0秒/3 runを、現在のK=10/h=2/5秒/5 runへ後付けしない。正式条件の新しいexperimentでprepareし直す。旧sortと安定sortの差もC1と分離して保存する。[手順・証跡](../research/pre_generation_readiness_2026-10-30.md)。
+
+`experiment extract --model-id`はworkerを通して実際のruntimeへ期待モデルを渡す。不一致時はモデル呼出し・LLM出力作成前に停止し、別モデルの結果として初回出力を保存しない。provider/regionの既存解決方法やモデル設定は変更しない。

@@ -609,6 +609,7 @@ def main(
     hamming_threshold: int | None = None,
     dataset_name: str = DATASET_NAME,
     estimate_cost: bool = False,
+    expected_model_id: str | None = None,
 ) -> None:
     effective_days = days if days is not None else DAYS
     if effective_days <= 0:
@@ -641,6 +642,8 @@ def main(
         bedrock_max_tokens=BEDROCK_MAX_TOKENS,
         bedrock_estimated_output_tokens=BEDROCK_ESTIMATED_OUTPUT_TOKENS,
     )
+    if expected_model_id is not None and llm_config.model_name != expected_model_id:
+        raise ValueError(f"resolved model {llm_config.model_name!r} does not match expected model {expected_model_id!r}; no request sent")
     identity = model_identity(llm_config.provider, llm_config.model_name)
 
     # 2) 対象モードJSONを列挙
