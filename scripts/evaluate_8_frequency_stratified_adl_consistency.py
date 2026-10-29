@@ -418,7 +418,7 @@ def parse_args() -> argparse.Namespace:
         "--wake-window-minutes",
         type=float,
         default=30.0,
-        help="Wake-up relabel window used for --labeled-casas in proposed_154days.",
+        help="Deprecated compatibility option; current Wake-up is a separate point-event metric.",
     )
     return parser.parse_args()
 
@@ -900,6 +900,8 @@ def evaluate_proposed_154days(args: argparse.Namespace) -> tuple[list[dict[str, 
             "effective_state_interval_count": len(state_intervals),
             "source_adl_interval_count": len(source_adl_intervals),
             "effective_adl_interval_count": len(adl_intervals),
+            "scoring_label_mode": getattr(args, "label_mode", "nine"),
+            "wakeup_definition": "legacy-30m" if getattr(args, "label_mode", "nine") == "legacy10" else "main-sleep-event-v1",
             "evaluation6_summaries_by_run": run_summaries,
         },
     )

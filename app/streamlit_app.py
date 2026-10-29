@@ -530,7 +530,7 @@ def render_eval4_settings(common: dict) -> dict:
     col1, col2, col3 = st.columns(3)
     with col1:
         iou_text = st.text_input("IoU閾値（空白区切り）", "0.3 0.5")
-        wake_window = st.number_input("wake-window-minutes", min_value=0.0, value=30.0)
+        wake_window = st.number_input("wake-window-minutes（旧定義・無効）", min_value=0.0, value=30.0, disabled=True, help="旧30分補正は使いません。評価6/7は9カテゴリ、Wake-up時点イベントは監査で独立採点します。")
         match_mode = st.selectbox("match-mode", ["exact", "skip-other"], index=0)
     with col2:
         max_skip = st.number_input("max-skip-duration-minutes", min_value=0.0, value=1.0)
@@ -677,7 +677,7 @@ def render_eval5_settings(common: dict) -> dict:
     col1, col2, col3 = st.columns(3)
     with col1:
         train_ratio = st.number_input("train-ratio", min_value=0.01, max_value=0.99, value=0.7)
-        wake_window = st.number_input("wake-window-minutes", min_value=0.0, value=30.0)
+        wake_window = st.number_input("wake-window-minutes（旧定義・無効）", min_value=0.0, value=30.0, disabled=True, help="旧30分補正は使いません。評価6/7は9カテゴリ、Wake-up時点イベントは監査で独立採点します。")
         min_overlap = st.number_input("min-overlap-seconds", min_value=0.0, value=1.0)
         match_mode = st.selectbox("match-mode", ["exact", "skip-other"], index=0)
     with col2:
@@ -925,7 +925,7 @@ def render_eval6_settings(common: dict) -> dict:
     col1, col2 = st.columns(2)
     with col1:
         min_ratio = st.number_input("min-overlap-ratio-for-true-label", min_value=0.0, max_value=1.0, value=0.10)
-        wake_window = st.number_input("wake-window-minutes", min_value=0.0, value=30.0)
+        wake_window = st.number_input("wake-window-minutes（旧定義・無効）", min_value=0.0, value=30.0, disabled=True, help="旧30分補正は使いません。評価6/7は9カテゴリ、Wake-up時点イベントは監査で独立採点します。")
         match_mode = st.selectbox("match-mode", ["exact", "skip-other"], index=0)
     with col2:
         max_skip = st.number_input("max-skip-duration-minutes", min_value=0.0, value=1.0)
@@ -1056,7 +1056,7 @@ def render_eval7_settings(common: dict) -> dict:
         missing_pred = "Ambiguous"
         unknown_pred = "Other"
     with col3:
-        wake_window = st.number_input("wake-window-minutes", min_value=0.0, value=30.0)
+        wake_window = st.number_input("wake-window-minutes（旧定義・無効）", min_value=0.0, value=30.0, disabled=True, help="旧30分補正は使いません。評価6/7は9カテゴリ、Wake-up時点イベントは監査で独立採点します。")
         match_mode = st.selectbox("match-mode", ["exact", "skip-other"], index=0)
         max_skip = st.number_input("max-skip-duration-minutes", min_value=0.0, value=1.0)
     skip_missing_runs = st.checkbox("skip-missing-runs", value=False)

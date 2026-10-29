@@ -81,6 +81,7 @@ class Evaluation7StagedWorkflowTests(unittest.TestCase):
             self.assertNotIn("--state-series-days", step.command)
         evaluation_step = steps[-1]
         self.assertEqual(evaluation_step.step_id, "eval7_evaluate")
+        self.assertEqual(evaluation_step.command[evaluation_step.command.index("--label-mode") + 1], "nine")
         runs_index = evaluation_step.command.index("--runs")
         self.assertEqual(evaluation_step.command[runs_index + 1], "5")
 

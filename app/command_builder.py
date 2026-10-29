@@ -597,7 +597,7 @@ def build_evaluation6_steps(settings: dict[str, Any]) -> list[EvaluationStep]:
     add_arg(compare_cmd, "--labeled-casas", labeled)
     add_arg(compare_cmd, "--output-dir", output_dir)
     add_arg(compare_cmd, "--min-overlap-ratio-for-true-label", settings["min_overlap_ratio_for_true_label"])
-    add_arg(compare_cmd, "--wake-window-minutes", settings["wake_window_minutes"])
+    add_arg(compare_cmd, "--label-mode", "nine")
     add_arg(compare_cmd, "--match-mode", settings["match_mode"])
     add_arg(compare_cmd, "--max-skip-duration-minutes", settings["max_skip_duration_minutes"])
     add_arg(compare_cmd, "--days", days)
@@ -738,6 +738,7 @@ def build_evaluation6_strict_ablation_steps(settings: dict[str, Any]) -> list[Ev
     scorer = script_cmd(settings["runner"], "scripts/evaluate_6_strict_ablation.py")
     add_arg(scorer, "--best-condition-manifest", manifest_path)
     add_arg(scorer, "--runs", runs)
+    add_arg(scorer, "--label-mode", "nine")
     return [
         EvaluationStep(
             "eval6_strict_build_network",
@@ -956,7 +957,7 @@ def build_evaluation7_steps(settings: dict[str, Any]) -> list[EvaluationStep]:
         add_arg(command, "--labeled-casas", labeled)
         add_arg(command, "--output-dir", destination)
         add_arg(command, "--min-overlap-ratio-for-true-label", settings["min_overlap_ratio_for_true_label"])
-        add_arg(command, "--wake-window-minutes", settings["wake_window_minutes"])
+        add_arg(command, "--label-mode", "nine")
         add_arg(command, "--match-mode", settings["match_mode"])
         add_arg(command, "--max-skip-duration-minutes", settings["max_skip_duration_minutes"])
         add_arg(command, "--selection-metric", settings["selection_metric"])

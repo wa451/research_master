@@ -271,6 +271,7 @@ class DashboardModelSelectionTests(unittest.TestCase):
             steps = build_evaluation6_steps(settings)
 
         compare = next(step for step in steps if step.step_id == "eval6_compare")
+        self.assertEqual(compare.command[compare.command.index("--label-mode") + 1], "nine")
         self.assertIn(str(manifest_path), compare.command)
         self.assertIn(str(paths["patterns_proposed"]), compare.command)
         self.assertIn(str(paths["patterns_direct"]), compare.command)
@@ -317,6 +318,8 @@ class DashboardModelSelectionTests(unittest.TestCase):
         self.assertIn(str(fable.output_root(PROJECT_ROOT)), " ".join(state_series_step.command))
         for step in steps[2:]:
             self.assertIn(str(manifest_path), step.command)
+        scorer_command = steps[3].command
+        self.assertEqual(scorer_command[scorer_command.index("--label-mode") + 1], "nine")
         generated_paths = steps[2].expected_outputs
         self.assertEqual(
             [path.name for path in generated_paths[:5]],

@@ -267,3 +267,5 @@ uv run python scripts/evaluate_8_frequency_stratified_adl_consistency.py \
 ## 2026-10-29: 共通照合の境界修正
 
 状態系列からの再照合では日・時間帯・gapを越える候補を共通matcherの段階で除外する。そのため、後段auditのboundary-crossing件数は拒否された全候補の台帳ではない。own-IDと出現重みの定義は維持する。保存details・旧集計は自動移行しない。[詳細](../research/implementation_readiness_2026-10-29.md)。
+
+`proposed_154days`経路も共通の評価6 scorerで既定9カテゴリを使い、`input_summary.scoring_label_mode`と`wakeup_definition`を保存する。comparison scopeはCSVの採点値を再計算しないため、旧10カテゴリのdetailsを新9カテゴリ結果と表示しない。今回の実データ監査はFull比較scopeのみで、154日単独scopeの新スコアは未計算。

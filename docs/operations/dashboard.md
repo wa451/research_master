@@ -238,3 +238,7 @@ Studio内では、部屋のドラッグ・リサイズ、接続の追加・削�
 論文用図の部屋名は表示名だけとし、内部ID（例: `Bedroom`に対する`bedroom`）を重複表示しない。機器は種類を18 px、ログ照合用IDを14 pxの二段で示す。プリセットのID接頭辞は `M_`＝人感センサー、`D_`＝ドアセンサー、`L_`＝照明で、図と画面に説明を付ける。種類は接頭辞から推測せずScenarioのdevice typeを使うため、独自IDでも正しい種類を表示する。内部IDや配置・シミュレーション設定自体は変更しない。
 
 Studio保存ファイルは通常のHestiaカスタムシナリオであり、評価9の `noise_free.yaml` やexperiment生成処理へ自動的には組み込まれない。評価9の研究条件・gold・train/test分離を意図せず変更しないための分離である。シミュレーション結果は従来どおり `Hestia/outputs/studio/<run-name>/` に保存し、同名出力を上書きしない。
+
+## 2026-10-29: Wake-up定義の移行
+
+旧`wake-window-minutes`欄は無効化した。評価6 Full/Strict・7の生成コマンドでは`--label-mode nine`を明示し、Wake-upを両集合から除く。主睡眠終了の時点イベントはオフライン監査で独立採点する。旧10カテゴリ感度はCLIの`legacy10`だけで指定し、新10カテゴリの統合F1とは呼ばない。評価8 comparisonは入力detailsのラベル定義を継承するため、新9カテゴリの評価6detailsを別出力先へ用意する必要がある。旧成果物が自動で新GTへ移行することはない。[定義](../research/wakeup_event_definition.md)。
