@@ -81,6 +81,7 @@ def main():
                 elif sha(state)!=prepared_state['state_series_sha256']:raise ValueError('prepared state-series checksum mismatch')
     score=[str(ROOT/'.venv/bin/python'),str(ROOT/'scripts/evaluate_7_parameter_sensitivity_adl_interpretation.py'),'--dataset','aruba','--sensor-representation','individual','--days','14','--runs','5','--n-states-list',*[str(k) for k in protocol['aruba']['n_states']],'--hamming-thresholds',*[str(h) for h in protocol['aruba']['hamming_thresholds']],'--artifact-namespace',namespace,'--patterns-template',str(results/'aruba_individual_{n_states}_{hamming_threshold}_{days}days/llm_sequences_modes_{n_states}_{hamming_threshold}_{days}days_{run}.json'),'--state-series-template',str(output/'6_adl_evaluation_aruba_individual_{n_states}_{hamming_threshold}_{days}days/state_series.csv'),'--labeled-casas',str(ROOT/'new_labeled_data/aruba.txt'),'--output-dir',str(results/'evaluation7_validation'),'--label-mode','nine','--split-mode','holdout']
     report['aruba_validation_score_command']=score
+    paired_inputs={}
     for filename,kind in [('formal_preparation_final.json','full'),('formal_preparation_duration.json','duration')]:
         prepared=json.loads((audit/filename).read_text())
         if prepared.get('status')!='complete':raise ValueError(f'preparation incomplete: {filename}')
@@ -91,6 +92,10 @@ def main():
             settings=json.loads((run/'run.json').read_text())['plan']
             model=next(model for model,name in model_names.items() if name==row['model'])
             relative=run.relative_to(ROOT/'output'/row['model']/'9_hestia'/prepared['namespace'])
+            pair_key=(kind,str(relative));signature=(row['state_table_sha256'],row['networks'])
+            if pair_key in paired_inputs and paired_inputs[pair_key]!=signature:
+                raise ValueError('model-specific Hestia inputs differ for the same controlled condition/seed')
+            paired_inputs[pair_key]=signature
             target=ROOT/'results'/row['model']/namespace/'9_hestia'/kind/'artifacts'/relative/'predictions/llm'
             with patch.dict(os.environ,runtime(model)):
                 cfg=config(model)
@@ -107,6 +112,7 @@ def main():
     report['aruba_fresh_mode_call_upper_bound']=len(report['aruba_selection'])*len(protocol['run_ids'])*len(protocol['time_bands'])
     report['hestia_duration_fresh_mode_call_upper_bound']=sum(row['kind']=='duration' for row in report['hestia_prepared'])*len(protocol['run_ids'])*len(protocol['time_bands'])
     report['full_hestia_is_separate_from_paired_duration']=True
+    report['paired_model_input_checks']=len(paired_inputs)
     report['pending_non_api_stage']='Aruba state preparation required' if report['non_api_commands'] else None
     write_json(audit/'regeneration_preflight.json',report)
     print(json.dumps(dict(aruba_conditions=len(report['aruba_selection']),hestia_prepared_runs=len(report['hestia_prepared']),unsent_contracts=len(report['unsent_contracts']),safety=counters)),flush=True)
