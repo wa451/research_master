@@ -89,6 +89,9 @@ def strict_ablation_paths(
     dataset: str,
     condition: Evaluation6ManifestCondition,
 ) -> StrictAblationPaths:
+    if condition.artifact_namespace:
+        results_root=results_root/condition.artifact_namespace
+        output_root=output_root/condition.artifact_namespace
     artifact_dataset = artifact_dataset_name(dataset, condition.sensor_representation)
     suffix = f"{condition.n_states}_{condition.hamming_threshold}_{condition.generation_days}days"
     root = results_root / "6_strict_ablation" / f"{artifact_dataset}_{suffix}_holdout_test"

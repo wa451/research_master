@@ -299,6 +299,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--wake-window-minutes", type=float, default=30.0)
     parser.add_argument("--label-mode", choices=("nine", "legacy10"), default="nine")
+    parser.add_argument("--artifact-namespace", default=None,help="Fresh model-local namespace bound into the new selection manifest; explicit input templates must point there.")
     parser.add_argument("--match-mode", choices=["exact", "skip-other"], default="exact")
     parser.add_argument("--max-skip-duration-minutes", type=float, default=1.0)
     parser.add_argument(
@@ -318,6 +319,10 @@ def parse_args() -> argparse.Namespace:
         help="Skip conditions whose state-series or all pattern files are missing.",
     )
     args = parser.parse_args()
+    from src.behavior_pattern_mining.evaluation.evaluation6_manifest import validate_artifact_namespace
+    args.artifact_namespace=validate_artifact_namespace(args.artifact_namespace)
+    if args.artifact_namespace and (not args.patterns_template or not args.state_series_template):
+        raise ValueError("--artifact-namespace requires explicit new patterns/state-series templates")
     args.n_states_list = parse_int_list(args.n_states_list)
     args.hamming_thresholds = parse_int_list(args.hamming_thresholds)
     args.run_ids = parse_int_list(args.run_ids) if args.run_ids else None
@@ -332,6 +337,10 @@ def parse_args() -> argparse.Namespace:
         suffix = "" if args.sensor_representation == "room" else f"_{args.sensor_representation}"
         holdout_suffix = "_holdout" if args.split_mode == "holdout" else ""
         args.output_dir = current_model_results_root() / f"{FORMAL_EVALUATION7_RESULTS_DIRNAME}{suffix}{holdout_suffix}"
+    if args.artifact_namespace:
+        namespace_root=current_model_results_root()/args.artifact_namespace
+        if not args.output_dir.resolve().is_relative_to(namespace_root.resolve()):
+            raise ValueError('--output-dir must be inside the selected new artifact namespace')
     return args
 
 
@@ -600,6 +609,8 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
         ]
 
     adl_intervals, adl_source = load_truth_intervals(args)
+    from src.behavior_pattern_mining.evaluation.wakeup_output import WakeupEvaluation, casas_source
+    wakeup_evaluation=WakeupEvaluation(adl_intervals,casas_source(args,adl_source))
     all_detail_rows: list[dict] = []
     run_summary_rows: list[dict] = []
     skipped_conditions: list[dict] = []
@@ -608,6 +619,15 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
     for n_states, hamming_threshold in condition_pairs:
         cond_id = condition_id(n_states, hamming_threshold, args.days)
         state_series_path = resolve_state_series_path(args, n_states, hamming_threshold)
+        if getattr(args,'artifact_namespace',None):
+            from src.behavior_pattern_mining.evaluation.evaluation6_manifest import Evaluation6ManifestCondition, formal_artifact_paths, same_path
+            bound=Evaluation6ManifestCondition(n_states,hamming_threshold,args.sensor_representation,args.days,'holdout',args.validation_start_day,args.validation_end_day,args.test_start_day,args.test_end_day,args.artifact_namespace)
+            canonical=formal_artifact_paths(project_root=ROOT_DIR,results_root=current_model_results_root(),output_root=current_model_output_root(),dataset=args.dataset,condition=bound,llm_only_time_mode='split')
+            if not same_path(state_series_path,canonical['state_series']):
+                raise ValueError('state-series template conflicts with the regeneration namespace')
+            for run_id in run_ids:
+                if not same_path(resolve_pattern_path(args,n_states,hamming_threshold,run_id),path_for_run(canonical['patterns_proposed'],run_id,None)):
+                    raise ValueError('patterns template conflicts with the regeneration namespace')
         if not state_series_path.exists():
             skipped = {
                 "condition_id": cond_id,
@@ -694,6 +714,8 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
                 state_intervals=state_intervals,
                 adl_intervals=scoring_adl_intervals,
                 args=args,
+                wakeup_evaluation=wakeup_evaluation,
+                event_metadata=dict(run=run,condition_id=cond_id,period_start=split.scoring_period("validation")[0],period_end=split.scoring_period("validation")[1]),
             )
             condition_had_run = True
             detail_rows = [
@@ -765,6 +787,7 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
     time_band_rows = [{**split_metadata, "sensor_representation": args.sensor_representation, **row} for row in condition_time_band_rows(all_detail_rows)]
 
     return {
+        "wakeup_evaluation": wakeup_evaluation,
         "adl_source": adl_source,
         "condition_pairs": condition_pairs,
         "detail_rows": all_detail_rows,
@@ -852,6 +875,7 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
         "adl_intervals": result["adl_source"],
         "output_dir": str(args.output_dir),
         "allowed_labels": ALLOWED_LABELS,
+        "wakeup_event_evaluation": result["wakeup_evaluation"].write(args.output_dir) if result.get("wakeup_evaluation") else None,
         "scoring_label_mode": args.label_mode,
         "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
         "min_overlap_ratio_for_true_label": args.min_overlap_ratio_for_true_label,
@@ -899,6 +923,7 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
     best = result["best_condition"]
     if best is not None:
         manifest = {
+            "artifact_namespace": args.artifact_namespace,
             "K": int(best["n_states"]),
             "h": int(best["hamming_threshold"]),
             "n_states": int(best["n_states"]),
@@ -906,6 +931,10 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
             "sensor_representation": args.sensor_representation,
             "dataset": args.dataset,
             "selection_metric": args.selection_metric,
+            "scoring_label_mode": args.label_mode,
+            "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
+            "min_overlap_ratio_for_true_label": args.min_overlap_ratio_for_true_label,
+            "match_mode": args.match_mode,
             "model": {
                 "provider": identity.provider,
                 "model_id": identity.model_id,

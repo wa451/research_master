@@ -24,6 +24,7 @@ class Evaluation6ManifestCondition:
     validation_end_day: int | None
     test_start_day: int | None
     test_end_day: int | None
+    artifact_namespace: str | None = None
 
 
 def load_evaluation7_best_condition_manifest(path: Path) -> Evaluation6ManifestCondition:
@@ -62,6 +63,7 @@ def load_evaluation7_best_condition_manifest(path: Path) -> Evaluation6ManifestC
         validation_end_day=optional_int("validation_end_day"),
         test_start_day=optional_int("test_start_day"),
         test_end_day=optional_int("test_end_day"),
+        artifact_namespace=validate_artifact_namespace(payload.get("artifact_namespace")),
     )
 
 
@@ -81,6 +83,7 @@ def complete_holdout_condition(
         validation_end_day=condition.validation_end_day or 154,
         test_start_day=condition.test_start_day or 155,
         test_end_day=condition.test_end_day or 220,
+        artifact_namespace=condition.artifact_namespace,
     )
 
 
@@ -96,6 +99,9 @@ def formal_artifact_paths(
     """Return the canonical run-1 paths for one formal Evaluation 6 condition."""
     if condition.generation_days is None:
         raise ValueError("best-condition manifest must record generation_days for formal holdout evaluation")
+    if condition.artifact_namespace:
+        results_root=results_root/condition.artifact_namespace
+        output_root=(output_root or project_root/"output")/condition.artifact_namespace
     artifact_dataset = artifact_dataset_name(dataset, condition.sensor_representation)
     suffix = f"{condition.n_states}_{condition.hamming_threshold}_{condition.generation_days}days"
     proposed_dir = results_root / f"{artifact_dataset}_{suffix}"
@@ -122,3 +128,12 @@ def formal_artifact_paths(
 def same_path(left: Path, right: Path) -> bool:
     """Compare CLI and canonical paths without requiring that either already exists."""
     return left.expanduser().resolve() == right.expanduser().resolve()
+
+
+def validate_artifact_namespace(value):
+    import re
+    if value is None:
+        return None
+    if not isinstance(value,str) or value in ('.','..') or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',value):
+        raise ValueError('artifact namespace must be one relative directory name')
+    return value

@@ -432,6 +432,8 @@ def parse_args() -> argparse.Namespace:
         )
     }
     if args.best_condition_manifest is not None:
+        from src.behavior_pattern_mining.evaluation.adl_set_policy import validate_selection_policy
+        validate_selection_policy(json.loads(args.best_condition_manifest.read_text()),args)
         condition = complete_holdout_condition(
             load_evaluation7_best_condition_manifest(args.best_condition_manifest),
             default_generation_days=EVAL6_DAYS,
@@ -581,6 +583,8 @@ def evaluate_method(
     state_intervals,
     adl_intervals,
     args: argparse.Namespace,
+    wakeup_evaluation=None,
+    event_metadata=None,
 ) -> tuple[list[dict], dict]:
     if not patterns_path.exists():
         raise FileNotFoundError(f"{method} pattern file does not exist: {patterns_path}")
@@ -597,6 +601,8 @@ def evaluate_method(
         max_skip_duration_minutes=args.max_skip_duration_minutes,
     )
     occurrences = occurrence_intervals_from_matches(matches)
+    if wakeup_evaluation is not None:
+        wakeup_evaluation.record(patterns,occurrences,method=method,**event_metadata)
     from src.behavior_pattern_mining.evaluation.adl_set_policy import evaluate_adl_sets
     detail_rows, summary_metrics = evaluate_adl_sets(
         patterns=patterns,
@@ -732,6 +738,8 @@ def main() -> None:
 
     all_state_intervals = load_state_series_csv(args.state_series)
     adl_intervals, adl_source = load_truth_intervals(args)
+    from src.behavior_pattern_mining.evaluation.wakeup_output import WakeupEvaluation, casas_source
+    wakeup_evaluation=WakeupEvaluation(adl_intervals,casas_source(args,adl_source))
     split = resolve_split(
         [*all_state_intervals, *adl_intervals],
         split_mode=args.split_mode,
@@ -786,6 +794,8 @@ def main() -> None:
                 state_intervals=state_intervals,
                 adl_intervals=adl_intervals,
                 args=args,
+                wakeup_evaluation=wakeup_evaluation,
+                event_metadata=dict(run=run,period_start=evaluation_start,period_end=evaluation_end),
             )
             detail_rows = add_run_to_rows(run, detail_rows)
             detail_rows = [
@@ -970,6 +980,7 @@ def main() -> None:
         "output_dir": str(args.output_dir),
         "adl_intervals": adl_source,
         "allowed_labels": ALLOWED_LABELS,
+        "wakeup_event_evaluation": wakeup_evaluation.write(args.output_dir),
         "scoring_label_mode": args.label_mode,
         "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
         "min_overlap_ratio_for_true_label": args.min_overlap_ratio_for_true_label,

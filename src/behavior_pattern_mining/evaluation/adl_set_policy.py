@@ -25,3 +25,13 @@ def evaluate_adl_sets(patterns, occurrences, adl_intervals, min_overlap_ratio_fo
             if "Wake-up" in row["true_adl_labels"].split(";"):
                 raise ValueError("Wake-up point events cannot enter interval-overlap truth")
     return details, summary
+
+
+def validate_selection_policy(payload, args):
+    """Old manifests remain readable; explicit new scoring contracts must agree."""
+    requested={"scoring_label_mode":getattr(args,"label_mode","nine"),
+               "min_overlap_ratio_for_true_label":getattr(args,"min_overlap_ratio_for_true_label",0.10),
+               "match_mode":getattr(args,"match_mode","exact")}
+    for key,value in requested.items():
+        if key in payload and payload[key]!=value:
+            raise ValueError(f"{key} conflicts with Evaluation 7 selection policy: {payload[key]!r} != {value!r}")

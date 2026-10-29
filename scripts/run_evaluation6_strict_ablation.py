@@ -66,6 +66,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--best-condition-manifest", required=True, type=Path)
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--dry-run", action="store_true", help="Build and inspect inputs without any LLM API call or artifact write.")
+    parser.add_argument("--input-modes-dir",type=Path,default=None,help="Audited corrected STNs; avoids overwriting the historical picture directory.")
     parser.add_argument("--inspect-time-band", choices=list(TIME_MODES), default="Morning")
     parser.add_argument("--n-states", type=int, default=None, help="Validation-only override; must match the manifest.")
     parser.add_argument("--hamming-threshold", type=int, default=None, help="Validation-only override; must match the manifest.")
@@ -344,6 +345,9 @@ def main() -> None:
         project_root=ROOT_DIR, results_root=current_model_results_root(), output_root=current_model_output_root(),
         dataset=DATASET_NAME, condition=condition,
     )
+    if getattr(args,"input_modes_dir",None) is not None:
+        from dataclasses import replace
+        paths=replace(paths,network_dir=args.input_modes_dir)
     prompt_path = strict_prompt_path(ROOT_DIR)
     required = [prompt_path, paths.state_table, direct_log_extractor.INPUT_LOG_PATH]
     missing = [str(path) for path in required if not path.exists()]

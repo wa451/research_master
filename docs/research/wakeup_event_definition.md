@@ -26,6 +26,6 @@ Precision=TP/予測物理出現数、Recall=TP/confirmedイベント数、F1=2TP
 
 Evaluation 6 Full/Strict・7の既定は`--label-mode nine`。予測・正解の両方からWake-upを除外し、Sleep/Meal/Relax/Outing/Hygiene/Toileting/Housework/Work/Otherを既存の集合指標で採点する。既存CSVの古いWake-up primaryはraw labelへ戻す。Wake-upだけのraw疑似区間は除外し、正解がなくなれば既存の`no_adl_overlap`/N/Aを適用する。予測Wake-upしかない場合は空予測になり、元からのempty-prediction規則を維持する。
 
-旧30分proxyは`--label-mode legacy10`とparserの`wake_definition="legacy-30m"`でだけ明示的に再現する。旧パターンと旧定義の10カテゴリF1は感度比較用であり、新イベント定義の10カテゴリF1ではない。秒数割合とイベント割合を統合する唯一の妥当な規則はまだ確定できないため、**新10カテゴリF1はN/A、9カテゴリF1と独立イベントP/R/F1を併記する**。新10カテゴリ統合は未決事項として残す。
+旧30分proxyは`--label-mode legacy10`とparserの`wake_definition="legacy-30m"`でだけ明示的に再現する。旧パターンと旧定義の10カテゴリF1は感度比較用であり、新イベント定義の10カテゴリF1ではない。秒数割合とイベント割合を統合する唯一の妥当な規則はまだ確定できないため、**新10カテゴリF1はN/A、9カテゴリF1と独立イベントP/R/F1を併記する**。新10カテゴリ統合は未定義のため今回の正式指標には採用しない。再生成は9カテゴリ＋独立イベント方式で進められる。
 
-通常CLIのsummaryはlabel modeを記録する。イベント時刻・独立イベント指標の出力はオフライン監査入口`scripts/audit_c1_h7_h3.py`が行う。Evaluation 8は新9カテゴリのEvaluation 6 detailsを入力し直す。Evaluation 4/5の区間指標は時点Wake-upを採点できず、現行parserでは30分補正を行わない。これらを新10カテゴリの正式性能と呼ばない。
+通常CLIのsummaryはlabel modeを記録する。2026-10-30以降、Evaluation 6 Full/Strict・7の通常CLIも`wakeup_events.csv`、`wakeup_event_scores.csv`、`wakeup_event_evaluation.json`へ時点・method/run/condition別の独立指標を保存する。元CASASがなく古いADL CSVしかない場合は観測範囲を推測せずunavailableとする。元センサログの範囲を一度だけ読み、期間内の注釈からイベントを推定する。既存の集合指標CSVの列・分母は変えない。オフライン監査入口`scripts/audit_c1_h7_h3.py`も同じイベント関数を使う。Evaluation 8は新9カテゴリのEvaluation 6 detailsを入力し直す。Evaluation 4/5の区間指標は時点Wake-upを採点できず、現行parserでは30分補正を行わない。これらを新10カテゴリの正式性能と呼ばない。

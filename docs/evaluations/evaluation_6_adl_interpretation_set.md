@@ -497,3 +497,5 @@ Other
 exact/skip-otherとも日・時間帯・gapを越える一致を数えず、状態区間の不正・重複・逆順は停止する。holdoutの空・逆転期間とstate/GTそれぞれの期間不足を拒否する。Full/Strict再開は完成prompt・設定・コードの生成契約を検証する。Strictの正常な空出力はcomplete、不正recordの部分採用・成功までの再試行・paired採点からの黙示除外は認めない。CSV/JSONの既存指標と列は維持し、保存結果は未更新。[詳細・未決事項](../research/implementation_readiness_2026-10-29.md)。
 
 2026-10-29 H7補修: 照合前に状態区間を日・時間帯境界で分割する。例: A=[05:59,06:01), B=[06:01,06:02) はMorning内のA→B=[06:00,06:02)を保持する。境界をまたぐA→B自体、gap、逆転、重複、長さ0は受理しない。exactとskip-otherで共通。`All`も連続性・同日同帯の制約を免れない。
+
+2026-10-30: 通常CLIは独立Wake-upイベントの時刻CSV・run別指標CSV・定義/観測範囲JSONも出力する。CASAS未指定で古いADL CSVを使う場合はイベント採点unavailable。新しい評価7 manifestにラベル方式・overlap閾値・match-modeがあれば採点条件との不一致を拒否する。`artifact_namespace`付きmanifestではモデル内の新namespaceへFull/Strictのパターン・採点・state seriesのパスを分離する。旧manifestは従来パスの互換読込を維持する。

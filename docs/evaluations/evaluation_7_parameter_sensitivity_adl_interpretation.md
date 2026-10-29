@@ -177,3 +177,5 @@ uv run streamlit run app/streamlit_app.py
 ## 2026-10-29: 再選定前の入力検証
 
 共通の状態系列loader・照合は不正区間と日/帯/gap越しの一致を拒否する。validationはstate/GTそれぞれの期間が不足すると停止する。既存の順位・best K/hは再計算していない。[修正と再実行順序](../research/implementation_readiness_2026-10-29.md)。
+
+2026-10-30: 新best manifestは`scoring_label_mode`、`wakeup_definition`、overlap閾値、match-mode、任意の`artifact_namespace`を保存し、評価6が整合を確認する。独立イベントの出力は評価6と同じ3ファイルで、run/condition別に保存する。`--artifact-namespace regeneration_20261030`は新しいモデル内保存先を束縛する。patterns/state-series templateとoutput-dirを同じnamespaceのcanonical pathへ明示し、不一致や旧パスへの参照を拒否する。条件の自動伝播は実行しない。

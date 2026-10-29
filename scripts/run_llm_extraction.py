@@ -66,6 +66,9 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Estimate Bedrock tokens and USD cost without running model inference.",
     )
+    parser.add_argument("--expected-model-id",default=None,help="Reject an unexpected resolved runtime before any API call or output write.")
+    parser.add_argument("--input-modes-dir", type=Path, default=None,
+                        help="Explicit audited STN directory; allows regeneration without overwriting picture/ artifacts.")
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -89,4 +92,6 @@ if __name__ == "__main__":
         dataset_name=artifact_dataset_name("aruba", args.sensor_representation),
         estimate_cost=args.estimate_cost,
         output_dir=args.output_dir,
+        input_modes_dir=args.input_modes_dir,
+        expected_model_id=args.expected_model_id,
     )

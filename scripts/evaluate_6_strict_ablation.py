@@ -72,6 +72,8 @@ def load_ground_truth(args: argparse.Namespace):
 
 def main() -> None:
     args = parse_args()
+    from src.behavior_pattern_mining.evaluation.adl_set_policy import validate_selection_policy
+    validate_selection_policy(json.loads(args.best_condition_manifest.read_text()),args)
     condition = load_strict_condition(args.best_condition_manifest)
     if args.runs < 1:
         raise ValueError("--runs must be >= 1")
@@ -97,6 +99,8 @@ def main() -> None:
     # Old cached primary categories can encode unconditional Wake-up. Rebuild
     # only evaluation truth from the source annotations, not state/pattern data.
     adl_intervals = load_ground_truth(args)
+    from src.behavior_pattern_mining.evaluation.wakeup_output import WakeupEvaluation
+    wakeup_evaluation=WakeupEvaluation(adl_intervals,args.labeled_casas)
     split = resolve_split(
         [*state_intervals, *adl_intervals], split_mode="holdout", generation_days=condition.generation_days,
         validation_start_day=condition.validation_start_day, validation_end_day=condition.validation_end_day,
@@ -120,6 +124,8 @@ def main() -> None:
                 method=method, patterns_path=directory / f"run_{run_id}.json",
                 state_intervals=clip_intervals(state_intervals, start, end),
                 adl_intervals=clip_intervals(adl_intervals, start, end), args=scorer_args,
+                wakeup_evaluation=wakeup_evaluation,
+                event_metadata=dict(run=run_id,period_start=start,period_end=end),
             )
             summary = {"run": run_id, **summary}
             run_rows.append(summary)
@@ -159,6 +165,7 @@ def main() -> None:
         "state_series": str(paths.state_series),
         "adl_intervals": str(args.labeled_casas),
         "wake_window_minutes": args.wake_window_minutes,
+        "wakeup_event_evaluation": wakeup_evaluation.write(output_dir),
         "scoring_label_mode": args.label_mode,
         "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
         "methods": {row["method"]: row for row in summary_rows},
