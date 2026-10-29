@@ -32,6 +32,7 @@ def production_payload(columns, mapping, intervals, band):
 
 
 def run_c1(root, output, source):
+    source(root / "configs/aruba_sensor_map_individual.json")
     aruba_map = read(root / "configs/aruba_sensor_map_individual.json")
     conditions = sorted({p.name for model in MODELS for p in (root/"results"/model).glob("aruba_individual_*_14days")})
     if (root/"state/aruba_individual_10_2_154days.txt").exists():
