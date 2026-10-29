@@ -304,7 +304,8 @@ def _generate_method(
                 "attempts": [*attempts, attempt],
             })
         except Exception as exc:  # Preserve a failed run for paired-run selection.
-            if raw_response_path is not None and parsed_path is None:
+            from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+            if isinstance(exc, InvalidGenerationResponse) or (raw_response_path is not None and parsed_path is None):
                 entry["invalid_prediction"] = True
             failure = {
                 "attempt": attempt_number,
@@ -338,6 +339,13 @@ def _generate_method(
 
 def main() -> None:
     args = parse_args()
+    from src.behavior_pattern_mining.generation_release import active_release
+    from src.behavior_pattern_mining.llm.formal_generation import validate_selection_manifest
+    formal_release = active_release()
+    if formal_release:
+        validate_selection_manifest(args.best_condition_manifest, formal_release)
+        if args.runs != len(formal_release["payload"]["protocol"]["run_ids"]):
+            raise ValueError("formal Strict generation requires all five runs")
     condition = load_strict_condition(args.best_condition_manifest)
     _validate_overrides(args, condition)
     identity = current_model_identity()

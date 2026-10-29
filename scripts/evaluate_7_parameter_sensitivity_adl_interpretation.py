@@ -590,6 +590,11 @@ def condition_time_band_rows(detail_rows: list[dict]) -> list[dict]:
 
 
 def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
+    from src.behavior_pattern_mining.generation_release import active_release
+    from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args
+    formal_release = active_release()
+    if formal_release:
+        validate_evaluation_args(args, formal_release, selection=True)
     run_ids = args.run_ids or list(range(1, args.runs + 1))
     if not run_ids or any(run < 1 for run in run_ids):
         raise ValueError("requested run IDs must all be >= 1")
@@ -669,6 +674,13 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
             (run, path) for run, path in pattern_paths
             if not path.exists()
         ]
+        if formal_release:
+            parents = {path.parent for _, path in pattern_paths}
+            if len(parents) != 1:
+                raise ValueError("formal condition run outputs must share a method directory")
+            require_formal_completion(formal_release, {
+                "proposed": (next(iter(parents)), "proposed"),
+            }, run_ids, expected_model=formal_release["payload"]["protocol"]["aruba"]["selection_model"])
         if missing_pattern_paths and not args.skip_missing_runs:
             run, path = missing_pattern_paths[0]
             skipped = {
@@ -942,6 +954,10 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
             },
             **split_metadata,
         }
+        from src.behavior_pattern_mining.generation_release import active_release
+        formal_release = active_release()
+        if formal_release:
+            manifest["formal_release_sha256"] = formal_release["sha256"]
         (args.output_dir / "evaluation7_best_condition_manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

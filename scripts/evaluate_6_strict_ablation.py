@@ -88,6 +88,16 @@ def main() -> None:
     if not paths.state_series.exists():
         raise FileNotFoundError(f"state series is missing: {paths.state_series}")
     requested = list(range(1, args.runs + 1))
+    from src.behavior_pattern_mining.generation_release import active_release
+    from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args, validate_selection_manifest
+    formal_release = active_release()
+    if formal_release:
+        validate_evaluation_args(args, formal_release)
+        validate_selection_manifest(args.best_condition_manifest, formal_release)
+        require_formal_completion(formal_release, {
+            "proposed": (paths.proposed_dir, "strict"),
+            "direct": (paths.llm_only_dir, "strict"),
+        }, requested)
     proposed_successful = completed_run_ids(paths.proposed_dir, requested)
     llm_only_successful = completed_run_ids(paths.llm_only_dir, requested)
     common_runs = sorted(set(proposed_successful) & set(llm_only_successful))

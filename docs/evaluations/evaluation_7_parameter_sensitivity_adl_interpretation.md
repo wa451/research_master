@@ -1,5 +1,7 @@
 # 評価7: 14日・全28条件・各5 runのADL解釈ラベル精度パラメータ感度分析
 
+2026-10-30以降の正式再選定は[固定protocol](../research/regeneration_protocol_2026-10-30.md)を使う。`BPM_GENERATION_RELEASE`指定時はSol・全28条件・全5 run・全4時間帯・9カテゴリ・exact照合を検査し、欠損skipと旧release出力を拒否する。新best manifestへrelease SHA-256を保存し、Full/Strictは同じ選定契約を検証する。
+
 > **モデル別保存:** 個別センサ条件のLLM JSON/checkpointは `results/<model>/aruba_individual_{K}_{h}_{days}days/`、holdout既定の正式な複数run集計は `results/<model>/7_param_search_14d_5runs_individual_holdout/` に保存する。部屋統合条件は互換の `aruba_{K}_{h}_{days}days/` と `7_param_search_14d_5runs_holdout/` を使う。`_holdout` がない旧出力先はlegacy全220日成果物として保持する。state seriesとnetworkは `output/<model>/` / `picture/` に残すが、表現名を含むパスで分離する。
 
 ## 目的

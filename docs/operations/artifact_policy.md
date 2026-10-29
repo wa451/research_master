@@ -1,5 +1,7 @@
 # Artifact Policy
 
+正式再生成の固定記録は`artifacts/regeneration_release_20261030/freeze_manifest.json`に保存する。公開コード・設定・prompt・依存バージョンのhashとprotocolを含み、データ・秘密情報・LLM出力は含めない。既存manifestは上書きせず、[固定protocol](../research/regeneration_protocol_2026-10-30.md)に従って新releaseを作る。
+
 この文書は、研究コードで生成されるファイルをGit管理するかどうかの方針です。すべての生成物は `output/<model>/` または `results/<model>/` に置く。前者は前処理・baseline・state series・実行ログ、後者はLLM生成物、checkpoint、usage、評価結果である。モデルAの成果物をモデルBが参照しないことを最優先する。
 
 ## 分類

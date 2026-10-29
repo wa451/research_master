@@ -1,5 +1,7 @@
 # Experiment Reproduction
 
+2026-10-30の正式再生成は[固定protocol](../research/regeneration_protocol_2026-10-30.md)を入口とする。以下の旧Gemini/K=15/h=0等は過去再現の記録であり、新しい生成用既定値に読み替えない。凍結manifestの検査と`BPM_GENERATION_RELEASE`による実行時検証を使う。
+
 この文書は、現在のコードで実験を再実行するときの共通前提と評価間の依存順序を示す。評価固有のCLI引数・入力・出力・指標は各評価文書、論文採用値は [paper_parameters.md](../research/paper_parameters.md) を正本とする。
 
 現在の `configs/default.yaml` は `K=15, h=1`、論文採用条件は `K=15, h=0` である。引数を受けない `scripts/run_all.py` は現在の共通既定値で動き、論文採用条件を自動的に再現する入口ではない。正規の再現方法を確定するまでは [KI-01](../research/known_issues.md) として扱う。

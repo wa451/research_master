@@ -1,5 +1,7 @@
 # 評価6: LLM解釈ラベルとADL重なりラベルのSet一致評価
 
+2026-10-30以降の正式再生成は[固定protocol](../research/regeneration_protocol_2026-10-30.md)を使う。`BPM_GENERATION_RELEASE`を指定したFull/Strictは、同じrelease・新validation manifest・両手法の全5 run×4時間帯の完了を検査し、欠損の手法別除外を許可しない。正常な空配列は完了。旧CLIの互換集計は変数未指定時に保持する。
+
 > **モデル別保存:** state series・ADL intervalは `output/<model>/`、proposed/direct-log JSON、checkpoint、usage、比較結果は `results/<model>/` に保存する。holdout既定の比較結果は条件名末尾を `_holdout_test` として旧全220日成果物と分ける。`.env` のモデルから自動決定されるため、通常は出力先指定不要である。ルート直下の旧 `output/*` と `results/*` はGemini移行元である。
 
 LLM-onlyの既定は `--llm-only-time-mode split` であり、各runで4時間帯へ分割して最大4回のLLM呼出しを行う。`--llm-only-time-mode legacy` を明示すると、IoT2026時点の「14日全体を1回で入力する」方式を再現できる。この選択肢は、評価期間を決める `--split-mode` とは独立している。

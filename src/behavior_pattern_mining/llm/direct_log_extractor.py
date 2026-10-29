@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, List, Tuple
 
 import pandas as pd
+from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
 
 from experiment_config import (
     BEDROCK_ESTIMATED_OUTPUT_TOKENS,
@@ -903,6 +904,8 @@ def main(
                             if not records_have_adl_sequence_labels(records):
                                 raise RuntimeError("LLM応答にADL系列ラベルが含まれていません。")
                             break
+                        except InvalidGenerationResponse:
+                            raise
                         except Exception as exc:
                             attempt += 1
                             print(
@@ -1092,6 +1095,8 @@ def main(
                         encoding="utf-8",
                     )
                     break
+                except InvalidGenerationResponse:
+                    raise
                 except Exception as exc:
                     attempt += 1
                     print(f"Run {run_idx} failed (attempt {attempt}/{MAX_RETRIES_PER_RUN}): {exc}")

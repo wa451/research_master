@@ -17,6 +17,13 @@ def digest(value) -> str:
 
 
 def generation_contract(config, prompts, context=None):
+    from src.behavior_pattern_mining.generation_release import active_release
+    formal_release = active_release(config)
+    if formal_release:
+        bands = {Path(key).stem.replace("state_transition_", "", 1) for key in prompts}
+        expected = set(formal_release["payload"]["protocol"]["time_bands"])
+        if bands != expected or len(prompts) != len(expected):
+            raise ValueError("formal generation requires one input for every time band before any API call")
     runtime = {
         key: getattr(config, key, None)
         for key in (
@@ -59,6 +66,9 @@ def generation_contract(config, prompts, context=None):
         "context": context or {},
         "code_sha256": hashes,
     }
+    if formal_release:
+        payload["formal_release_sha256"] = formal_release["sha256"]
+        payload["formal_protocol_id"] = formal_release["payload"]["protocol"]["protocol_id"]
     return {"sha256": digest(payload), "payload": payload}
 
 
@@ -67,6 +77,9 @@ def ensure_generation_contract(
 ):
     """Validate before metadata/output writes; unknown or changed inputs stop reuse."""
     path = Path(directory) / "generation_contract.json"
+    namespace = contract["payload"].get("formal_protocol_id")
+    if namespace and namespace not in Path(directory).resolve().parts:
+        raise ValueError("formal generation must use the new protocol namespace")
     if path.exists():
         saved = json.loads(path.read_text(encoding="utf-8"))
         if saved.get("sha256") != digest(saved.get("payload")) or saved != contract:
@@ -84,10 +97,8 @@ def ensure_generation_contract(
         )
 
 
-def save_request(directory, name, config, prompt):
-    """Store the actual application request (including retry prompt), without credentials."""
-    path = Path(directory) / "requests" / f"{name}.json"
-    payload = {
+def request_payload(config, prompt):
+    return {
         "runtime": {
             key: getattr(config, key, None)
             for key in (
@@ -100,6 +111,12 @@ def save_request(directory, name, config, prompt):
         },
         "messages": [{"role": "user", "content": prompt}],
     }
+
+
+def save_request(directory, name, config, prompt):
+    """Store the actual application request (including retry prompt), without credentials."""
+    path = Path(directory) / "requests" / f"{name}.json"
+    payload = request_payload(config, prompt)
     path.parent.mkdir(parents=True, exist_ok=True)
     content = (
         json.dumps(
@@ -116,6 +133,14 @@ def save_request(directory, name, config, prompt):
 
 def recorded_call(config, prompt, directory, name, call):
     """Preserve returned usage/raw response per application attempt, including failures."""
+    from src.behavior_pattern_mining.generation_release import active_release
+    from src.behavior_pattern_mining.llm.formal_generation import prepare_call, validate_response
+    formal_release = active_release(config)
+    if formal_release:
+        prior = prepare_call(directory, name, formal_release, digest(request_payload(config, prompt)))
+        if prior is not None:
+            # A received [] is a completed prediction, including after a crash/resume.
+            return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
     save_request(directory, name, config, prompt)
     path = Path(directory) / "requests" / f"{name}_response.json"
     index = 1
@@ -142,4 +167,6 @@ def recorded_call(config, prompt, directory, name, call):
     target.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    if formal_release:
+        validate_response(text, name.rsplit("_attempt", 1)[0].rsplit("_", 1)[-1])
     return text, backend, usage, duration

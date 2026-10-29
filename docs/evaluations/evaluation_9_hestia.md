@@ -1,5 +1,7 @@
 # 評価9: Hestia合成ログによる系列回収・ADL意味対応
 
+2026-10-30の[正式再生成protocol](../research/regeneration_protocol_2026-10-30.md)では、K=10/h=2/平滑化5秒・各seedの5 LLM runを事前固定した独立制御実験とする。Arubaの新validation最適値を転用した実験とは呼ばない。過去のK=15/h=0/平滑化0秒・3 runの掲載結果を新条件の性能へ付け替えない。
+
 > **モデル別保存:** `experiment.json`、生成ログ、truth、prepared state/networkは従来どおり `output/<model>/9_hestia/` に置く。LLM JSON・mode checkpoint・usage・LLM個別採点は `results/<model>/9_hestia/<experiment>/artifacts/`、集計は同experiment直下へ保存する。Hestia CLIにはmodel-specific artifact rootが自動で渡され、別モデルのcomplete markerを参照しない。
 
 ## 概要

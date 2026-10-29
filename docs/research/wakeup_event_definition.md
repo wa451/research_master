@@ -1,5 +1,7 @@
 # Wake-up時点イベント定義（2026-10-29）
 
+2026-10-30の正式再生成では、生成promptのWake-upは起床後の行動文脈のまま保持する。主睡眠終了時点との対応は補助的な時間支持診断とし、意味分類精度・直接指示した時点検出器の性能とは呼ばず、条件選定に使わない。9カテゴリF1との分離・具体例・固定条件は[再生成protocol](regeneration_protocol_2026-10-30.md)を正本とする。イベント自体の操作的定義は以下を維持する。
+
 定義バージョン: `main-sleep-event-v1`。実装: `src/behavior_pattern_mining/evaluation/wakeup.py`、回帰: `tests/test_wakeup_events.py`。旧結果の訂正値ではなく、保存済みパターンでの感度分析に使う。パターン生成、K/h、split、通常ADLの重複秒数・10%閾値は変更しない。
 
 ## 主睡眠の操作的定義

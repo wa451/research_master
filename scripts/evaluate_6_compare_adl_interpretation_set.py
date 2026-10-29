@@ -704,6 +704,18 @@ def load_truth_intervals(args: argparse.Namespace):
 
 def main() -> None:
     args = parse_args()
+    from src.behavior_pattern_mining.generation_release import active_release
+    from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args, validate_selection_manifest
+    formal_release = active_release()
+    if formal_release:
+        validate_evaluation_args(args, formal_release)
+        if not args._formal_manifest:
+            raise ValueError("formal comparison requires the new validation selection manifest")
+        validate_selection_manifest(args.best_condition_manifest, formal_release)
+        require_formal_completion(formal_release, {
+            "proposed": (args.patterns_proposed.parent, "proposed"),
+            "direct": (args.patterns_direct.parent, "direct"),
+        }, range(1, args.runs + 1))
     if args.runs < 1:
         raise ValueError("--runs must be >= 1")
     output_suffix = condition_suffix(

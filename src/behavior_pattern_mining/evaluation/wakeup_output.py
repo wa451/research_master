@@ -74,6 +74,11 @@ class WakeupEvaluation:
             aggregation='per method/run/condition; no mixing with interval seconds',
             temporal_support='start <= event < end; one-to-one matching',
             outputs=['wakeup_events.csv','wakeup_event_scores.csv','wakeup_event_evaluation.json'])
+        metadata.update(
+            generation_label_semantics='post_wakeup_activity_context',
+            metric_scope='secondary_temporal_support_diagnostic',
+            used_for_parameter_selection=False,
+        )
         (root/'wakeup_event_evaluation.json').write_text(json.dumps(metadata,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         return metadata
 
