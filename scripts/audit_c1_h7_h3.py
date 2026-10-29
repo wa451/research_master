@@ -166,6 +166,12 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
     h7=[r for r in pattern_rows if r['variant']=='fixed_h7_legacy10']
     changed=sum(bool(r['removed_legacy_occurrences'] or r['added_carry_in_occurrences']) for r in h7)
     changed_units=len({tuple(r[k] for k in ('evaluation','model','method','condition','sequence','time_band')) for r in h7 if r['removed_legacy_occurrences'] or r['added_carry_in_occurrences']})
+    manifest['scoring_configuration']=dict(match_mode='exact',min_overlap_ratio_for_true_label=0.10,runs_requested=5,aggregation='mean of run means; sample SD',frequency_modes=['fixed','tertile'],frequency_period='full saved state-series period; ADL scoring remains held-out',wakeup_event_support='half-open containment; one-to-one matching',missing_artifacts='reported explicitly, never generated')
+    manifest['evaluation_periods']=sorted({(r['evaluation'],r['period_start'],r['period_end']) for r in run_rows})
+    manifest['c1_generation_periods']=sorted({(r['generation_start'],r['generation_end']) for r in c1})
+    if (output/'preservation_check.json').exists():
+        manifest['preservation']=json.loads((output/'preservation_check.json').read_text())
+        manifest['preservation_check_sha256']=sha(output/'preservation_check.json')
     manifest.update(h7_changed_pattern_records=changed,h7_changed_sequence_band_units=changed_units,h7_removed_occurrences=sum(r['removed_legacy_occurrences'] for r in h7),
                     h7_added_carry_in_occurrences=sum(r['added_carry_in_occurrences'] for r in h7),gt_audit=gt_audit,
                     evaluation7_best={variant:next((r['condition'] for r in rank_rows if r['variant']==variant and r['rank']==1),None)
