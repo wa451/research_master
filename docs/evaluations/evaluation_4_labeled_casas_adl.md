@@ -150,7 +150,7 @@ uv run python scripts/evaluate_adl_labels.py \
 | `--patterns` | configのK/h/daysから組み立てたrun 1 JSON | `results/<model>/aruba_15_1_154days/llm_sequences_modes_15_1_154days_1.json`。 |
 | `--output-dir` | `results/<model>/4_adl_detect` | 同左。 |
 | `--iou-thresholds` | `0.3 0.5` | 同左。 |
-| `--wake-window-minutes` | `30` | 同左。ただしADL分類規則は未解決（[KI-07](../research/known_issues.md)）。 |
+| `--wake-window-minutes` | `30` | 旧互換引数。現行parserは30分補正を行わない。ADL期間の位置付けは未解決（[KI-07](../research/known_issues.md)）。 |
 | `--match-mode` | `exact` | 同左。`skip-other` も選択可能。 |
 | `--max-skip-duration-minutes` | `1` | `skip-other` 使用時に無視できる1つの `その他` 区間の上限。 |
 | `--hamming-threshold` | config値（現在 `1`） | 状態表・パターン抽出条件と一致させる。正式hは未解決（[KI-01](../research/known_issues.md)）。 |
@@ -174,4 +174,4 @@ uv run python scripts/evaluate_adl_labels.py \
 - 評価4は既存の前処理、代表状態抽出、LLM抽出ロジックを変更せず、後段評価として実行する。
 - マージ幅や最小継続時間の設定によりPrecision / Recall / F1は変わるため、報告時は後処理条件を併記する。
 - ADL照合用状態系列のCLI既定は `event-driven` で、抽出側の1秒Sample-and-Hold・遅延OFFとは一致しない。評価6・7ではこの不一致を避けるため `network-equivalent` を明示する（[KI-06](../research/known_issues.md)）。
-- 2026-10-05以降、`Bed_to_Toilet` はToileting、`Bathroom` / `Personal_Hygiene` / `Bathing` はHygieneをprimaryとし、既存Sleep終了後の文脈判定に該当するときだけWake-upへ補正する。期間分割・評価4の位置付けは今回変更していない（[KI-07](../research/known_issues.md#ki-07)）。旧分類で保存した採点CSVを現定義の結果として扱わない。
+- 2026-10-29以降、`Bed_to_Toilet` はToileting、`Bathroom` / `Personal_Hygiene` / `Bathing` はHygieneをprimaryとし、共通parserは30分Wake-up補正を行わない。新Wake-upは[独立の時点イベント](../research/wakeup_event_definition.md)であり、既存の区間指標へ混ぜない。期間分割・評価4の位置付けは今回変更していない（[KI-07](../research/known_issues.md#ki-07)）。旧分類で保存した採点CSVを現定義の結果として扱わない。

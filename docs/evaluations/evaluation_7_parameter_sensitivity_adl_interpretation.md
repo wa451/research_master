@@ -43,7 +43,7 @@
 
 既定では後方互換列 `mean_multilabel_f1`、すなわち `end_to_end_mean_multilabel_f1` が最適条件の選択指標である。`--selection-metric` で `mean_jaccard` や `mean_accuracy` などに変更できる。
 
-Ground Truthは[評価6の集合定義](evaluation_6_adl_interpretation_set.md#正解adl集合)を共用する。2026-10-05以降、Wake-upはraw labelから無条件には加えず、既存のSleep終了後の文脈判定によるprimaryがWake-upのときだけ加える。保存済み全28条件×5 runを別出力先で再採点し、旧best・新best・順位・F1を比較する。best K/hが変わった場合、新manifestを他評価へ伝播せず停止する。欠損条件を新規生成したり、欠損を黙って除外したりしない。
+Ground Truthは[評価6の集合定義](evaluation_6_adl_interpretation_set.md#正解adl集合)を共用する。2026-10-29以降は`--label-mode nine`が既定。旧10カテゴリは`legacy10`、新Wake-upは[独立イベント評価](../research/wakeup_event_definition.md)として保存する。保存済み28条件×5 runを別出力へ再採点し、F1・Jaccard・exact set matchの既存tie-breakで順位を比較する。新bestを下流へ自動反映しない。欠損条件・runを黙って除外しない。
 
 ## 入力
 

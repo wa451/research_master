@@ -349,7 +349,7 @@ train期間だけを使い、各パターンにADLカテゴリ集合を割り当
 | `Housekeeping` | `Housework` |
 | unknown | `Other_ADL` |
 
-Wake-upはraw labelから無条件には付与しない。既存の `apply_wake_up_rule()` が、対象行動の開始以前に終了した直近の `Sleeping` から30分以内（既定、境界を含む）と判定し、primary categoryを `Wake-up` にした場合だけ集合へ追加する。対象候補・窓幅は変更していない。通常の `Bed_to_Toilet` は `{Toileting}`、起床文脈では `{Toileting, Wake-up}` となる。Bathroom / Personal_Hygiene / Bathingも通常は `{Hygiene}`、起床文脈でのみWake-upを追加する。評価6--8と同じraw集合定義を共用する（2026-10-05修正）。保存済みpatternを再利用できるが、旧Ground Truthを使った品質スコアは再採点が必要。
+2026-10-29以降の共通parserはSleep後30分のWake-up primary補正を既定では行わない。通常のBed_to_ToiletはToileting、Bathroom/Personal_Hygiene/BathingはHygiene。新Wake-upは[主睡眠終了の時点イベント](../research/wakeup_event_definition.md)であり、本評価の重複秒数へ混ぜない。旧30分補正の結果は過去の区間proxyとして保持する。評価5の期間・品質指標の定義自体は変更していない。
 
 ## パラメータ
 

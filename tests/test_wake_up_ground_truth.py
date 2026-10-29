@@ -35,7 +35,7 @@ class WakeUpGroundTruthTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "labeled.txt"
             path.write_text("\n".join(lines), encoding="utf-8")
-            return parse_labeled_casas_intervals(path, wake_window_minutes=window)
+            return parse_labeled_casas_intervals(path, wake_window_minutes=window, wake_definition="legacy-30m")
 
     def assert_sets(self, interval, expected):
         self.assertEqual(set(adl_category_set_for_label(interval.raw_label, interval.adl_category)), expected)

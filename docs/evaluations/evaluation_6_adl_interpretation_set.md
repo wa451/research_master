@@ -444,12 +444,12 @@ uv run python scripts/evaluate_6_compare_adl_interpretation_set.py \
 
 | raw label | ADL集合 |
 |---|---|
-| `Bed_to_Toilet` | `Toileting`、既存起床文脈判定でprimaryがWake-upのときだけ `Wake-up` を追加 |
-| `Bathroom`, `Personal_Hygiene`, `Bathing` | `Hygiene`、同じ起床文脈でのみ `Wake-up` を追加 |
+| `Bed_to_Toilet` | `Toileting`（現行9カテゴリ） |
+| `Bathroom`, `Personal_Hygiene`, `Bathing` | `Hygiene`（現行9カテゴリ） |
 | `Wash_Dishes` | `Meal`, `Housework` |
-| `Meal_Preparation` | `Meal`、wake-up補正時は `Wake-up` も加わる場合がある |
+| `Meal_Preparation` | `Meal`（現行9カテゴリ） |
 
-2026-10-05の修正は評価側Ground Truthだけに限定する。`apply_wake_up_rule()` のSleep終了後30分（既定、境界含む）・候補集合は変更しない。評価5のmappingも同じraw集合を共用し、評価7・8も同じ集合変換を利用する。古い `adl_label_intervals.csv` は旧primary分類を保持するため、再採点では `--labeled-casas new_labeled_data/aruba.txt` を明示して正解だけを再構築する。Strict採点は同入力を既定としてCSV cacheを読まず、`--wake-window-minutes` と別保存先 `--output-dir` を指定できる。Full/Strictのpattern・state series・run集合・分母は変更しない。再採点前に評価7のbest K/hを確認し、変更時は下流へ伝播しない。
+2026-10-29: 既定は`--label-mode nine`。Wake-upを両集合から除き、通常ADLの秒数割合は維持する。旧30分補正は`--label-mode legacy10`の感度分析にだけ残す。新しい主睡眠終了の時点イベントは独立評価し、新10カテゴリ統合F1は未確定のためN/A。[操作的定義・分母・期間境界](../research/wakeup_event_definition.md)を参照。元CASASを明示して正解を再構築し、旧出力を上書きしない。Full/Strictのrun集合・既存の集計分母は維持し、評価7の順位変化を下流へ自動反映しない。
 
 ## パラメータ
 

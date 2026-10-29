@@ -298,6 +298,7 @@ def parse_args() -> argparse.Namespace:
         help="Deprecated compatibility option; unknown prediction is now a status.",
     )
     parser.add_argument("--wake-window-minutes", type=float, default=30.0)
+    parser.add_argument("--label-mode", choices=("nine", "legacy10"), default="nine")
     parser.add_argument("--match-mode", choices=["exact", "skip-other"], default="exact")
     parser.add_argument("--max-skip-duration-minutes", type=float, default=1.0)
     parser.add_argument(
@@ -851,6 +852,8 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
         "adl_intervals": result["adl_source"],
         "output_dir": str(args.output_dir),
         "allowed_labels": ALLOWED_LABELS,
+        "scoring_label_mode": args.label_mode,
+        "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
         "min_overlap_ratio_for_true_label": args.min_overlap_ratio_for_true_label,
         "deprecated_compatibility_options_ignored": {
             "no_overlap_label": args.no_overlap_label,

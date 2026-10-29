@@ -262,6 +262,7 @@ def adl_category_set_for_label(
 def parse_labeled_casas_intervals(
     path: Path,
     wake_window_minutes: float = 30.0,
+    *, wake_definition: str = "event",
 ) -> list[ADLInterval]:
     """Read a labeled CASAS file and convert begin/end annotations to intervals."""
     active_by_label: dict[str, list[datetime]] = defaultdict(list)
@@ -318,14 +319,18 @@ def parse_labeled_casas_intervals(
             )
 
     intervals.sort(key=lambda item: (item.start_time, item.end_time, item.raw_label))
-    return apply_wake_up_rule(intervals, wake_window_minutes=wake_window_minutes)
+    if wake_definition == "legacy-30m":
+        return apply_wake_up_rule(intervals, wake_window_minutes=wake_window_minutes)
+    if wake_definition != "event":
+        raise ValueError(f"unknown Wake-up definition: {wake_definition}")
+    return intervals
 
 
 def apply_wake_up_rule(
     intervals: Sequence[ADLInterval],
     wake_window_minutes: float,
 ) -> list[ADLInterval]:
-    """Re-label selected post-sleep activities as Wake-up within a time window."""
+    """Legacy sensitivity only; current Wake-up is a separate main-sleep point event."""
     wake_window = timedelta(minutes=wake_window_minutes)
     sleep_end_times = [item.end_time for item in intervals if item.raw_label == "Sleeping"]
     adjusted: list[ADLInterval] = []

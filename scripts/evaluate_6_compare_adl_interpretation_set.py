@@ -377,8 +377,10 @@ def parse_args() -> argparse.Namespace:
         "--wake-window-minutes",
         type=float,
         default=30.0,
-        help="Wake-up relabel window used only when --labeled-casas is used",
+        help="Legacy-30m sensitivity only; ignored by current event Wake-up definition",
     )
+    parser.add_argument("--label-mode", choices=("nine", "legacy10"), default="nine",
+                        help="nine interval categories plus separate Wake-up events; legacy10 is sensitivity only")
     parser.add_argument(
         "--match-mode",
         choices=["exact", "skip-other"],
@@ -595,12 +597,14 @@ def evaluate_method(
         max_skip_duration_minutes=args.max_skip_duration_minutes,
     )
     occurrences = occurrence_intervals_from_matches(matches)
-    detail_rows, summary_metrics = evaluate_interpretation_sets(
+    from src.behavior_pattern_mining.evaluation.adl_set_policy import evaluate_adl_sets
+    detail_rows, summary_metrics = evaluate_adl_sets(
         patterns=patterns,
         occurrences=occurrences,
         adl_intervals=adl_intervals,
         min_overlap_ratio_for_true_label=args.min_overlap_ratio_for_true_label,
         no_overlap_label=args.no_overlap_label,
+        label_mode=getattr(args, "label_mode", "nine"),
     )
     detail_rows = [{"method": method, **row} for row in detail_rows]
     summary_metrics = {
@@ -680,6 +684,7 @@ def load_truth_intervals(args: argparse.Namespace):
             parse_labeled_casas_intervals(
                 args.labeled_casas,
                 wake_window_minutes=args.wake_window_minutes,
+                wake_definition="legacy-30m" if getattr(args, "label_mode", "nine") == "legacy10" else "event",
             ),
             str(args.labeled_casas),
         )
@@ -965,6 +970,8 @@ def main() -> None:
         "output_dir": str(args.output_dir),
         "adl_intervals": adl_source,
         "allowed_labels": ALLOWED_LABELS,
+        "scoring_label_mode": args.label_mode,
+        "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
         "min_overlap_ratio_for_true_label": args.min_overlap_ratio_for_true_label,
         "deprecated_compatibility_options_ignored": {
             "no_overlap_label": args.no_overlap_label,

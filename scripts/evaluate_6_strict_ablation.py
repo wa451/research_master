@@ -45,6 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--labeled-casas", type=Path, default=ROOT_DIR / "new_labeled_data" / f"{DATASET_NAME}.txt")
     parser.add_argument("--wake-window-minutes", type=float, default=30.0)
+    parser.add_argument("--label-mode", choices=("nine", "legacy10"), default="nine")
     parser.add_argument("--output-dir", type=Path, default=None, help="Separate score-only destination; never changes saved pattern artifacts.")
     parser.add_argument("--n-states", type=int, default=None, help="Validation-only override; must match the manifest.")
     parser.add_argument("--hamming-threshold", type=int, default=None, help="Validation-only override; must match the manifest.")
@@ -65,6 +66,7 @@ def load_ground_truth(args: argparse.Namespace):
     """Use source annotations, never a stale primary-category CSV cache."""
     return parse_labeled_casas_intervals(
         args.labeled_casas, wake_window_minutes=args.wake_window_minutes,
+        wake_definition="legacy-30m" if getattr(args, "label_mode", "nine") == "legacy10" else "event",
     )
 
 
@@ -106,6 +108,7 @@ def main() -> None:
     scorer_args = argparse.Namespace(
         match_mode="exact", max_skip_duration_minutes=1.0, min_overlap_ratio_for_true_label=0.10,
         no_overlap_label="Ambiguous", missing_pred_label="Ambiguous", unknown_pred_label="Other",
+        label_mode=args.label_mode,
     )
     run_rows: list[dict] = []
     paired_rows: list[dict] = []
@@ -156,6 +159,8 @@ def main() -> None:
         "state_series": str(paths.state_series),
         "adl_intervals": str(args.labeled_casas),
         "wake_window_minutes": args.wake_window_minutes,
+        "scoring_label_mode": args.label_mode,
+        "wakeup_definition": "main-sleep-event-v1" if args.label_mode == "nine" else "legacy-30m",
         "methods": {row["method"]: row for row in summary_rows},
     }
     (output_dir / "evaluation6_strict_ablation_summary.json").write_text(

@@ -35,7 +35,7 @@ class ADLEvaluationTests(unittest.TestCase):
     def test_labeled_casas_intervals_and_wake_rule(self) -> None:
         intervals = parse_labeled_casas_intervals(
             FIXTURES_DIR / "sample_labeled_casas.txt",
-            wake_window_minutes=30,
+            wake_window_minutes=30, wake_definition="legacy-30m",
         )
 
         self.assertEqual(len(intervals), 3)
