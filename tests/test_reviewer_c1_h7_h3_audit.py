@@ -5,7 +5,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-from scripts.audit_support.reviewer_scoring import indexes, select_matches, score_prefiltered
+from scripts.audit_support.reviewer_scoring import indexes, select_matches, score_prefiltered, metric_fields
 from scripts.audit_c1_h7_h3 import guard, aggregate_runs
 from src.behavior_pattern_mining.evaluation.adl import StateInterval
 from src.behavior_pattern_mining.evaluation.adl_interpretation_set import InterpretationPattern
@@ -32,7 +32,10 @@ class ReviewerAuditTests(unittest.TestCase):
         other=replace(pattern,pattern_id='P_Night',time_band='Night')
         occurrence=PatternOccurrenceInterval(pattern.pattern_id,'routine',pattern.sequence,start,start+timedelta(minutes=1))
         truth=[ADLInterval(start,start+timedelta(minutes=1),'Meal_Preparation','Meal')]
-        rows,_=score_prefiltered([pattern,other],[occurrence],truth,'legacy10')
+        rows,summary=score_prefiltered([pattern,other],[occurrence],truth,'legacy10')
+        self.assertEqual(metric_fields(summary)['na_patterns'],0)
+        _,undefined=score_prefiltered([pattern],[occurrence],[],'legacy10')
+        self.assertEqual(metric_fields(undefined)['na_patterns'],1)
         self.assertEqual([row['num_occurrences'] for row in rows],[1,0])
         self.assertEqual(rows[1]['occurrence_status'],'no_occurrence')
 

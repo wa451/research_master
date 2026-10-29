@@ -91,7 +91,7 @@ def metric_fields(summary):
     return {"precision":summary["mean_multilabel_precision"],"recall":summary["mean_multilabel_recall"],
             "f1":summary["mean_multilabel_f1"],"jaccard":summary["mean_jaccard"],"exact_set_match":summary["mean_exact_set_match"],"patterns":summary["num_patterns"],
             "occurrences":summary["num_pattern_occurrences"] if "num_pattern_occurrences" in summary else None,
-            "na_patterns":summary.get("num_matched_but_no_adl_overlap",0)}
+            "na_patterns":summary["num_no_adl_overlap"]}
 
 
 def score_prefiltered(patterns, occurrences, truth, mode):
@@ -185,7 +185,6 @@ def run_scoring(root, output, legacy_truth, raw_truth, observed_start, observed_
                 variant_f1[variant]=summary["mean_multilabel_f1"]
                 summary["num_pattern_occurrences"]=sum(r["num_occurrences"] for r in rows)
                 run_rows.append({**prefix,"variant":variant,**metric_fields(summary),
-                                 "na_patterns":sum(r["truth_status"]=="no_adl_overlap" for r in rows),
                                  "non_evaluable_patterns":sum(not r["is_end_to_end_evaluable"] for r in rows)})
                 if job["evaluation"] == "6 Full":
                     native_details[variant].extend({**row, "method": job["method"], "run": run,

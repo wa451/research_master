@@ -120,6 +120,13 @@ def baseline_comparison(rows):
 
 
 def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_audit,manifest):
+    # No-occurrence patterns are scored as zero, not N/A. Reconcile diagnostic
+    # counters from the native per-pattern statuses (also for phased reloads).
+    key=lambda row:tuple(row[k] for k in ('evaluation','model','method','condition'))+(int(row['run']),row['variant'])
+    na=Counter(key(row) for row in pattern_rows if int(row['occurrences'])>0 and row['truth_status']=='no_adl_overlap')
+    for row in run_rows:
+        row['na_patterns']=na[key(row)]
+    write_csv(output/'scores_by_run.csv',run_rows)
     aggregated=aggregate_runs(run_rows)
     write_csv(output/'score_summary.csv',aggregated)
     baseline=baseline_comparison(aggregated)
