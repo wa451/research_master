@@ -45,6 +45,7 @@ def main():
     parser.add_argument('--audit-dir',type=Path,default=ROOT/'results/reviewer_pre_generation_20261030')
     parser.add_argument('--source-commit',required=True)
     parser.add_argument('--namespace',default='full_regeneration_20261030')
+    parser.add_argument('--duration',action='store_true',help='Prepare the fixed 3/7/14/28-day windows with shared Day 29-35 test.')
     parser.add_argument('--record-name',default='formal_preparation.json',help='Separate formal_preparation*.json record for a new frozen source.')
     parser.add_argument('--resume',action='store_true',help='Resume only this recorded fresh preparation; native hashes must still agree.')
     args=parser.parse_args()
@@ -70,9 +71,9 @@ def main():
     # Imports/font discovery finish before guarding native execution. The guarded
     # work reuses the exact worker prepare function, in process, to forbid extract.
     counts=offline_guard([audit,*targets])
-    plan=load_plan(ROOT/'Hestia/examples/experiments/noise_free.yaml')
+    plan=load_plan(ROOT/'Hestia/examples/experiments'/('noise_free_duration.yaml' if args.duration else 'noise_free.yaml'))
     record=dict(source_commit=args.source_commit,created_at=datetime.now(timezone.utc).isoformat(),
-        namespace=args.namespace,plan=plan.model_dump(mode='json'),safety=counts,runs=[],
+        namespace=args.namespace,plan=plan.model_dump(mode='json'),duration_windows=[3,7,14,28] if args.duration else None,safety=counts,runs=[],
         permitted_new_artifact_roots=[str(p.relative_to(ROOT)) for p in targets],
         llm_patterns_generated=False,frequency_patterns_generated=False,
         worker_mode='native prepare worker in-process; only local --version subprocess permitted')
@@ -88,7 +89,11 @@ def main():
             research_worker.main()
     with patch.object(research,'_worker',worker):
         for model,target in zip(models,targets):
-            runs=generate(plan,target)
+            if args.duration:
+                from smart_home_sim.experiments.duration import generate_duration
+                runs=generate_duration(plan,target,[3,7,14,28])
+            else:
+                runs=generate(plan,target)
             for run in runs:
                 research.prepare(run,ROOT)
                 research.verify_prepared(run)
