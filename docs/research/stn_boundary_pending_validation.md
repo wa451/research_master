@@ -152,3 +152,7 @@ N/Aへの表示移行と境界問題検証を区別した旧注記。本文へ�
 - 英語化、投稿トラック・版（査読／camera-ready）の確認、ページ制約・匿名性・引用・倫理・必要なAI利用開示。
 
 関連記録: [信頼性監査](reliability_audit_2026-10-04.md)、[Method監査](manuscript_method_2026-10-08.md)、[RQ構成監査](manuscript_structure_2026-10-07.md)、[完成報告](manuscript_completion_report.md)。
+
+## C1固定状態表のオフライン検証
+
+`scripts/audit_support/reviewer_c1.py`は保存済み代表状態・センサ順・K/h・平滑化5秒を固定してArubaのSTNを比較する。修正後は本番`compute_interval_statistics`とJSON exporterを呼び、別実装の区間oracleとのdwell・日数・確率一致をassertする。修正前回数は旧kernelが保存済みJSONを再現した場合だけ報告する。実requestの証跡と再構築JSONは区別し、証跡がなければ再利用可と判定しない。回帰: `tests/test_reviewer_c1_audit.py`。実行入口・実データ結果はC1/H7/H3監査報告へ保存する。
