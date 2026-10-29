@@ -433,16 +433,14 @@ def occurrence_is_within_time_band(
     time_band: str,
 ) -> bool:
     """Return whether half-open ``[start_time, end_time)`` stays in one band."""
+    from src.behavior_pattern_mining.data.temporal import within_daily_band
+
     normalized_band = str(time_band or "All").strip() or "All"
     if normalized_band == "All":
-        return True
+        return end_time > start_time
     if end_time <= start_time:
         return False
-    return (
-        time_band_for_timestamp(start_time) == normalized_band
-        and time_band_for_timestamp(end_time - timedelta(microseconds=1))
-        == normalized_band
-    )
+    return within_daily_band(start_time, end_time, normalized_band)
 
 
 def occurrence_audit_for_pattern(

@@ -134,7 +134,9 @@ def build_labeled_state_sequence_from_csv(csv_path: Path) -> tuple[list[str], li
     state_file = find_state_file(DATASET_NAME, N_STATES, HAMMING_THRESHOLD, effective_days)
     _, vector_to_label = load_state_definition(state_file)
 
-    labels, _ = map_vectors_to_states(state_vectors_df, vector_to_label)
+    from src.behavior_pattern_mining.states.state_mapping import load_state_mapping
+    labels, _ = map_vectors_to_states(state_vectors_df, vector_to_label, HAMMING_THRESHOLD,
+                                    sensor_columns=load_state_mapping(state_file)[0])
 
     if len(labels) != len(state_vectors_df.index):
         raise ValueError("状態系列とタイムスタンプ長が一致しません")
@@ -193,12 +195,16 @@ def compute_all_sequence_stats_by_time_window(
 
     for slot_labels, slot_times in slots:
         m = len(slot_labels)
-        if m < 2:
-            continue
-
         # この時間枠内で見つかった系列を一時記録するセット（重複カウント防止）
         seen_seq_in_this_slot: set[tuple[str, ...]] = set()
         seen_prefix_in_this_slot: set[tuple[str, ...]] = set()
+        # Count prefixes independently, including a terminal prefix with no successor.
+        for length in range(min_len - 1, max_len):
+            for start in range(m - length + 1):
+                prefix = tuple(slot_labels[start : start + length])
+                if prefix not in seen_prefix_in_this_slot:
+                    prefix_slot_count[prefix] += 1
+                    seen_prefix_in_this_slot.add(prefix)
 
         # 枠内での隣接時間差を計算
         slot_intervals = [(slot_times[i+1] - slot_times[i]).total_seconds() / 60.0 for i in range(m - 1)]
@@ -210,9 +216,6 @@ def compute_all_sequence_stats_by_time_window(
                 prefix = seq[:-1]
 
                 # プレフィックスの集計（確信度の分母用）
-                if prefix not in seen_prefix_in_this_slot:
-                    prefix_slot_count[prefix] += 1
-                    seen_prefix_in_this_slot.add(prefix)
 
                 # 本系列の集計（支持度の分子用）
                 if seq not in seen_seq_in_this_slot:

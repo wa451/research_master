@@ -635,6 +635,9 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
             test_end_day=args.test_end_day,
         )
         evaluation_start, evaluation_end = split.scoring_period("validation")
+        from src.behavior_pattern_mining.evaluation.period_splits import validate_scoring_inputs
+        if args.split_mode == "holdout":
+            validate_scoring_inputs(all_state_intervals, adl_intervals, evaluation_start, evaluation_end)
         state_intervals = clip_intervals(all_state_intervals, evaluation_start, evaluation_end)
         scoring_adl_intervals = clip_intervals(adl_intervals, evaluation_start, evaluation_end)
         pattern_paths = [

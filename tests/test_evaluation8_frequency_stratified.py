@@ -359,10 +359,10 @@ class Evaluation8FrequencyStratifiedTests(unittest.TestCase):
             state_series = root / "state_series.csv"
             state_series.write_text(
                 "start_time,end_time,state_id\n"
-                "2020-01-01 07:00:00,2020-01-01 07:01:00,状態1\n"
-                "2020-01-01 07:01:00,2020-01-01 07:02:00,状態2\n"
                 "2020-01-01 01:00:00,2020-01-01 01:01:00,状態1\n"
-                "2020-01-01 01:01:00,2020-01-01 01:02:00,状態2\n",
+                "2020-01-01 01:01:00,2020-01-01 01:02:00,状態2\n"
+                "2020-01-01 07:00:00,2020-01-01 07:01:00,状態1\n"
+                "2020-01-01 07:01:00,2020-01-01 07:02:00,状態2\n",
                 encoding="utf-8",
             )
             args = type(
@@ -396,8 +396,9 @@ class Evaluation8FrequencyStratifiedTests(unittest.TestCase):
             evaluation8.attach_own_id_occurrences(rows, intervals, "exact", 1.0)
 
         self.assertEqual(rows[0]["num_occurrences_corrected"], 0)
-        self.assertEqual(rows[0]["num_boundary_crossing_occurrences"], 1)
-        self.assertEqual(rows[0]["num_boundary_crossing_occurrences_excluded"], 1)
+        # Crossing candidates are now rejected by the shared matcher itself.
+        self.assertEqual(rows[0]["num_boundary_crossing_occurrences"], 0)
+        self.assertEqual(rows[0]["num_boundary_crossing_occurrences_excluded"], 0)
 
     def test_main_writes_required_output_schema(self) -> None:
         source_rows = [

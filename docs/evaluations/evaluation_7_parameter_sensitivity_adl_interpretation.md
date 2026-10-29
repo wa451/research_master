@@ -173,3 +173,7 @@ uv run streamlit run app/streamlit_app.py
 - 感度分析で未生成条件を含めたい場合は、先に `run_build_network_from_labeled_casas.py`, `run_llm_extraction.py`, `evaluate_adl_labels.py --write-state-series` で条件別入力を作成する。
 - `--skip-missing-conditions` を付けると、入力がない条件をsummary JSONへ記録してスキップする。
 - `--conditions-file` は過去の選抜条件を再評価する互換用であり、正式な全28条件評価には使用しない。
+
+## 2026-10-29: 再選定前の入力検証
+
+共通の状態系列loader・照合は不正区間と日/帯/gap越しの一致を拒否する。validationはstate/GTそれぞれの期間が不足すると停止する。既存の順位・best K/hは再計算していない。[修正と再実行順序](../research/implementation_readiness_2026-10-29.md)。

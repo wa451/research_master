@@ -43,15 +43,21 @@ class EvaluationSplit:
         return self.dataset_start + timedelta(days=self.generation_days)
 
     def scoring_period(self, role: EvaluationRole) -> tuple[datetime, datetime]:
+        if role not in ("validation", "test"):
+            raise ValueError(f"unknown evaluation role: {role}")
         if self.split_mode == "legacy":
             return self.dataset_start, self.dataset_end
         if role == "validation":
-            return self.day_boundary(self.validation_start_day), min(
+            start, end = self.day_boundary(self.validation_start_day), min(
                 self.day_boundary(self.validation_end_day + 1), self.dataset_end
             )
-        return self.day_boundary(self.test_start_day), min(
-            self.day_boundary(self.test_end_day + 1), self.dataset_end
-        )
+        else:
+            start, end = self.day_boundary(self.test_start_day), min(
+                self.day_boundary(self.test_end_day + 1), self.dataset_end
+            )
+        if end <= start:
+            raise ValueError(f"no observed data in requested {role} period")
+        return start, end
 
     def metadata(self, role: EvaluationRole) -> dict[str, object]:
         start, end = self.scoring_period(role)
@@ -118,8 +124,17 @@ def resolve_split(
     )
 
 
+def validate_scoring_inputs(state_intervals, truth_intervals, start, end):
+    """Check each input envelope; sparse ADL annotation is not continuous coverage."""
+    for name, intervals in (("state", state_intervals), ("ground truth", truth_intervals)):
+        if not intervals or min(item.start_time for item in intervals) > start or max(item.end_time for item in intervals) < end:
+            raise ValueError(f"{name} input does not cover the requested scoring period")
+
+
 def clip_intervals(intervals: Iterable[T], start: datetime, end: datetime) -> list[T]:
     """Clip interval dataclasses to ``[start, end)`` without double counting."""
+    if end <= start:
+        raise ValueError("clipping period must have positive duration")
     clipped: list[T] = []
     for interval in intervals:
         interval_start = max(interval.start_time, start)

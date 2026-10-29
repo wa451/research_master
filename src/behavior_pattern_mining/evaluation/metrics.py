@@ -121,27 +121,45 @@ def compute_metrics(
     tp_items: List[Tuple[List[str], List[int]]] = []
     fp_items: List[List[str]] = []
 
-    unmatched_base_indices = set(range(len(baseline_results)))
-
-    for llm_seq in llm_results:
-        matched_base_indices = [
-            idx
-            for idx in sorted(unmatched_base_indices)
-            for base_seq in [baseline_results[idx]]
-            if is_match(
-                llm_seq,
-                base_seq,
-                allow_base_contains_llm=allow_base_contains_llm,
-                allow_llm_contains_base=allow_llm_contains_base,
-            )
-        ]
-
-        if matched_base_indices:
-            chosen_idx = matched_base_indices[0]
-            tp_items.append((list(llm_seq), [chosen_idx]))
-            unmatched_base_indices.remove(chosen_idx)
+    # Maximum cardinality one-to-one matching; containment must not depend on input order.
+    from collections import deque
+    edges = {i: sorted((j for j, base in enumerate(baseline_results)
+                        if is_match(seq, base, allow_base_contains_llm, allow_llm_contains_base)),
+                       key=lambda j: (tuple(baseline_results[j]), j))
+             for i, seq in enumerate(llm_results)}
+    matched_base = {}
+    matched_llm = {}
+    for origin in sorted(edges, key=lambda i: (tuple(llm_results[i]), i)):
+        queue = deque([origin])
+        parents = {origin: None}
+        via = {}
+        free = None
+        while queue and free is None:
+            current = queue.popleft()
+            for target in edges[current]:
+                if target not in matched_base:
+                    free = (current, target)
+                    break
+                following = matched_base[target]
+                if following not in parents:
+                    parents[following] = current
+                    via[following] = target
+                    queue.append(following)
+        if free is not None:
+            current, target = free
+            while current is not None:
+                matched_llm[current] = target
+                matched_base[target] = current
+                previous = parents[current]
+                if previous is not None:
+                    target = via[current]
+                current = previous
+    for i, seq in enumerate(llm_results):
+        if i in matched_llm:
+            tp_items.append((list(seq), [matched_llm[i]]))
         else:
-            fp_items.append(list(llm_seq))
+            fp_items.append(list(seq))
+    unmatched_base_indices = set(range(len(baseline_results))) - set(matched_base)
 
     fn_items = [list(baseline_results[i]) for i in sorted(unmatched_base_indices)]
 

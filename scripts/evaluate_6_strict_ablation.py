@@ -101,6 +101,8 @@ def main() -> None:
         test_start_day=condition.test_start_day, test_end_day=condition.test_end_day,
     )
     start, end = split.scoring_period("test")
+    from src.behavior_pattern_mining.evaluation.period_splits import validate_scoring_inputs
+    validate_scoring_inputs(state_intervals, adl_intervals, start, end)
     scorer_args = argparse.Namespace(
         match_mode="exact", max_skip_duration_minutes=1.0, min_overlap_ratio_for_true_label=0.10,
         no_overlap_label="Ambiguous", missing_pred_label="Ambiguous", unknown_pred_label="Other",

@@ -263,3 +263,7 @@ uv run python scripts/evaluate_8_frequency_stratified_adl_consistency.py \
 ```
 
 14日・30日comparison scopeの結果は `evaluation8_by_frequency_band_by_method.csv`、154日提案手法のみの結果は `evaluation8_by_frequency_band.csv` でLow / Middle / Highの `conditional_mean_*` と `end_to_end_mean_*` を区別して比較する。後方互換列 `mean_multilabel_precision`, `mean_multilabel_recall`, `mean_multilabel_f1` はend-to-endを表す。高頻度帯のPrecisionが高いかは、その値を確認して判断し、頻度のみから有用性を結論付けない。
+
+## 2026-10-29: 共通照合の境界修正
+
+状態系列からの再照合では日・時間帯・gapを越える候補を共通matcherの段階で除外する。そのため、後段auditのboundary-crossing件数は拒否された全候補の台帳ではない。own-IDと出現重みの定義は維持する。保存details・旧集計は自動移行しない。[詳細](../research/implementation_readiness_2026-10-29.md)。

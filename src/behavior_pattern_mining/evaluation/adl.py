@@ -17,6 +17,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from src.behavior_pattern_mining.data.temporal import validate_state_intervals, within_daily_band
+
 from src.behavior_pattern_mining.states.state_mapping import (
     DEFAULT_ACTIVE_VALUES,
     DEFAULT_INACTIVE_VALUES,
@@ -369,17 +371,17 @@ def load_state_series_csv(path: Path) -> list[StateInterval]:
     elif {"start", "end", state_col}.issubset(columns):
         start_col, end_col = "start", "end"
     elif {"timestamp", state_col}.issubset(columns):
-        parsed = [
-            (parse_timestamp(row["timestamp"]), row[state_col])
-            for row in rows
-            if row.get("timestamp") and row.get(state_col)
-        ]
-        parsed.sort(key=lambda item: item[0])
-        return [
+        if any(not row.get("timestamp") or not row.get(state_col) for row in rows):
+            raise ValueError("state series contains an incomplete timestamp row")
+        parsed = [(parse_timestamp(row["timestamp"]), row[state_col].strip()) for row in rows]
+        if any(a[0] >= b[0] for a, b in zip(parsed, parsed[1:])):
+            raise ValueError("state timestamps must be strictly increasing")
+        intervals = [
             StateInterval(start_time=ts, end_time=parsed[index + 1][0], state_id=state_id)
             for index, (ts, state_id) in enumerate(parsed[:-1])
-            if parsed[index + 1][0] > ts
         ]
+        validate_state_intervals(intervals)
+        return intervals
     else:
         raise ValueError(
             f"Unsupported state series CSV columns: {sorted(columns)}. "
@@ -389,11 +391,11 @@ def load_state_series_csv(path: Path) -> list[StateInterval]:
     intervals = []
     for row in rows:
         if not row.get(start_col) or not row.get(end_col) or not row.get(state_col):
-            continue
+            raise ValueError("state series contains an incomplete interval row")
         start_time = parse_timestamp(row[start_col])
         end_time = parse_timestamp(row[end_col])
         if end_time <= start_time:
-            continue
+            raise ValueError("state series contains a non-positive interval")
         intervals.append(
             StateInterval(
                 start_time=start_time,
@@ -401,7 +403,7 @@ def load_state_series_csv(path: Path) -> list[StateInterval]:
                 state_id=row[state_col].strip(),
             )
         )
-    intervals.sort(key=lambda item: (item.start_time, item.end_time))
+    validate_state_intervals(intervals)
     return intervals
 
 
@@ -914,11 +916,18 @@ def find_exact_occurrences(
     pattern: PatternRecord,
     state_intervals: Sequence[StateInterval],
 ) -> list[PatternOccurrence]:
+    validate_state_intervals(state_intervals)
     length = len(pattern.sequence)
+    if not length:
+        return []
     occurrences: list[PatternOccurrence] = []
     for start_index in range(0, len(state_intervals) - length + 1):
         window = state_intervals[start_index : start_index + length]
         if tuple(item.state_id for item in window) != pattern.sequence:
+            continue
+        if any(left.end_time != right.start_time for left, right in zip(window, window[1:])):
+            continue
+        if not within_daily_band(window[0].start_time, window[-1].end_time):
             continue
         occurrences.append(
             PatternOccurrence(
@@ -937,7 +946,10 @@ def find_skip_other_occurrences(
     state_intervals: Sequence[StateInterval],
     max_skip_duration: timedelta,
 ) -> list[PatternOccurrence]:
+    validate_state_intervals(state_intervals)
     occurrences: list[PatternOccurrence] = []
+    if not pattern.sequence:
+        return occurrences
     for start_index, first_interval in enumerate(state_intervals):
         if first_interval.state_id != pattern.sequence[0]:
             continue
@@ -947,6 +959,10 @@ def find_skip_other_occurrences(
         cursor = start_index + 1
         while cursor < len(state_intervals) and seq_index < len(pattern.sequence):
             interval = state_intervals[cursor]
+            if state_intervals[cursor - 1].end_time != interval.start_time:
+                break
+            if not within_daily_band(first_interval.start_time, interval.end_time):
+                break
             if interval.state_id == pattern.sequence[seq_index]:
                 matched_indices.append(cursor)
                 seq_index += 1
@@ -961,7 +977,9 @@ def find_skip_other_occurrences(
                 cursor += 1
                 continue
             break
-        if seq_index == len(pattern.sequence):
+        if seq_index == len(pattern.sequence) and within_daily_band(
+            first_interval.start_time, state_intervals[matched_indices[-1]].end_time
+        ):
             window = [state_intervals[index] for index in matched_indices]
             occurrences.append(
                 PatternOccurrence(

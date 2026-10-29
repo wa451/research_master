@@ -491,3 +491,7 @@ Other
 - 既存のLLM出力に `ADL系列ラベル` がない場合は `prediction_status=missing` として0点にし、分母から除外しない。
 - 予測ラベル集合を \(C\) と書く場合、\(C\) は10カテゴリへの軽微な表記正規化後の集合である。語彙外ラベルを含むレコードでは \(C\) を有効な予測集合として採点せず、`unknown` として0点にする。
 - `output/<model>/6_adl_evaluation_aruba_individual_15_0_14days/` は個別センサ既定の評価6用中間出力であり、最終結果は `results/<model>/6_adl_match_individual_holdout_test_direct_time_split/` に保存する。部屋統合を選ぶ場合だけ既存互換の `aruba_` 名を使う。
+
+## 2026-10-29: 照合と生成再開の修正
+
+exact/skip-otherとも日・時間帯・gapを越える一致を数えず、状態区間の不正・重複・逆順は停止する。holdoutの空・逆転期間とstate/GTそれぞれの期間不足を拒否する。Full/Strict再開は完成prompt・設定・コードの生成契約を検証する。Strictの正常な空出力はcomplete、不正recordの部分採用・成功までの再試行・paired採点からの黙示除外は認めない。CSV/JSONの既存指標と列は維持し、保存結果は未更新。[詳細・未決事項](../research/implementation_readiness_2026-10-29.md)。
