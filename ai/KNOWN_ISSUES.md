@@ -15,7 +15,7 @@
 
 ## 採用済み仕様
 
-- [KI-07の分類部分](../docs/research/known_issues.md#ki-07): [主睡眠終了イベント](../docs/research/wakeup_event_definition.md)と9カテゴリを実装、旧30分proxyはlegacy感度用。新10カテゴリ統合は未決。C1/H7/H3の実データ監査・保存済みパターン再採点は[追加監査](../docs/research/reviewer_c1_h7_h3_audit.md)を参照。
+- [KI-07の分類部分](../docs/research/known_issues.md#ki-07): [主睡眠終了イベント](../docs/research/wakeup_event_definition.md)と9カテゴリを実装、旧30分proxyはlegacy感度用。新10カテゴリ統合は正式評価に用いない。C1/H7/H3の実データ監査・保存済みパターン再採点は[追加監査](../docs/research/reviewer_c1_h7_h3_audit.md)を参照。
 
 - [KI-04](../docs/research/known_issues.md#ki-04): 評価3・6のLLM-onlyは提案手法と同じ `map_vector_to_state` による完全一致→閾値内Hamming最近傍→`その他` の写像を使う。旧LLM-only成果物は再利用しない。
 - [KI-06](../docs/research/known_issues.md#ki-06): 評価6・7の正式workflowは `network-equivalent`、network構築と同じ遅延OFF平滑化、Day 1–14生成／Day 15–154 validation／Day 155–220 testを使う。CLI単体の `event-driven` 既定は互換用途である。
@@ -31,4 +31,4 @@
 - **評価8の出現数重複**: 系列一致で別IDの出現を取得すると頻度・重みを誤る。現行 `scripts/evaluate_8_frequency_stratified_adl_consistency.py::attach_own_id_occurrences()` はown-ID取得→物理区間一意化→method/run内で辞書順最小IDへ所有権を付与する。ID内だけの重複除去ではID間共有を解消できないため、系列fallbackを復活させない。
 - 検証先: `tests/test_evaluation8_frequency_stratified.py`、`occurrence_weight_validation()`。一意出現数と重み総和の一致を確認する。過去結果の再検証状況は今回未確認。詳細: [評価8の出現数定義](../docs/evaluations/evaluation_8_frequency_stratified_adl_consistency.md)。
 
-- **再生成前の実装修正（2026-10-29）**: 照合のgap/日/帯、holdout入力期間、入力sort/センサー次元、Full/Strict再開契約、空・不正Strict、baseline cache、独立snapshotと比較表を修正。[検証・監査全項目の判定](../docs/research/implementation_readiness_2026-10-29.md)。研究定義と旧結果の検証は未完了。
+- **再生成前の実装修正（2026-10-29）**: 照合のgap/日/帯、holdout入力期間、入力sort/センサー次元、Full/Strict再開契約、空・不正Strict、baseline cache、独立snapshotと比較表を修正。[検証・監査全項目の判定](../docs/research/implementation_readiness_2026-10-29.md)。正式条件・分母・選定方針は[protocol](../docs/research/regeneration_protocol_2026-10-30.md)で固定済み。[入力準備と検証](../docs/research/pre_generation_readiness_2026-10-30.md)は完了、実API・修正入力の性能検証は未実施。

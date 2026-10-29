@@ -41,3 +41,7 @@
 追加監査後の最終確認: 親の全423 unittest成功、Hestia全130 pytest成功。変更Pythonの構文、対象argparse CLIのhelp、ガイダンス参照検査も成功。先行修正時の未定義名チェックは先行commitに対する検査として区別する。既存全体lint/formatの違反をこの検証の成功へ読み替えない。
 
 追加監査のH7では、境界前から継続する状態を分割し、帯内の正当なcarry-in一致を保持した。旧照合→修正照合→9カテゴリの寄与を分離し、`results/reviewer_c1_h7_h3_audit/`へ保存する。過去結果の完全性や全ての未知のバグの不在を保証するものではない。
+
+## 2026-10-30の後続確認
+
+[再生成前の最終確認](pre_generation_readiness_2026-10-30.md)でHestia C1/M5の全保存入力監査、新しい正式入力、未送信contract、最終source凍結まで完了した。上表H5の正式run分母・再試行方針は[protocol](regeneration_protocol_2026-10-30.md)で固定し、H3は9カテゴリ＋独立イベントを正式方式とした。実API確認と修正入力での性能検証は未実施。過去の実送信request不足は残る。

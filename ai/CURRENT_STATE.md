@@ -1,12 +1,11 @@
 # 現在のチェックポイント
 
-更新日: 2026-10-29。対象: `codex/fix-stn-boundaries`、main未マージ。
+更新日: 2026-10-30。対象: `codex/fix-stn-boundaries`、main未マージ。
 
-- [C1/H7/H3監査結果・再実行計画](../docs/research/reviewer_c1_h7_h3_audit.md)を正本とする。C1検証`568130f`、H7 carry-in補修`e034a8b`、H3イベント/9カテゴリ`c26e3ff`、後続commitでオフライン監査を追加。
-- C1: Aruba116 STNすべて値が変化、代表状態/センサ不変。本番kernelと独立oracle一致。過去request証跡不足で再利用証明なし。
-- 保存済みパターン180 runを診断採点。旧36集計F1は保存値を再現。Eval7 best=10/2/14日は維持、下流へ条件反映なし。
-- ダッシュボードの旧30分欄を無効化、6/7はnineを明示。関連44テスト成功、ライブUI未操作。
-- 新Wake-upは[主睡眠終了イベント](../docs/research/wakeup_event_definition.md)。旧30分はlegacy感度のみ。新10カテゴリ統合は未決、9カテゴリと独立イベント指標を分離。
-- 出力は`results/reviewer_c1_h7_h3_audit/`。親423 unittest/Hestia130 pytest成功、旧34879ファイルhash一致、API呼出し0。
-- 残作業: 修正STN入力でのLLM再生成・再選定・下流再採点。Fable全探索、Hestia C1入力差分、H5/H6などの研究判断は未解決。今回の診断値を修正入力での正式性能としない。
-- 開始時からある修論フォルダの未追跡ファイルには触れていない。
+- [再生成前の最終確認](../docs/research/pre_generation_readiness_2026-10-30.md)と[正式protocol](../docs/research/regeneration_protocol_2026-10-30.md)を参照。C1/H7/H3の旧パターン診断は[追加監査](../docs/research/reviewer_c1_h7_h3_audit.md)。
+- Hestia旧720 STNを全件再現、C1で全件変化、安定sortで656件追加変化。旧request本体がなく過去の実送信一致は証明不能。
+- 正式入力: Hestia full36・duration144、Aruba状態系列56を新namespaceに準備。208未送信contract、両モデルHestia90組入力一致。LLM生成・再選定は未実施。
+- 固定生成source=`17fab74`。worktree=`/Users/wataru/.codex/worktrees/frozen-regeneration-20261030/master-research`を保持。最終release=`results/reviewer_pre_generation_20261030/final_source_release.json`、実行前にfreeze check。
+- ArubaはSol validationの9カテゴリF1で共通条件選定。Wake-upは別分母のイベント評価、旧30分はlegacy感度のみ。正式5 run完全性・再試行/空/不正/失敗をprotocolに固定。Hestia fullと共通test durationは混ぜない。
+- 親448 unittest/Hestia130 pytest成功。旧35,029ファイルhash一致、API/network 0。対象外の修論編集中ファイルは保持。
+- 次工程: 実API通し確認→修正入力でLLM再生成→validation再選定→共通条件の下流採点。未知のバグ不存在や修正後性能は未保証。新bestはまだ作成していない。
