@@ -11,14 +11,15 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'Hestia/src'));sys.dont_write_bytecode=True
-from scripts.audit_c1_h7_h3 import guard,sha,write_json
+from scripts.audit_c1_h7_h3 import sha,write_json
+from scripts.prepare_hestia_offline import offline_guard
 from src.behavior_pattern_mining.generation_release import active_release,check_release,RELEASE_ENV
 from src.behavior_pattern_mining.llm import pattern_extractor as extractor
 from src.behavior_pattern_mining.llm.client import resolve_llm_runtime_config
 from src.behavior_pattern_mining.llm.provenance import generation_contract,ensure_generation_contract
 from src.behavior_pattern_mining.evaluation.evaluation9_hestia import build_commands
 from src.behavior_pattern_mining.evaluation.evaluation9_duration import build_duration_commands
-from smart_home_sim.experiments.research import verify_prepared,extraction_budget
+from smart_home_sim.experiments.research import verify_prepared,extraction_budget,research_provenance
 
 
 def main():
@@ -26,7 +27,8 @@ def main():
     parser.add_argument('--release',required=True,type=Path)
     parser.add_argument('--audit-dir',required=True,type=Path)
     args=parser.parse_args();audit=args.audit_dir.resolve();release_path=args.release.resolve()
-    counters=guard(audit)
+    counters=offline_guard([audit])
+    native_source=research_provenance(ROOT)
     release=check_release(release_path,ROOT);protocol=release['payload']['protocol'];namespace=protocol['protocol_id']
     report=dict(version='regeneration-preflight-v1',created_at=datetime.now(timezone.utc).isoformat(),
         release_sha256=release['sha256'],frozen_source_root=str(ROOT),source_commit=release['payload']['source_commit'],
@@ -84,6 +86,8 @@ def main():
         if prepared.get('status')!='complete':raise ValueError(f'preparation incomplete: {filename}')
         for row in prepared['runs']:
             run=ROOT/row['run'];verify_prepared(run)
+            if json.loads((run/'prepared.json').read_text())['research']!=native_source:
+                raise ValueError('prepared Hestia inputs do not match the frozen research code/settings')
             settings=json.loads((run/'run.json').read_text())['plan']
             model=next(model for model,name in model_names.items() if name==row['model'])
             relative=run.relative_to(ROOT/'output'/row['model']/'9_hestia'/prepared['namespace'])
