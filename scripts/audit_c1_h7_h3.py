@@ -132,10 +132,16 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
         rank_rows.extend(dict(rank=i+1,**r) for i,r in enumerate(ordered))
     write_csv(output/'eval7_rank_comparison.csv',rank_rows)
     request_inventory=[]
+    evidence_scopes=[]
     for model in ('gpt-5.6-sol','claude-fable-5'):
-        for condition in sorted({r['condition'] for r in c1 if r['model']==model}):
-            directory=ROOT/'results'/model/condition
-            request_inventory.extend(str(p.relative_to(ROOT)) for p in directory.glob('requests/*.json'))
+        base=ROOT/'results'/model
+        directories=[base/condition for condition in sorted({r['condition'] for r in c1 if r['model']==model})]
+        directories += [base/'llm_direct_aruba_individual_10_2_14days_time_split',
+                        base/'6_strict_ablation/aruba_individual_10_2_14days_holdout_test']
+        for directory in directories:
+            evidence_scopes.append(str(directory.relative_to(ROOT)))
+            request_inventory.extend(str(p.relative_to(ROOT)) for p in directory.rglob('*.json') if 'requests' in p.relative_to(directory).parts)
+    manifest['historical_request_evidence_scopes']=evidence_scopes
     manifest['historical_application_request_files_found']=request_inventory
     c1_groups=Counter((r['model'],r['json_comparison']) for r in c1)
     c1_text='# C1: saved STN versus current production kernel\n\n'
@@ -146,7 +152,8 @@ def reports(output,c1,run_rows,pattern_rows,event_rows,frequency,unavailable,gt_
     c1_text+=f"\n\nUnique saved STNs: {len(unique_c1)}; artificial legacy occurrences: {artificial}; corrected artificial occurrences: 0. Representative-state/sensor definitions are fixed and asserted unchanged.\n\nFormal K=10/h=2,14-day condition (one shared STN per band):\n\n"
     c1_text+=markdown_table([r for r in c1 if r['model']=='gpt-5.6-sol' and r['condition']=='aruba_individual_10_2_14days'],
         ['time_band','nodes_before','nodes_after','edges_before','edges_after','transition_count_before','transition_count_after','artificial_occurrences_before','dwell_seconds_after'])
-    c1_text+='\n\nHistorical request/prompt bytes are not available for these saved runs: actual-request verdict INDETERMINATE, reusable-with-proof=0. Saved STN difference is not itself a historical request hash. Changed saved graphs require generation with the corrected input for corrected-input performance; unchanged graphs still need historical request evidence before reuse. See c1_stn_diff.csv and c1_stn_diff_details.json.\n'
+    c1_text+=('\n\nNo historical application request records were found in the audited namespaces. ' if not request_inventory else '\n\nCandidate request records were found, but complete historical prompt reconstruction is not verified. ')
+    c1_text+='Actual-request verdict INDETERMINATE, reusable-with-proof=0. Saved STN difference is not itself a historical request hash. Changed saved graphs require generation with the corrected input for corrected-input performance; unchanged graphs still need historical request evidence before reuse. See c1_stn_diff.csv and c1_stn_diff_details.json.\n'
     (output/'c1_stn_diff.md').write_text(c1_text)
     selected=[r for r in aggregated if r['evaluation'] in ('6 Full','6 Strict')]
     h7=[r for r in pattern_rows if r['variant']=='fixed_h7_legacy10']
