@@ -1,0 +1,24 @@
+# 再生成前の確認（2026-10-30）
+
+対象ブランチは`codex/fix-stn-boundaries`。LLM API・パターン生成・旧成果物の変更を行わず、[C1/H7/H3監査](reviewer_c1_h7_h3_audit.md)後の準備を確認する。利用者が編集中の修論TeXには触れない。
+
+## Hestia入力監査
+
+`scripts/audit_hestia_pre_generation.py`で保存済みprepared runを全件調べる。K/h・平滑化・代表状態表・train CSVを固定し、A=旧同時刻sort＋旧STN、B=旧sort＋修正STN、C=安定sort＋修正STNを分離する。Aが保存JSONを再現した場合だけBとの差をC1単独の効果として示す。B/Cは本番kernel/exporterと独立区間oracleが一致することをassertする。
+
+既存`generated.json`と`prepared.json`のfile hash、および存在するLLM request fingerprintのprepared hashを照合する。fingerprintを実送信requestと呼ばない。正式K=10/h=2/平滑化5秒/5 runの準備とは別であり、旧K=15/h=0/平滑化0秒/3 runへ現在の設定を後付けしない。
+
+```bash
+.venv/bin/python scripts/audit_hestia_pre_generation.py \
+  --source-commit <監査コードcommit> --stage audit
+.venv/bin/python scripts/audit_hestia_pre_generation.py \
+  --source-commit <監査コードcommit> --stage verify
+```
+
+既定の新しい保存先は`results/reviewer_pre_generation_20261030/`。全旧成果物・入力データの前後hashを比較し、network・子process・保存先外への書込みは監査hookで拒否する。別監査には新しい`--output-dir results/reviewer_pre_generation_<識別子>`を使う。
+
+## 評価契約と生成記録
+
+Arubaの正式方式は9カテゴリの集合F1と、別分母の主睡眠Wake-upイベント指標とする。旧10カテゴリはlegacy感度、新10カテゴリ統合F1は使用しない。[イベントの操作的定義](wakeup_event_definition.md)を変更せず、testスコアを用いた閾値調整は行わない。Hestiaの合成GT・独自指標はこのAruba定義へ置換しない。
+
+新規生成では完成prompt/STN・モデル/有効設定・関連コードhash・attemptごとの応答/usage/失敗を保存する。旧requestが残っていなければ、過去の送信入力の完全一致は証明できない。現在の記録を旧結果へ後付けせず、新namespaceで新結果を作る。
