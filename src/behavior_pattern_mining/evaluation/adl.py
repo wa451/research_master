@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from src.behavior_pattern_mining.data.temporal import validate_state_intervals, within_daily_band
+from src.behavior_pattern_mining.data.temporal import validate_state_intervals, within_daily_band, split_state_intervals
 
 from src.behavior_pattern_mining.states.state_mapping import (
     DEFAULT_ACTIVE_VALUES,
@@ -896,17 +896,18 @@ def find_pattern_occurrences(
 ) -> list[PatternOccurrence]:
     if match_mode not in {"exact", "skip-other"}:
         raise ValueError("match_mode must be 'exact' or 'skip-other'")
-
+    state_intervals = split_state_intervals(state_intervals)
     occurrences: list[PatternOccurrence] = []
     for pattern in patterns:
         if match_mode == "exact":
-            occurrences.extend(find_exact_occurrences(pattern, state_intervals))
+            occurrences.extend(find_exact_occurrences(pattern, state_intervals, _prepared=True))
         else:
             occurrences.extend(
                 find_skip_other_occurrences(
                     pattern,
                     state_intervals,
                     max_skip_duration=timedelta(minutes=max_skip_duration_minutes),
+                    _prepared=True,
                 )
             )
     return occurrences
@@ -915,8 +916,10 @@ def find_pattern_occurrences(
 def find_exact_occurrences(
     pattern: PatternRecord,
     state_intervals: Sequence[StateInterval],
+    *, _prepared: bool = False,
 ) -> list[PatternOccurrence]:
-    validate_state_intervals(state_intervals)
+    if not _prepared:
+        state_intervals = split_state_intervals(state_intervals)
     length = len(pattern.sequence)
     if not length:
         return []
@@ -945,8 +948,10 @@ def find_skip_other_occurrences(
     pattern: PatternRecord,
     state_intervals: Sequence[StateInterval],
     max_skip_duration: timedelta,
+    *, _prepared: bool = False,
 ) -> list[PatternOccurrence]:
-    validate_state_intervals(state_intervals)
+    if not _prepared:
+        state_intervals = split_state_intervals(state_intervals)
     occurrences: list[PatternOccurrence] = []
     if not pattern.sequence:
         return occurrences

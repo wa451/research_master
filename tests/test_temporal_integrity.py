@@ -7,6 +7,7 @@ from src.behavior_pattern_mining.evaluation.adl import (
     StateInterval,
     PatternRecord,
     find_exact_occurrences,
+    find_pattern_occurrences,
     find_skip_other_occurrences,
     load_state_series_csv,
 )
@@ -57,6 +58,14 @@ class TemporalIntegrityTests(unittest.TestCase):
                     ),
                     expected,
                 )
+
+    def test_boundary_carry_in_is_kept_for_exact_and_skip_other(self):
+        spans = [StateInterval(datetime.fromisoformat("2020-01-02T05:59"), datetime.fromisoformat("2020-01-02T06:01"), "A"),
+                 StateInterval(datetime.fromisoformat("2020-01-02T06:01"), datetime.fromisoformat("2020-01-02T06:02"), "B")]
+        for mode in ("exact", "skip-other"):
+            matches = find_pattern_occurrences([PatternRecord("P", "routine", ("A", "B"))], spans, mode)
+            self.assertEqual(len(matches), 1)
+            self.assertEqual(matches[0].start_time, datetime.fromisoformat("2020-01-02T06:00"))
 
     def test_skip_other_requires_continuity_across_skipped_interval(self):
         t = self.start

@@ -36,3 +36,35 @@ def within_daily_band(start, end, band=None):
     first = daily_band_key(start)
     last = daily_band_key(end - timedelta(microseconds=1))
     return first == last and (band is None or first[1] == band)
+
+
+def split_state_intervals(intervals):
+    """Clip persistent states at daily/band boundaries, preserving carry-in."""
+    from bisect import bisect_right
+    from dataclasses import replace
+    validate_state_intervals(intervals)
+    if not intervals:
+        return []
+    day = intervals[0].start_time.replace(hour=0, minute=0, second=0, microsecond=0)
+    boundaries = set()
+    while day <= intervals[-1].end_time:
+        boundaries.add(day + timedelta(days=1))
+        for start, end in TIME_MODES.values():
+            for clock in (start, end):
+                hour, minute = map(int, clock.split(":"))
+                boundaries.add(day + timedelta(hours=hour, minutes=minute))
+        day += timedelta(days=1)
+    boundaries = sorted(boundaries)
+    output = []
+    for interval in intervals:
+        cursor = interval.start_time
+        boundary_index = bisect_right(boundaries, cursor)
+        if interval.end_time <= boundaries[boundary_index]:
+            output.append(interval)
+            continue
+        while cursor < interval.end_time:
+            stop = min(interval.end_time, boundaries[boundary_index])
+            output.append(replace(interval, start_time=cursor, end_time=stop))
+            cursor = stop
+            boundary_index += 1
+    return output
