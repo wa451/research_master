@@ -164,6 +164,11 @@ def main():
     if args.stage in ('audit','all'):audit(output,args.source_commit,counters)
     if args.stage in ('verify','all'):
         before=json.loads(baseline.read_text());after=inventory(output)
+        preparation=output/'formal_preparation.json'
+        permitted=json.loads(preparation.read_text()).get('permitted_new_artifact_roots',[]) if preparation.exists() else []
+        if any(key==prefix or key.startswith(prefix+'/') for key in before for prefix in permitted):
+            raise ValueError('new preparation roots overlapped protected baseline files')
+        after={key:value for key,value in after.items() if not any(key==prefix or key.startswith(prefix+'/') for prefix in permitted)}
         changed=sorted(k for k in before.keys()|after.keys() if before.get(k)!=after.get(k))
         write_json(output/'preservation_check.json',dict(files_before=len(before),files_after=len(after),changed_files=changed,unchanged=not changed))
         if changed:raise RuntimeError(f'protected artifact changes: {changed[:5]}')
