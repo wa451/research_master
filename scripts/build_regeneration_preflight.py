@@ -18,7 +18,7 @@ from src.behavior_pattern_mining.llm.client import resolve_llm_runtime_config
 from src.behavior_pattern_mining.llm.provenance import generation_contract,ensure_generation_contract
 from src.behavior_pattern_mining.evaluation.evaluation9_hestia import build_commands
 from src.behavior_pattern_mining.evaluation.evaluation9_duration import build_duration_commands
-from smart_home_sim.experiments.research import verify_prepared
+from smart_home_sim.experiments.research import verify_prepared,extraction_budget
 
 
 def main():
@@ -56,14 +56,17 @@ def main():
         destination=audit/'unsent_contracts'/f'{key}.json';destination.parent.mkdir(parents=True,exist_ok=True)
         write_json(destination,dict(sent=False,planned_output=str(target),contract=value))
         report['unsent_contracts'].append(dict(key=key,path=str(destination),sha256=sha(destination)))
-    c1=audit.parent/'reviewer_c1_h7_h3_audit/corrected_stn'
+    aruba=json.loads((audit/'formal_preparation_aruba.json').read_text())
+    if aruba.get('status')!='complete':raise ValueError('Aruba preparation incomplete')
+    prepared_states={(r['model'],r['condition']):r for r in aruba['states']}
     model=protocol['aruba']['selection_model'];name=model_names[model]
     results=ROOT/'results'/name/namespace;output=ROOT/'output'/name/namespace
     with patch.dict(os.environ,runtime(model)):
         cfg=config(model)
         for k in protocol['aruba']['n_states']:
             for h in protocol['aruba']['hamming_thresholds']:
-                condition=f'aruba_individual_{k}_{h}_14days';directory=c1/condition
+                condition=f'aruba_individual_{k}_{h}_14days';directory=output/'inputs'/condition
+                prepared_state=prepared_states[(name,condition)]
                 files=extractor.find_mode_json_files(directory)
                 if {p.stem.removeprefix('state_transition_') for p in files}!=set(protocol['time_bands']):raise ValueError(f'missing audited band: {directory}')
                 target=results/condition
@@ -71,8 +74,9 @@ def main():
                 command=[str(ROOT/'.venv/bin/python'),str(ROOT/'scripts/run_llm_extraction.py'),'--days','14','--n-states',str(k),'--hamming-threshold',str(h),'--sensor-representation','individual','--run-ids',*[str(r) for r in protocol['run_ids']],'--input-modes-dir',str(directory),'--output-dir',str(target),'--expected-model-id',model]
                 state=output/f'6_adl_evaluation_{condition}'/'state_series.csv'
                 prep=[str(ROOT/'.venv/bin/python'),str(ROOT/'scripts/evaluate_adl_labels.py'),'--labeled-casas',str(ROOT/'new_labeled_data/aruba.txt'),'--state-table',str(ROOT/'state'/f'{condition}.txt'),'--sensor-map',str(ROOT/'configs/aruba_sensor_map_individual.json'),'--hamming-threshold',str(h),'--state-series-preprocessing','network-equivalent','--smoothing-window-sec','5','--state-series-only','--write-state-series',str(state),'--output-dir',str(state.parent)]
-                report['aruba_selection'].append(dict(K=k,h=h,stn_sha256={p.name:sha(p) for p in files},table_sha256=sha(ROOT/'state'/f'{condition}.txt'),generation_command=command,state_series=str(state),state_series_ready=state.exists()))
-                report['non_api_commands'].append(prep)
+                report['aruba_selection'].append(dict(K=k,h=h,stn_sha256={p.name:sha(p) for p in files},table_sha256=sha(directory/'states.txt'),generation_command=command,state_series=str(state),state_series_ready=state.exists()))
+                if not state.exists():report['non_api_commands'].append(prep)
+                elif sha(state)!=prepared_state['state_series_sha256']:raise ValueError('prepared state-series checksum mismatch')
     score=[str(ROOT/'.venv/bin/python'),str(ROOT/'scripts/evaluate_7_parameter_sensitivity_adl_interpretation.py'),'--dataset','aruba','--sensor-representation','individual','--days','14','--runs','5','--n-states-list',*[str(k) for k in protocol['aruba']['n_states']],'--hamming-thresholds',*[str(h) for h in protocol['aruba']['hamming_thresholds']],'--artifact-namespace',namespace,'--patterns-template',str(results/'aruba_individual_{n_states}_{hamming_threshold}_{days}days/llm_sequences_modes_{n_states}_{hamming_threshold}_{days}days_{run}.json'),'--state-series-template',str(output/'6_adl_evaluation_aruba_individual_{n_states}_{hamming_threshold}_{days}days/state_series.csv'),'--labeled-casas',str(ROOT/'new_labeled_data/aruba.txt'),'--output-dir',str(results/'evaluation7_validation'),'--label-mode','nine','--split-mode','holdout']
     report['aruba_validation_score_command']=score
     for filename,kind in [('formal_preparation_final.json','full'),('formal_preparation_duration.json','duration')]:
@@ -89,7 +93,7 @@ def main():
                 files=extractor.find_mode_json_files(run/'analysis/networks')
                 contract(cfg,files,settings['train_days'],settings['n_states'],settings['hamming_threshold'],target,
                     f"hestia_{row['model']}_{kind}_{str(relative).replace('/','_')}",(run/'analysis/prompt.md').read_text())
-            report['hestia_prepared'].append(dict(kind=kind,model=row['model'],run=str(run),prepared_sha256=sha(run/'prepared.json'),llm_output=str(target)))
+            report['hestia_prepared'].append(dict(kind=kind,model=row['model'],run=str(run),prepared_sha256=sha(run/'prepared.json'),llm_output=str(target),native_budget=extraction_budget(run,target.parent.parent)))
         for model,name in model_names.items():
             experiment=ROOT/'output'/name/'9_hestia'/prepared['namespace'];result=ROOT/'results'/name/namespace/'9_hestia'/kind
             builder=build_duration_commands if kind=='duration' else build_commands
@@ -99,7 +103,7 @@ def main():
     report['aruba_fresh_mode_call_upper_bound']=len(report['aruba_selection'])*len(protocol['run_ids'])*len(protocol['time_bands'])
     report['hestia_duration_fresh_mode_call_upper_bound']=sum(row['kind']=='duration' for row in report['hestia_prepared'])*len(protocol['run_ids'])*len(protocol['time_bands'])
     report['full_hestia_is_separate_from_paired_duration']=True
-    report['pending_non_api_stage']='Aruba full-period state-series preparation: listed commands are not executed by preflight.'
+    report['pending_non_api_stage']='Aruba state preparation required' if report['non_api_commands'] else None
     write_json(audit/'regeneration_preflight.json',report)
     print(json.dumps(dict(aruba_conditions=len(report['aruba_selection']),hestia_prepared_runs=len(report['hestia_prepared']),unsent_contracts=len(report['unsent_contracts']),safety=counters)),flush=True)
 
