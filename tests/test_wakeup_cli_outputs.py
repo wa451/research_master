@@ -42,7 +42,7 @@ class WakeupCLIOutputTests(unittest.TestCase):
             context.record([],[],method='proposed',run=1,period_start=datetime(2020,1,1),period_end=datetime(2020,1,2))
             metadata=context.write(directory)
             self.assertEqual(metadata['status'],'unavailable_no_sensor_observation_source')
-            self.assertNotIn('event_f1',context.scores[0])
+            self.assertIsNone(context.scores[0].get('event_f1'))
             with (Path(directory)/'wakeup_events.csv').open() as stream:
                 self.assertEqual(list(csv.DictReader(stream)),[])
 

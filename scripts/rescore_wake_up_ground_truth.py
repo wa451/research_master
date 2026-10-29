@@ -46,7 +46,9 @@ def guard(event, args):
         paths = [args[0]]
     for value in paths:
         path = Path(os.fsdecode(value)).resolve()
-        if _inside(path, ROOT) and not _inside(path, DESTINATION):
+        from scripts.audit_support.artifact_aliases import artifact_aliases
+        protected = _inside(path, ROOT.resolve()) or any(_inside(path, alias.resolve()) for alias in artifact_aliases(ROOT))
+        if protected and not _inside(path, DESTINATION.resolve()):
             raise RuntimeError(f"Reassessment cannot change protected repository file: {path}")
 
 

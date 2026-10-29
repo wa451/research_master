@@ -45,6 +45,7 @@ def main():
     parser.add_argument('--audit-dir',type=Path,default=ROOT/'results/reviewer_pre_generation_20261030')
     parser.add_argument('--source-commit',required=True)
     parser.add_argument('--namespace',default='full_regeneration_20261030')
+    parser.add_argument('--record-name',default='formal_preparation.json',help='Separate formal_preparation*.json record for a new frozen source.')
     parser.add_argument('--resume',action='store_true',help='Resume only this recorded fresh preparation; native hashes must still agree.')
     args=parser.parse_args()
     from src.behavior_pattern_mining.evaluation.evaluation6_manifest import validate_artifact_namespace
@@ -53,7 +54,9 @@ def main():
     if not (audit/'protected_inventory_before.json').exists():raise ValueError('capture the audit baseline first')
     models=('gpt-5.6-sol','claude-fable-5')
     targets=[ROOT/'output'/model/'9_hestia'/args.namespace for model in models]
-    marker=audit/'formal_preparation.json'
+    if Path(args.record_name).name!=args.record_name or not args.record_name.startswith('formal_preparation') or not args.record_name.endswith('.json'):
+        raise ValueError('record-name must be a formal_preparation*.json basename')
+    marker=audit/args.record_name
     previous=json.loads(marker.read_text()) if marker.exists() else None
     if previous and not args.resume:raise ValueError('use --resume for the recorded preparation')
     if args.resume and not previous:raise ValueError('no owned preparation record to resume')

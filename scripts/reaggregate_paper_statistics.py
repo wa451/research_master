@@ -58,7 +58,8 @@ class Sources:
         return path if path.is_absolute() else self.root / path
 
     def remember(self, path):
-        path = self.path(path).resolve()
+        from scripts.audit_support.artifact_aliases import canonical_artifact_path
+        path = canonical_artifact_path(self.root,self.path(path))
         digest = sha256(path)
         key = str(path.relative_to(self.root))
         if key in self.hashes and self.hashes[key] != digest:
