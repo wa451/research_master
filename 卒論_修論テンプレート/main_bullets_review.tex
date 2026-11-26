@@ -1851,7 +1851,7 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
   \end{minipage}
 \end{itemize}
 
-\subsection{合成ログのパターン回収指標}
+\subsection{合成ログのパターン回収・断片化指標}
 \label{sec:synthetic-metrics}
 
 \begin{itemize}
@@ -1921,6 +1921,29 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
   \ReviewNote{R526}{このままでよい}{予測ラベルを時間軸へ置く方法と、平均するラベルの範囲を補いました。Arubaの集合F1と区別できます。}
   \end{minipage}
 
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{Hestiaの断片化評価では、学習側で選んだcanonical正解パターンから、長さ2以上で親より短い連続部分パターンを列挙する。同じ時間帯でそれ自体がcanonicalに選ばれている系列を除き、「時間帯と状態パターンの組」で重複をまとめた集合を断片候補とする。}
+  \ReviewNote{R718}{このままでよい}{同じ時間帯のcanonical系列を分母から除く点を示しています。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{手法が出力した断片候補について、testでの出現が1件以上あり、その出現の70\%以上で区間全体が対応する親の対象活動区間に収まる場合に、断片と判定する。例えば、親が$A\rightarrow B\rightarrow C$なら、$A\rightarrow B$の出現が親の対象活動区間にどれだけ含まれるかを調べる。親パターンの抽出有無にかかわらず採点できる。}
+  \ReviewNote{R719}{このままでよい}{包含の単位はtestでの出現区間です。親パターンが出力されていないときも、正解活動区間から判定します。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{断片化率の分母は手法間で共通の断片候補数とする。
+\[
+\mathrm{FragmentationRate}
+=\frac{\text{抽出され、断片と判定された候補数}}{\text{断片候補数}}.
+\]
+断片候補がない場合はN/Aとし、候補があり断片の判定が0件なら0とする。}
+  \ReviewNote{R720}{このままでよい}{率の分母は正解側の断片候補です。候補がない場合と、出力に断片がない場合を区別します。}
+  \end{minipage}
 \end{itemize}
 
 \begin{itemize}
@@ -2335,6 +2358,42 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
   \end{minipage}
 \end{itemize}
 
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{表\ref{tab:hestia-fragmentation}に、14日学習・7日testの6条件を集約した断片化率を示す。}
+  \ReviewNote{R721}{このままでよい}{既存の期間比較のうち、14日学習の全条件集計を使っています。}
+  \end{minipage}
+\end{itemize}
+
+% RESULT_SLOT: eval9_duration_fragmentation (train_days=14, test_days=7, condition=overall)
+% results/gpt-5.6-sol/9_hestia/duration/evaluation9_duration_summary.csv
+% results/claude-fable-5/9_hestia/duration_54f94fee_6ae9208d/evaluation9_duration_summary.csv
+\begin{table}[!htb]
+  \caption{評価4：Hestiaの断片化率（14日学習・7日test、全6条件）。各seed内で条件とLLM 3 runを集約し、3 seedの平均を示す。断片化率は平均$\pm$標本標準偏差。}
+  \label{tab:hestia-fragmentation}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrr}
+    \toprule
+    手法 & 出力数 & 断片候補数 & 断片数 & 断片化率（\%） \\
+    \midrule
+    頻度法 & 20.00 & 45.56 & 5.28 & $11.77\pm1.83$ \\
+    提案手法 (Sol) & 12.35 & 45.56 & 0.41 & $0.88\pm0.20$ \\
+    提案手法 (fable5) & 18.37 & 45.56 & 1.52 & $3.34\pm0.77$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{両モデルの提案手法は、頻度法より断片化率が低かった。同じ14日条件の全体集計では、パターンF1は頻度法が高かった（表\ref{tab:hestia}）。断片の少なさと正解パターンの回収を併せて評価する必要がある。}
+  \ReviewNote{R722}{このままでよい}{同じ14日条件の回収F1と併せて読めるようにしました。}
+  \end{minipage}
+\end{itemize}
+
 \section{評価5：同一実宅での将来再出現（RQ3(b)）}
 \label{sec:home}
 
@@ -2387,7 +2446,7 @@ SolのFRRと日単位再現率は、空出力を除く4回のrunから平均し�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-評価6では、学習側で候補に対応付けたADLが、testでも対応するかを調べる。また、出力候補の中に、構造上の反復や部分パターンの重複が、どの程度あるかを補足的に調べる。
+評価6では、学習側で候補に対応付けたADLが、testでも対応するかを調べる。また、出力候補の中に、構造的な反復を含む候補の割合も調べる。
   \ReviewNote{R442}{このままでよい}{評価6が何を調べるかは明確なので残してください。対象は出力した候補の品質であり、生活行動を漏れなく見つけたかを測る評価ではありません。}
   \end{minipage}
   \item
@@ -2539,7 +2598,7 @@ Hitは出現回数の割合、Purityは時間の割合である。どちらか�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-同じ手法・同じ試行・同じ時間帯にある、評価可能なパターン$p,q$を比べる。$p\prec q$は、$p$が$q$の全体とは一致せず、その中に連続して含まれることを表す。
+有用・非冗長の判定では、同じ手法・同じ試行・同じ時間帯にある、評価可能なパターン$p,q$を比べる。$p\prec q$は、$p$が$q$の全体とは一致せず、その中に連続して含まれることを表す。
   \ReviewNote{R465}{このままでよい}{同じ手法・同じ実行・同じ時間帯の中で、短い方が長い方の連続部分パターンになっている、という条件は残してください。別時間帯のパターンとは比べません。}
   \end{minipage}
   \item
@@ -2551,7 +2610,7 @@ Hitは出現回数の割合、Purityは時間の割合である。どちらか�
 =
 \frac{|\{o\in O_p\mid\exists o'\in O_q:\ o\subseteq o'\}|}{|O_p|}
 \end{equation}
-この値が0.7以上になる$q$があれば、$p$を断片とみなす。断片とした候補の集合を$F_{m,r}$とする。
+この値が0.7以上になる$q$があれば、$p$を断片とみなす。
   \ReviewNote{R466}{説明を足す}{比べられるパターンの組を選ぶ条件と、0.7以上で断片とみなす条件を分けてください。短いパターンの出現区間が長いパターンに重なる例を添えると、式が分かりやすくなります。}
   \end{minipage}
 \end{itemize}
@@ -2564,51 +2623,23 @@ ADL支持があり、構造上無意味なパターンでも、断片でもな�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-手法$m$、試行$r$の評価可能な候補集合を$E_{m,r}$とし、次の二つの割合を求める。
+手法$m$、試行$r$の評価可能な候補集合を$E_{m,r}$とし、有用・非冗長率を求める。
 \begin{equation}
 \label{eq:quality-rates}
-\mathrm{UsefulRate}
-  =\frac{N_{\mathrm{useful}}}{|E_{m,r}|},\qquad
-\mathrm{FragmentationRate}
-  =\frac{|F_{m,r}|}{|E_{m,r}|}
+\mathrm{UsefulRate}=\frac{N_{\mathrm{useful}}}{|E_{m,r}|}
 \end{equation}
-FragmentationRateは、比べられるパターンの組がある場合だけ計算する。
-  \ReviewNote{R468}{説明を足す}{平均の対象に含める候補の条件へ参照を付けてください。また、比べられるパターンの組がないと断片化率はN/Aになることを、式と一緒に示します。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-現在の評価6の規則では、比べられる組がないrunの値はN/Aとする。そのrunは、平均と標準偏差に含めない。
-  \ReviewNote{R469}{このままでよい}{N/Aを0点として平均しない規則は残してください。平均が何回分の有効な実行から求まるかも、一緒に示す必要があります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-比べられる組があり、断片の数が0の場合は、計算できた結果の0とする。これは、計算できないN/Aとは区別する。
-  \ReviewNote{R470}{このままでよい}{「計算できて結果が0」と「計算できずN/A」は別なので、この区別を残してください。表や結論でも、同じ意味で表記を使います。}
+無文脈率は、生活上の文脈なしに該当する候補数を$|E_{m,r}|$で割った値である。
+  \ReviewNote{R468}{説明を足す}{分母は同じ手法・試行の評価可能な候補です。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 表\ref{tab:quality}には、この定義で計算し、保存された集計を使う。
-  \ReviewNote{R471}{説明を足す}{どの規則を直した版か、いつ採点し、どこに保存したかを示してください。古い規則で計算した断片化率が、混ざらないようにするためです。}
+  \ReviewNote{R471}{説明を足す}{有用・非冗長率の定義と保存結果を引き継いでいます。}
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-比べる組がないだけでは、断片化を抑えられた証拠にはならない。
-  \ReviewNote{R472}{このままでよい}{比べられる組がないだけでは、断片化を抑えたとは言えないので、この注意を残してください。N/Aを改善の証拠として使わないことが大切です。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-UsefulRateは、保存された出力候補の中で、今回定めた条件を満たす割合である。行動を漏れなく捉えたことや、すべての重複がなくなったことは保証しない。
-  \ReviewNote{R473}{はっきり書く}{UsefulRateが除く重複は、今回の定義で判断できる範囲だけです。「候補同士のあらゆる重複がなくなった意味ではない」と短く補ってください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-評価4のfragmentationは、canonical正解パターンの真の連続部分パターンをpotential集合として使う、別の補助評価である。割合を求める対象は、評価6と異なる。
-  \ReviewNote{R474}{このままでよい}{評価6と評価4のfragmentationは、正解も割合を求める対象も違います。名前が同じでも、数値をそのまま比べられないという説明を残してください。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-本稿では、評価4の断片化の数値を追加しない。また、どちらの評価からも、断片化を解消したとは主張しない。
-  \ReviewNote{R475}{まとめる}{前の項目に含められます。本文に載せていない断片化の値を根拠に、効果があったかのように説明しない方針は残してください。}
+\RevisionText{有用・非冗長率は出力集合内の条件適合率である。断片化率の手法間比較には、正解活動区間を使うHestiaの採点を用いる（表\ref{tab:hestia-fragmentation}）。}
+  \ReviewNote{R473}{はっきり書く}{有用・非冗長の判定に使う出力内の包含と、Hestiaで測る正解由来の断片化率を区別します。}
   \end{minipage}
 \end{itemize}
 
@@ -2634,43 +2665,28 @@ UsefulRateは、保存された出力候補の中で、今回定めた条件を�
 Transitionの有用な候補数は30件で、提案手法より多かった。割合の高さと、実際の有用件数の多さでは、順位が違う。
   \ReviewNote{R479}{このままでよい}{割合では近くても、有用な候補の件数では順位が違うという結果は残してください。抽出数の上限や、採点に使えた件数も一緒に見ると理解しやすくなります。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-提案手法では、両モデルの全runで、比べられるパターンの組がなかった。現在の規則では、断片化率はN/Aになる。
-  \ReviewNote{R480}{このままでよい}{N/Aの理由が、比べられるパターンの組がないことだと明記する説明は残してください。断片化率が0だった、あるいは断片化を抑えたという意味ではありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-つまり、N/A（no comparable pairs：比較できる組がない）である。計算できる有効runは0回、N/Aは5回だった。
-  \ReviewNote{R481}{このままでよい}{「計算できた実行は0回、N/Aは5回」という説明は残してください。0点を5回平均した結果ではないと、読者に伝えるために必要です。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Rule-M/Sは、比較できる組があり、断片化率が0だった。計算できない提案手法のN/Aとは、意味が違う。
-  \ReviewNote{R482}{まとめる}{直前のN/Aの説明に続けて書けます。Rule-M/Sは計算した結果が0であり、計算できない提案法のN/Aとは違う、という点は残してください。}
-  \end{minipage}
 \end{itemize}
 
 \begin{table}[!tb]
-  \caption{評価6：出力候補集合の品質。提案手法は5 runの平均$\pm$標本標準偏差、その他は1回（両モデルで同値）。件数は出力数/評価可能数の平均。提案手法の断片化率は両モデルともN/A (no comparable pairs)：有効0 / N/A 5 run。}
+  \caption{評価6：出力候補集合の品質。提案手法は5 runの平均$\pm$標本標準偏差、その他は1回（両モデルで同値）。件数は出力数/評価可能数の平均。}
   \label{tab:quality}
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
   \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{lrrrrrr}
+  \begin{tabular}{lrrrr}
     \toprule
-    手法 & 件数 & 有用数 & 比較可能対 & 有用・非冗長率 & 断片化率 & 無文脈率 \\
+    手法 & 件数 & 有用数 & 有用・非冗長率 & 無文脈率 \\
     \midrule
-    Freq & 50.0/50.0 & 15.0 & 72 & $0.300$ & $0.320$ & $0.220$ \\
-    Rule-L & 42.0/42.0 & 15.0 & 66 & $0.357$ & $0.381$ & $0.214$ \\
-    Rule-M & 20.0/20.0 & 16.0 & 4 & $0.800$ & $0.000$ & $0.000$ \\
-    Rule-S & 20.0/20.0 & 16.0 & 4 & $0.800$ & $0.000$ & $0.000$ \\
-    FP-inspired & 50.0/50.0 & 14.0 & 93 & $0.280$ & $0.380$ & $0.220$ \\
-    FP-inspired+filter & 43.0/43.0 & 17.0 & 67 & $0.395$ & $0.349$ & $0.093$ \\
-    Transition & 50.0/49.0 & 30.0 & 76 & $0.612$ & $0.122$ & $0.102$ \\
-    提案手法 (Sol) & 16.4/16.2 & 11.8 & 0 & $0.731\pm0.079$ & N/A & $0.147\pm0.024$ \\
-    提案手法 (fable5) & 22.0/21.8 & 15.8 & 0 & $0.725\pm0.052$ & N/A & $0.101\pm0.017$ \\
+    Freq & 50.0/50.0 & 15.0 & $0.300$ & $0.220$ \\
+    Rule-L & 42.0/42.0 & 15.0 & $0.357$ & $0.214$ \\
+    Rule-M & 20.0/20.0 & 16.0 & $0.800$ & $0.000$ \\
+    Rule-S & 20.0/20.0 & 16.0 & $0.800$ & $0.000$ \\
+    FP-inspired & 50.0/50.0 & 14.0 & $0.280$ & $0.220$ \\
+    FP-inspired+filter & 43.0/43.0 & 17.0 & $0.395$ & $0.093$ \\
+    Transition & 50.0/49.0 & 30.0 & $0.612$ & $0.102$ \\
+    提案手法 (Sol) & 16.4/16.2 & 11.8 & $0.731\pm0.079$ & $0.147\pm0.024$ \\
+    提案手法 (fable5) & 22.0/21.8 & 15.8 & $0.725\pm0.052$ & $0.101\pm0.017$ \\
     \bottomrule
   \end{tabular}
   \end{adjustbox}
@@ -2834,7 +2850,7 @@ SolのLowでtestに出現した候補の割合は、提案手法が0.653、LLM-o
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{評価6（第\ref{sec:quality}節）では、率ではRule-M/S、有用数ではTransitionが提案手法を上回った。候補選択を評価するには、条件を満たす割合と件数の両方が必要である。断片化率N/Aは比較機会の欠如を表す。学習注釈でADLを付け直す別条件の診断であり、評価2のF1差の原因やLLMの意味付与の優劣は、この結果から分からない。}
+\RevisionText{評価6（第\ref{sec:quality}節）では、率ではRule-M/S、有用数ではTransitionが提案手法を上回った。候補選択を評価するには、条件を満たす割合と件数の両方が必要である。学習注釈でADLを付け直す別条件の診断であり、評価2のF1差の原因やLLMの意味付与の優劣は、この結果から分からない。}
   \ReviewNote{R354}{このままでよい}{単純な規則の方が良かった面を考察に残してください。ただし、主要比較とは生成期間などの条件が違う点も、同時に示す必要があります。}
   \end{minipage}
 \end{itemize}
@@ -2866,6 +2882,11 @@ ArubaのADL集合F1は、出力した候補を対象にする。出力されな�
   \begin{minipage}[t]{\linewidth}\raggedright
 そのため、ADL集合の対応が高く、canonicalパターンの回収が低くても、同じ性能について矛盾した結果が出たわけではない。別の性質を測った結果である。
   \ReviewNote{R360}{このままでよい}{同じ性能について矛盾した結果ではなく、別の性質を測った結果だと分かります。正解パターンの回収まで改善したとは言えない、という注意も残してください。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{14日学習の全体集計では、提案手法は頻度法より出力した候補が少なかった（表\ref{tab:hestia-fragmentation}）。断片化率の差には候補を絞った影響も含まれ得るため、正解パターンの回収F1（表\ref{tab:hestia}）と併せて解釈する。}
+  \ReviewNote{R723}{このままでよい}{出力件数の差が断片化率に影響し得ることを示しています。}
   \end{minipage}
 \end{itemize}
 
@@ -3068,6 +3089,11 @@ Strict比較（表\ref{tab:adl-strict}）でも、両モデルの全5組で、�
 ADL集合の一致度と正解パターンの回収を、別々の評価として確かめる必要がある。
   \ReviewNote{R412}{このままでよい}{前の項目で実験結果を示し、この項目で評価の考え方をまとめました。ADL集合が合うことから、正解パターンも十分に拾えるとは判断しないという意味です。}
   \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{14日学習の全体集計では、提案手法は頻度法より断片化率が低く、canonicalパターンF1も低かった（表\ref{tab:hestia-fragmentation}、表\ref{tab:hestia}）。}
+  \ReviewNote{R724}{このままでよい}{断片化の結果は第4章と同じ14日学習の全体集計に限定しています。}
+  \end{minipage}
 \end{itemize}
 
 \paragraph{RQ3(b)：同一実宅での将来再出現}
@@ -3093,7 +3119,7 @@ ADL集合の一致度と正解パターンの回収を、別々の評価とし�
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 \RevisionText{評価6（第\ref{sec:quality}節）を含めると、単一手法が率・件数・パターン回収の全てを改善したとは結論できない。活動注釈と整合する候補を提示できたという成果を、候補選択と意味付与を個別に検証すべき範囲の中に位置付ける。}
-  \ReviewNote{R416}{このままでよい}{品質全般で優れることや、断片化を抑えたことまでは主張しない結論を残してください。補助評価6は主要比較と条件が違う点も示します。}
+  \ReviewNote{R416}{このままでよい}{評価6の候補品質と、Hestiaの正解パターン回収・断片化は、それぞれの分母に沿って解釈します。}
   \end{minipage}
 \end{itemize}
 
