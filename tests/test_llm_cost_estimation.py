@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import socket
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -30,6 +31,18 @@ MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 
 
 class LlmCostEstimationTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "1", "BPM_ALLOW_EXTERNAL_TOKEN_COUNT": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in ("connect", "connect_ex", "sendto"):
+            guard = patch.object(socket.socket, name, side_effect=AssertionError("network blocked"))
+            guard.start()
+            self.addCleanup(guard.stop)
+        dns = patch.object(socket, "getaddrinfo", side_effect=AssertionError("network blocked"))
+        dns.start()
+        self.addCleanup(dns.stop)
+
     def test_pricing_calculation_uses_input_and_output_rates(self) -> None:
         breakdown = calculate_cost(
             input_tokens=1_000_000,
@@ -96,7 +109,7 @@ class LlmCostEstimationTests(unittest.TestCase):
         self.assertEqual(client_kwargs["config"].connect_timeout, 60)
         self.assertEqual(
             client_kwargs["config"].retries,
-            {"mode": "standard", "total_max_attempts": 2},
+            {"mode": "standard", "total_max_attempts": 1},
         )
         bedrock_client.count_tokens.assert_has_calls(
             [
@@ -212,6 +225,8 @@ class LlmCostEstimationTests(unittest.TestCase):
             boto3_module = Mock()
             boto3_module.client.return_value = bedrock_client
             env = {
+                "BPM_ALLOW_EXTERNAL_API": "1",
+                "BPM_ALLOW_EXTERNAL_TOKEN_COUNT": "1",
                 "LLM_PROVIDER": "bedrock",
                 "AWS_REGION": "us-east-2",
                 "BEDROCK_MODEL_ID": MODEL_ID,

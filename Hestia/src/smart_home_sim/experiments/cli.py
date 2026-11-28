@@ -198,7 +198,7 @@ def extract_command(
             f"pending repetitions={len(budget['pending_run_ids'])}, "
             f"fresh calls ≤{budget['fresh_mode_calls_upper_bound']} "
             f"(parse attempts ≤{budget['parse_attempts_upper_bound']}; "
-            "backend transport retries may add requests)."
+            "formal attempts use the persistent limit; SDK retries are disabled)."
         )
     if not allow_api:
         typer.echo("Dry run only. To call the model, rerun with --allow-api. No API calls made.")

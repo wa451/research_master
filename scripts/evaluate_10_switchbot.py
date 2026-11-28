@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -32,11 +33,9 @@ from src.behavior_pattern_mining.evaluation.evaluation6_manifest import (  # noq
 from src.behavior_pattern_mining.llm import pattern_extractor  # noqa: E402
 
 
-# A request can time out after prior mode checkpoints have been persisted.  Retry
-# only transport failures here; parsing/validation errors must remain visible.
-# The shared Bedrock client also retries a transient request once.  Limit this
-# outer, checkpoint-aware resume to two attempts so an unresolved mode is not
-# sent more than four times in total.
+# The legacy checkpoint-aware wrapper may retry transport failures once.
+# Formal Bedrock requests use the persistent per-request budget; an unknown
+# delivery status must stop immediately rather than restarting this wrapper.
 EXTRACT_TRANSPORT_MAX_ATTEMPTS = 2
 RETRYABLE_TRANSPORT_ERROR_MARKERS = (
     "bedrock runtimeエンドポイントへ接続できません",
@@ -160,6 +159,9 @@ def resume_extract(
                 hamming_threshold=params["hamming_threshold"],
             )
         except RuntimeError as exc:
+            from src.behavior_pattern_mining.llm.client import BedrockRequestError
+            if os.environ.get("BPM_GENERATION_RELEASE") and isinstance(exc, BedrockRequestError) and exc.delivery == "unknown":
+                raise
             if (
                 not _is_retryable_transport_error(exc)
                 or attempt == EXTRACT_TRANSPORT_MAX_ATTEMPTS

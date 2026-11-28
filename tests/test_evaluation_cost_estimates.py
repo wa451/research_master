@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,6 +34,16 @@ def _write_mode(directory: Path, name: str = "Morning", marker: str = "x") -> No
 
 class EvaluationCostEstimateTests(unittest.TestCase):
     def setUp(self) -> None:
+        env = patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "1", "BPM_ALLOW_EXTERNAL_TOKEN_COUNT": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in ("connect", "connect_ex", "sendto"):
+            guard = patch.object(socket.socket, name, side_effect=AssertionError("network blocked"))
+            guard.start()
+            self.addCleanup(guard.stop)
+        dns = patch.object(socket, "getaddrinfo", side_effect=AssertionError("network blocked"))
+        dns.start()
+        self.addCleanup(dns.stop)
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)
         _write_mode(self.root / "picture/aruba_15_0_154days", marker="eval5")

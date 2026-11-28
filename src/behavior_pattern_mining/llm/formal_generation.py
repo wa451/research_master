@@ -40,21 +40,39 @@ def validate_response(text, expected_band=None):
 
 
 def prepare_call(directory, name, release, expected_request_sha256):
-    """Recover a received response; bound transport attempts across CLI resumes."""
+    """Recover success and enforce the cumulative per-request attempt budget."""
     directory = Path(directory)
     group = name.rsplit("_attempt", 1)[0]
-    responses = sorted((directory / "requests").glob(f"{group}_attempt*_response*.json"))
+    responses = sorted((directory / "requests").glob(f"{group}_attempt*_response.json"))
+    import re
+    indices = []
+    completed = None
     for path in responses:
+        match = re.fullmatch(re.escape(group) + r"_attempt([1-9][0-9]*)_response\.json", path.name)
+        if not match:
+            raise ValueError("unrecognized formal attempt record")
+        indices.append(int(match.group(1)))
         request = read_json(path.with_name(path.name.split("_response", 1)[0] + ".json"))
         if request.get("sha256") != digest(request["payload"]) or request["sha256"] != expected_request_sha256:
             raise ValueError("formal retry/replay request differs from the frozen original request")
         row = read_json(path)
-        if row.get("status") not in {"response_received", "transport_failure"}:
-            raise ValueError("unrecognized formal attempt status")
-        if row.get("status") == "response_received":
-            band = group.rsplit("_", 1)[-1]
-            validate_response(row["raw_response"], band)
-            return row
+        if row.get("formal_release_sha256") != release.get("sha256") or row.get("attempt") != indices[-1]:
+            raise ValueError("formal attempt release or sequence mismatch")
+        status = row.get("status")
+        if status == "response_received":
+            validate_response(row["raw_response"], group.rsplit("_", 1)[-1])
+            if completed is not None:
+                raise ValueError("multiple successful responses for one formal request")
+            completed = row
+            continue
+        if status not in {"service_error", "pre_send_failure"}:
+            raise RuntimeError("formal attempt has unknown delivery status; manual investigation required")
+        if not row.get("retryable", False):
+            raise RuntimeError("formal attempt stopped after a non-retryable error; manual investigation required")
+    if sorted(indices) != list(range(1, len(indices) + 1)):
+        raise ValueError("formal attempt records are not consecutive")
+    if completed is not None:
+        return completed
     limit = release["payload"]["protocol"]["completion"]["application_attempt_limit"]
     if len(responses) >= limit:
         raise RuntimeError("formal transport attempt budget exhausted; no extra request sent")

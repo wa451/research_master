@@ -3,7 +3,7 @@
   "protocol_id": "regeneration_20261030_v1",
   "models": ["us.openai.gpt-5.6-sol", "us.anthropic.claude-fable-5"],
   "runtime": {"provider": "bedrock", "region_name": "us-east-2", "temperature": null, "max_tokens": 8192},
-  "transport": {"read_timeout": 600, "connect_timeout": 60, "retry_mode": "standard", "total_max_attempts": 2},
+  "transport": {"read_timeout": 600, "connect_timeout": 60, "retry_mode": "standard", "total_max_attempts": 1},
   "run_ids": [1, 2, 3, 4, 5],
   "time_bands": ["Morning", "Daytime", "Night", "Midnight"],
   "aruba": {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+from contextvars import ContextVar
 import json
 import math
 import os
@@ -44,9 +45,23 @@ class BedrockInputTokenCount:
 DEFAULT_BEDROCK_READ_TIMEOUT_SECONDS = 600
 DEFAULT_BEDROCK_CONNECT_TIMEOUT_SECONDS = 60
 DEFAULT_BEDROCK_RETRY_MODE = "standard"
-DEFAULT_BEDROCK_MAX_ATTEMPTS = 2
+DEFAULT_BEDROCK_MAX_ATTEMPTS = 1
 SUPPORTED_BEDROCK_RETRY_MODES = {"legacy", "standard", "adaptive"}
-FABLE_DATA_RETENTION_MAX_ATTEMPTS = 3
+
+_recorded_bedrock_call = ContextVar("recorded_bedrock_call", default=False)
+
+
+class BedrockRequestError(RuntimeError):
+    """A single SDK call failed, with conservative delivery classification."""
+
+    def __init__(self, message: str, *, delivery: str, retryable: bool = False, code: str = "", http_status=None, request_id=None):
+        super().__init__(message)
+        self.delivery = delivery
+        self.retryable = retryable
+        self.code = code
+        self.http_status = http_status
+        self.request_id = request_id
+
 
 
 def bedrock_supports_temperature(model_name: str) -> bool:
@@ -80,8 +95,8 @@ def _positive_int_env(name: str, default: int) -> int:
 def bedrock_runtime_client_config() -> Config:
     """Return the shared, bounded Botocore configuration for Bedrock calls.
 
-    ``total_max_attempts`` includes the first request.  The default of two
-    therefore permits one SDK-managed retry, with standard exponential backoff.
+    ``total_max_attempts`` includes the first request; one disables SDK retries.
+    Explicit Config takes precedence over the SDK's AWS retry environment variables.
     """
     read_timeout = _positive_int_env(
         "BEDROCK_READ_TIMEOUT_SECONDS", DEFAULT_BEDROCK_READ_TIMEOUT_SECONDS
@@ -92,7 +107,11 @@ def bedrock_runtime_client_config() -> Config:
     max_attempts = _positive_int_env(
         "BEDROCK_MAX_ATTEMPTS", DEFAULT_BEDROCK_MAX_ATTEMPTS
     )
+    if max_attempts != 1:
+        raise RuntimeError("BEDROCK_MAX_ATTEMPTS must be 1: SDK retries are disabled")
     retry_mode = os.getenv("BEDROCK_RETRY_MODE", DEFAULT_BEDROCK_RETRY_MODE).strip().lower()
+    if retry_mode != DEFAULT_BEDROCK_RETRY_MODE:
+        raise RuntimeError("BEDROCK_RETRY_MODE must be standard")
     if retry_mode not in SUPPORTED_BEDROCK_RETRY_MODES:
         supported = ", ".join(sorted(SUPPORTED_BEDROCK_RETRY_MODES))
         raise RuntimeError(
@@ -519,6 +538,8 @@ def call_gemini(
     """Call Gemini and return text, backend name, usage, and duration."""
     if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
         raise RuntimeError("External API access is disabled; explicit authorization is required")
+    if os.environ.get("BPM_GENERATION_RELEASE"):
+        raise RuntimeError("formal release permits only the configured Bedrock provider")
     try:
         # Prefer the newer SDK if available.
         genai = importlib.import_module("google.genai")
@@ -719,6 +740,9 @@ def count_bedrock_input_tokens(
     Once CountTokens fails, the remaining requests use the conservative fallback
     to avoid repeated unsupported calls for inference-profile model IDs.
     """
+    # Token counting is a separate external API and requires separate opt-in.
+    # Without it, continue with the local conservative estimate.
+    token_count_allowed = os.environ.get("BPM_ALLOW_EXTERNAL_TOKEN_COUNT") == "1"
     # CountTokens is deterministic for an identical model/input pair.  Collapse
     # exact duplicate prompts (typically repeated experimental runs) while still
     # counting every distinct prompt independently.
@@ -737,6 +761,8 @@ def count_bedrock_input_tokens(
         )
 
     try:
+        if not token_count_allowed:
+            raise RuntimeError("external token counting is disabled")
         client = create_bedrock_runtime_client(region_name)
     except Exception as exc:
         total = sum(
@@ -798,7 +824,10 @@ def call_bedrock(
     max_tokens: int,
 ) -> Tuple[str, str, dict, float]:
     """Call Amazon Bedrock Converse and return the shared response tuple."""
+    sending = False
     try:
+        if os.environ.get("BPM_GENERATION_RELEASE") and not _recorded_bedrock_call.get():
+            raise BedrockRequestError("formal Bedrock calls require the persistent attempt recorder", delivery="pre_send")
         client = create_bedrock_runtime_client(region_name)
         messages = build_bedrock_messages(user_message)
         inference_config: dict[str, int | float] = {"maxTokens": max_tokens}
@@ -807,30 +836,35 @@ def call_bedrock(
         # common Converse parameter for models that support it.
         if temperature is not None and bedrock_supports_temperature(model_name):
             inference_config["temperature"] = temperature
-        for attempt in range(1, FABLE_DATA_RETENTION_MAX_ATTEMPTS + 1):
-            start_time = time.monotonic()
-            try:
-                response = client.converse(
-                    modelId=model_name,
-                    messages=messages,
-                    inferenceConfig=inference_config,
-                )
-                duration_sec = time.monotonic() - start_time
-                break
-            except Exception as exc:
-                retention_routing_error = is_fable_data_retention_routing_error(
-                    exc, model_name
-                )
-                # This validation rejection occurs before inference on the
-                # cross-region Fable profile.  It is the sole explicit retry
-                # here; ordinary transport retries belong to Botocore Config.
-                if retention_routing_error and attempt < FABLE_DATA_RETENTION_MAX_ATTEMPTS:
-                    time.sleep(2 ** (attempt - 1))
-                    continue
-                raise
+        start_time = time.monotonic()
+        sending = True
+        response = client.converse(
+            modelId=model_name,
+            messages=messages,
+            inferenceConfig=inference_config,
+        )
+        duration_sec = time.monotonic() - start_time
+    except BedrockRequestError:
+        raise
     except Exception as exc:
-        raise RuntimeError(
-            _bedrock_error_message(exc, model_name=model_name, region_name=region_name)
+        code = _bedrock_error_code(exc)
+        response_info = getattr(exc, "response", None)
+        metadata = response_info.get("ResponseMetadata", {}) if isinstance(response_info, dict) else {}
+        status = metadata.get("HTTPStatusCode")
+        if not sending or type(exc).__name__ in {"NoCredentialsError", "PartialCredentialsError", "ParamValidationError", "NoRegionError"}:
+            delivery = "pre_send"
+        elif isinstance(status, int) and 400 <= status <= 599:
+            delivery = "service_error"
+        else:
+            delivery = "unknown"
+        retryable = delivery == "service_error" and (
+            (status == 400 and is_fable_data_retention_routing_error(exc, model_name))
+            or (status == 429 and code in {"ThrottlingException", "TooManyRequestsException"})
+        )
+        raise BedrockRequestError(
+            _bedrock_error_message(exc, model_name=model_name, region_name=region_name),
+            delivery=delivery, retryable=retryable, code=code,
+            http_status=status, request_id=metadata.get("RequestId"),
         ) from exc
 
     if not isinstance(response, dict):

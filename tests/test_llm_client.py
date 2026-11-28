@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -16,6 +17,18 @@ from src.behavior_pattern_mining.llm.client import (
 
 
 class LlmClientTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in ("connect", "connect_ex", "sendto"):
+            guard = patch.object(socket.socket, name, side_effect=AssertionError("network blocked"))
+            guard.start()
+            self.addCleanup(guard.stop)
+        dns = patch.object(socket, "getaddrinfo", side_effect=AssertionError("network blocked"))
+        dns.start()
+        self.addCleanup(dns.stop)
+
     def test_external_clients_are_blocked_without_explicit_authorization(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "External API access is disabled"):
@@ -29,7 +42,7 @@ class LlmClientTests(unittest.TestCase):
 
         self.assertEqual(config.read_timeout, 600)
         self.assertEqual(config.connect_timeout, 60)
-        self.assertEqual(config.retries, {"mode": "standard", "total_max_attempts": 2})
+        self.assertEqual(config.retries, {"mode": "standard", "total_max_attempts": 1})
 
     def test_bedrock_runtime_client_config_allows_environment_overrides(self) -> None:
         with patch.dict(
@@ -37,8 +50,8 @@ class LlmClientTests(unittest.TestCase):
             {
                 "BEDROCK_READ_TIMEOUT_SECONDS": "720",
                 "BEDROCK_CONNECT_TIMEOUT_SECONDS": "45",
-                "BEDROCK_RETRY_MODE": "adaptive",
-                "BEDROCK_MAX_ATTEMPTS": "3",
+                "BEDROCK_RETRY_MODE": "standard",
+                "BEDROCK_MAX_ATTEMPTS": "1",
             },
             clear=True,
         ):
@@ -46,7 +59,7 @@ class LlmClientTests(unittest.TestCase):
 
         self.assertEqual(config.read_timeout, 720)
         self.assertEqual(config.connect_timeout, 45)
-        self.assertEqual(config.retries, {"mode": "adaptive", "total_max_attempts": 3})
+        self.assertEqual(config.retries, {"mode": "standard", "total_max_attempts": 1})
 
     def test_bedrock_runtime_client_config_rejects_invalid_environment_values(self) -> None:
         for name, value in (
@@ -216,7 +229,7 @@ class LlmClientTests(unittest.TestCase):
         self.assertEqual(client_kwargs["config"].connect_timeout, 60)
         self.assertEqual(
             client_kwargs["config"].retries,
-            {"mode": "standard", "total_max_attempts": 2},
+            {"mode": "standard", "total_max_attempts": 1},
         )
         bedrock_client.converse.assert_called_once_with(
             modelId="test.model-v1:0",
@@ -301,49 +314,21 @@ class LlmClientTests(unittest.TestCase):
         # retries.  The adapter must not multiply it with another retry loop.
         self.assertEqual(bedrock_client.converse.call_count, 1)
 
-    def test_fable_retries_data_retention_routing_rejection(self) -> None:
+    def test_fable_routing_error_is_exposed_for_persistent_retry(self) -> None:
         retention_error = type("ValidationException", (Exception,), {})(
-            "The model returned the following errors: data retention mode "
-            "'default' is not available for this model"
-        )
-        retention_error.response = {
-            "Error": {
-                "Code": "ValidationException",
-                "Message": str(retention_error),
-            }
-        }
+            "data retention mode 'default' is not available for this model")
+        retention_error.response = {"Error": {"Code": "ValidationException", "Message": str(retention_error)},
+                                    "ResponseMetadata": {"HTTPStatusCode": 400}}
         bedrock_client = Mock()
-        bedrock_client.converse.side_effect = [
-            retention_error,
-            {
-                "output": {"message": {"content": [{"text": "ok"}]}},
-                "usage": {},
-            },
-        ]
+        bedrock_client.converse.side_effect = retention_error
         boto3_module = Mock()
         boto3_module.client.return_value = bedrock_client
-        sleep_calls: list[float] = []
-        original_sleep = llm_client.time.sleep
-
-        llm_client.time.sleep = sleep_calls.append
-        try:
-            with patch(
-                "src.behavior_pattern_mining.llm.client.importlib.import_module",
-                return_value=boto3_module,
-            ):
-                text, _, _, _ = call_bedrock(
-                    model_name="us.anthropic.claude-fable-5",
-                    user_message="prompt",
-                    temperature=None,
-                    region_name="us-east-2",
-                    max_tokens=512,
-                )
-        finally:
-            llm_client.time.sleep = original_sleep
-
-        self.assertEqual(text, "ok")
-        self.assertEqual(bedrock_client.converse.call_count, 2)
-        self.assertEqual(sleep_calls, [1])
+        with patch("src.behavior_pattern_mining.llm.client.importlib.import_module", return_value=boto3_module):
+            with self.assertRaises(llm_client.BedrockRequestError) as caught:
+                call_bedrock(model_name="us.anthropic.claude-fable-5", user_message="prompt",
+                             temperature=None, region_name="us-east-2", max_tokens=512)
+        self.assertTrue(caught.exception.retryable)
+        self.assertEqual(bedrock_client.converse.call_count, 1)
 
     def test_non_fable_data_retention_rejection_is_not_retried(self) -> None:
         retention_error = type("ValidationException", (Exception,), {})(

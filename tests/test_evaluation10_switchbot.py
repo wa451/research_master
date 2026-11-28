@@ -466,6 +466,21 @@ class Evaluation10SwitchBotTests(unittest.TestCase):
             self.assertEqual(completed[1].read_text(encoding="utf-8"), "completed run 2")
             sleep.assert_called_once_with(2)
 
+    def test_formal_unknown_delivery_does_not_restart_extraction(self):
+        from src.behavior_pattern_mining.llm.client import BedrockRequestError
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "output"
+            self.prepare_snapshot(self.make_snapshot(root), output)
+            error = BedrockRequestError("read timeout", delivery="unknown")
+            with patch.dict("os.environ", {"BPM_GENERATION_RELEASE": "fixture"}), \
+                 patch("scripts.evaluate_10_switchbot.pattern_extractor.main", side_effect=error) as extractor, \
+                 patch("scripts.evaluate_10_switchbot.time.sleep") as sleep:
+                with self.assertRaises(BedrockRequestError):
+                    resume_extract(output_dir=output, results_dir=root / "results", runs=1)
+                self.assertEqual(extractor.call_count, 1)
+                sleep.assert_not_called()
+
     def test_llm_run_summary_uses_mean_and_sample_sd(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

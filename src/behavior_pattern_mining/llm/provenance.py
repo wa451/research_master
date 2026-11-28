@@ -140,33 +140,21 @@ def recorded_call(config, prompt, directory, name, call):
     from src.behavior_pattern_mining.llm.formal_generation import prepare_call, validate_response
     formal_release = active_release(config)
     if formal_release:
+        from src.behavior_pattern_mining.llm.client import BedrockRequestError, _recorded_bedrock_call
+        import time
         requests = Path(directory) / "requests"
         requests.mkdir(parents=True, exist_ok=True)
         group = name.rsplit("_attempt", 1)[0]
-        with (requests / f"{group}.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            pending = requests / f"{group}.pending"
-            if pending.exists():
-                raise RuntimeError("formal request has unknown delivery status; manual investigation required")
-            prior = prepare_call(directory, name, formal_release, digest(request_payload(config, prompt)))
-            if prior is not None:
-                return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
-            target = requests / f"{name}_response.json"
-            if target.exists():
-                raise RuntimeError("formal attempt already recorded; use the next attempt identifier")
-            save_request(directory, name, config, prompt)
-            with pending.open("x", encoding="utf-8") as stream:
-                json.dump({"request": name}, stream)
-                stream.flush()
-                os.fsync(stream.fileno())
-            directory_fd = os.open(requests, os.O_RDONLY)
+        request_sha = digest(request_payload(config, prompt))
+
+        def sync_directory():
+            descriptor = os.open(requests, os.O_RDONLY)
             try:
-                os.fsync(directory_fd)
+                os.fsync(descriptor)
             finally:
-                os.close(directory_fd)
-            text, backend, usage, duration = call(config, prompt)
-            payload = {"status": "response_received", "raw_response": text,
-                       "backend": backend, "usage": usage, "duration_sec": duration}
+                os.close(descriptor)
+
+        def persist_response(target, payload):
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=requests, delete=False) as stream:
                 json.dump(payload, stream, ensure_ascii=False, indent=2)
                 stream.write("\n")
@@ -174,14 +162,76 @@ def recorded_call(config, prompt, directory, name, call):
                 os.fsync(stream.fileno())
                 temporary = Path(stream.name)
             os.replace(temporary, target)
-            directory_fd = os.open(requests, os.O_RDONLY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-            pending.unlink()
-            validate_response(text, group.rsplit("_", 1)[-1])
-            return text, backend, usage, duration
+            sync_directory()
+
+        with (requests / f"{group}.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            pending = requests / f"{group}.pending"
+            if pending.exists():
+                pending_info = json.loads(pending.read_text(encoding="utf-8"))
+                pending_name = pending_info.get("request", "")
+                response_path = requests / f"{pending_name}_response.json"
+                if (not pending_name.startswith(group + "_attempt") or
+                        pending_info.get("request_sha256") != request_sha or
+                        pending_info.get("formal_release_sha256") != formal_release.get("sha256") or not response_path.is_file()):
+                    raise RuntimeError("formal request has unknown delivery status; manual investigation required")
+                saved = json.loads(response_path.read_text(encoding="utf-8"))
+                if saved.get("status") not in {"response_received", "service_error", "pre_send_failure"}:
+                    raise RuntimeError("formal response is incomplete; manual investigation required")
+                # A durable response supersedes pending; malformed records still fail closed.
+                request = json.loads((requests / f"{pending_name}.json").read_text(encoding="utf-8"))
+                if request.get("sha256") != request_sha or digest(request.get("payload")) != request_sha:
+                    raise ValueError("pending request does not match the frozen request")
+                if saved.get("status") == "response_received":
+                    validate_response(saved["raw_response"], group.rsplit("_", 1)[-1])
+                pending.unlink()
+                sync_directory()
+            while True:
+                prior = prepare_call(directory, name, formal_release, request_sha)
+                if prior is not None:
+                    return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
+                attempt = len(list(requests.glob(f"{group}_attempt*_response.json"))) + 1
+                attempt_name = f"{group}_attempt{attempt}"
+                target = requests / f"{attempt_name}_response.json"
+                save_request(directory, attempt_name, config, prompt)
+                with (requests / f"{attempt_name}.json").open("rb") as request_file:
+                    os.fsync(request_file.fileno())
+                with pending.open("x", encoding="utf-8") as stream:
+                    json.dump({"request": attempt_name, "request_sha256": request_sha,
+                               "formal_release_sha256": formal_release.get("sha256")}, stream)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                sync_directory()
+                token = _recorded_bedrock_call.set(True)
+                try:
+                    try:
+                        text, backend, usage, duration = call(config, prompt)
+                    finally:
+                        _recorded_bedrock_call.reset(token)
+                except BedrockRequestError as exc:
+                    if exc.delivery == "unknown":
+                        raise
+                    payload = {"status": "pre_send_failure" if exc.delivery == "pre_send" else "service_error",
+                               "delivery": exc.delivery, "code": exc.code, "http_status": exc.http_status,
+                               "processing_status": "not_processed" if exc.delivery == "pre_send" or exc.retryable else "unknown",
+                               "request_id": exc.request_id, "attempt": attempt,
+                               "formal_release_sha256": formal_release.get("sha256"),
+                               "retryable": exc.retryable, "error": str(exc), "usage": None}
+                    persist_response(target, payload)
+                    pending.unlink()
+                    sync_directory()
+                    if exc.retryable:
+                        time.sleep(2 ** (attempt - 1))
+                        continue
+                    raise
+                payload = {"status": "response_received", "raw_response": text,
+                           "backend": backend, "usage": usage, "duration_sec": duration,
+                           "attempt": attempt, "formal_release_sha256": formal_release.get("sha256")}
+                persist_response(target, payload)
+                pending.unlink()
+                sync_directory()
+                validate_response(text, group.rsplit("_", 1)[-1])
+                return text, backend, usage, duration
     save_request(directory, name, config, prompt)
     path = Path(directory) / "requests" / f"{name}_response.json"
     index = 1

@@ -1,0 +1,19 @@
+# Bedrock送信試行の管理
+
+対象は正式releaseのBedrock Converse生成。実API接続は正式なパターン生成の明示指示まで禁止し、既定の`BPM_ALLOW_EXTERNAL_API`無効を維持する。CountTokensも外部APIであり、別の明示的な許可と`BPM_ALLOW_EXTERNAL_TOKEN_COUNT=1`がない場合はローカル概算を使う。Geminiの旧互換経路や正式releaseを指定しない旧実験の再現を、正式Bedrockの送信台帳と混同しない。
+
+| 層・状態 | 扱い |
+| --- | --- |
+| Botocore / HTTP | `Config(retries={mode: standard, total_max_attempts: 1})`。1は初回を含むためSDK再送0回。`AWS_MAX_ATTEMPTS`・`AWS_RETRY_MODE`より明示Configが優先。独自の`BEDROCK_MAX_ATTEMPTS`は1以外、`BEDROCK_RETRY_MODE`はstandard以外を拒否する。 |
+| 要求単位 | 同じモデル・prompt・run・時間帯・生成契約の初回を含め最大2試行。`requests/`に試行番号、request、release、結果を保持し、再起動後も消費済み分を数える。 |
+| 明示的な拒否 | HTTP 429のThrottling/TooManyRequestsと、Fableの所定のdata-retention routingに関するHTTP 400 ValidationExceptionのみ、拒否の記録後に残予算で同一要求を再送する。Sol・Fableに共通の上限を適用する。その他の明示エラーは記録して停止する。 |
+| 送信前の失敗 | 認証情報の不足、ローカル引数検証、API既定無効などは`pre_send_failure`として残し自動再送しない。試行枠は保守的に消費するため、送信回数0でも記録が1件になる場合がある。 |
+| 状態不明 | 応答待ちtimeout・切断・異常終了や、応答取得後に保存できなかった場合はpendingを保持し停止する。送信済みか不明な要求は自動再送しない。 |
+| 保存済み正常応答 | 原子的に保存された応答を再検証して再利用。保存後pending消去前に停止した場合も、対応する完全な応答と要求を照合してからpendingを解消する。壊れた応答は停止する。 |
+| 並行実行 | 要求ごとのプロセス間lockでpending確認、予算確認、送信、記録を直列化し、正常応答を重複送信しない。 |
+
+手動調査時はpending・request・応答ファイルとAWS側で確認できる記録を保存する。pendingの削除、履歴の書換え、別releaseを使った再送によって予算をリセットする操作は実装していない。送信状態が確定できない場合は未解決のまま停止し、追加送信の要否と課金上限を別途明示的に決定する。
+
+ローカルで確認した依存はboto3 1.43.98、botocore 1.43.98、urllib3 2.6.3。SDK実装はurllib3側も`Retry(False)`を指定する。Botocoreの実際の再試行処理を通し、HTTP送信層だけをモックしたテストで送信回数と永続記録を照合した。実API・実サービスの処理回数や課金額は未検証で、ネットワークやAWS内部における重複処理・課金の完全な防止は保証できない。AWS側の確認可能な請求・リクエスト記録と照合する必要がある。
+
+送信経路は、提案手法・評価9/10が`pattern_extractor → recorded_call → call_llm → call_bedrock`、Full直接入力とStrictがそれぞれ同じ`recorded_call`へ合流する。評価10にはcheckpoint再開用の外側ループがあるが、正式モードの状態不明エラーは即停止する。形式違反は既存どおり終端失敗であり、Fableだけに有利な修復や再生成を追加しない。`scripts/test_llm_pattern_response.py`の旧互換の直接呼出しは正式releaseではrecorder外のため拒否し、release未指定でもAPI既定無効である。CountTokensは推論とは別のAPIである。Geminiの旧互換SDK内の再試行は正式Bedrockの対象外で、今回の作業では実行していない。
