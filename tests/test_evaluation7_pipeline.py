@@ -1,0 +1,229 @@
+"""Offline integration from synthetic sensors through formal Evaluation 10 preparation."""
+from __future__ import annotations
+
+import csv
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from src.behavior_pattern_mining.generation_release import source_paths
+
+
+def run_worker(root):
+    from datetime import datetime, timedelta
+    from experiment_config import current_model_results_root, current_model_output_root
+    from scripts import evaluate_7_parameter_sensitivity_adl_interpretation as eval7
+    from scripts import evaluate_10_switchbot as eval10
+    from scripts.prepare_aruba_offline import fixed_table_series
+    from src.behavior_pattern_mining.evaluation.adl import write_state_series_csv
+    from src.behavior_pattern_mining.generation_release import freeze, check_release
+    from src.behavior_pattern_mining.llm import pattern_extractor
+    from src.behavior_pattern_mining.llm.provenance import generation_contract, ensure_generation_contract
+    from src.behavior_pattern_mining.visualization.state_transition_visualizer import StateTransitionVisualizer
+
+    root = Path(root)
+    protocol_path = root / "configs/test_protocol.json"
+    release_path = root / "test_release.json"
+    release = freeze(root, protocol_path, release_path)
+    assert check_release(release_path, root) == release
+    os.environ.update(BPM_GENERATION_RELEASE=str(release_path), LLM_PROVIDER="bedrock",
+                      BEDROCK_MODEL_ID="us.openai.gpt-5.6-sol", AWS_REGION="us-east-2")
+    os.environ.pop("BPM_ALLOW_EXTERNAL_API", None)
+
+    synthetic = root / "synthetic"
+    synthetic.mkdir()
+    train_csv = synthetic / "train.csv"
+    raw_log = synthetic / "events.txt"
+    start = datetime(2020, 1, 1)
+    with train_csv.open("w", newline="", encoding="utf-8") as csv_file, raw_log.open("w", encoding="utf-8") as raw:
+        writer = csv.writer(csv_file)
+        for day in range(220):
+            date = (start + timedelta(days=day)).strftime("%Y-%m-%d")
+            for hour, value in (("07:00:00", "ON"), ("08:00:00", "OFF")):
+                raw.write(f"{date} {hour} M1 {value}\n")
+                if day < 14:
+                    writer.writerow((date, hour, "M1", value))
+    sensor_map = synthetic / "sensor_map.json"
+    sensor_map.write_text(json.dumps({"M1": "M1"}))
+    truth = synthetic / "truth.csv"
+    truth.write_text("start_time,end_time,raw_label,adl_category\n2020-01-01 00:00:00,2020-08-08 00:00:00,Meal_Preparation,Meal\n")
+
+    visualizer = StateTransitionVisualizer(n_representative_states=2, hamming_threshold=0,
+                                          data_duration_days=14, smoothing_window_sec=0)
+    events = visualizer.load_data(str(train_csv))
+    visualizer.create_state_vectors(events)
+    visualizer.extract_representative_states()
+    visualizer.map_to_representative_states()
+    visualizer.compute_transition_matrix()
+    visualizer.compute_transition_matrix_by_modes()
+    namespace = "offline_integration"
+    condition = "aruba_individual_2_0_14days"
+    network_dir = current_model_output_root() / namespace / "inputs" / condition
+    network_dir.mkdir(parents=True)
+    table = network_dir / "states.txt"
+    visualizer.save_state_table(str(table))
+    for band in ("Morning", "Daytime", "Night", "Midnight"):
+        visualizer.export_mode_to_json(band, str(network_dir / f"state_transition_{band}.json"))
+    state_path = current_model_output_root() / namespace / f"6_adl_evaluation_{condition}" / "state_series.csv"
+    intervals = fixed_table_series(raw_log, table, sensor_map, 0, 0, {})
+    write_state_series_csv(intervals, state_path)
+    training_end = start + timedelta(days=14)
+    expected_intervals = [(item.start, item.end, visualizer._state_to_label(item.state))
+                          for item in visualizer._state_intervals()]
+    prepared_intervals = [(item.start_time, min(item.end_time, training_end), item.state_id)
+                          for item in intervals if item.start_time < training_end]
+    assert prepared_intervals == expected_intervals
+
+    patterns_dir = current_model_results_root() / namespace / condition
+    prompts = []
+    runtime_configs = []
+    morning_response = json.dumps([{"パターン名": "朝の活動", "ADL系列ラベル": ["Meal"],
+                                    "解釈の根拠": "人工データのテスト", "遷移のパターン": ["状態1", "状態2"]}], ensure_ascii=False)
+    def fake_llm(config, message):
+        prompts.append(message)
+        runtime_configs.append(config)
+        return (morning_response if len(prompts) == 1 else "[]"), "mock", {"prompt_tokens": 1, "response_tokens": 1, "total_tokens": 2}, 0.01
+
+    with patch.object(pattern_extractor, "call_llm", side_effect=fake_llm):
+        pattern_extractor.main(days=14, input_modes_dir=network_dir, output_dir=patterns_dir,
+                               runs=1, n_states=2, hamming_threshold=0,
+                               dataset_name="aruba_individual",
+                               expected_model_id="us.openai.gpt-5.6-sol")
+    contract = json.loads((patterns_dir / "generation_contract.json").read_text())
+    expected_prompts = [pattern_extractor.build_mode_user_message(network_dir / f"state_transition_{band}.json")
+                        for band in ("Morning", "Daytime", "Night", "Midnight")]
+    assert prompts == expected_prompts
+    assert list(contract["payload"]["requests"].values()) == expected_prompts
+    assert contract["payload"]["formal_release_sha256"] == release["sha256"]
+    morning_path = network_dir / "state_transition_Morning.json"
+    original_network = morning_path.read_text()
+    changed_network = json.loads(original_network)
+    changed_network["nodes"][0]["avg_duration_minutes_per_day"] += 1
+    morning_path.write_text(json.dumps(changed_network, ensure_ascii=False))
+    changed_messages = {path.name: pattern_extractor.build_mode_user_message(path)
+                        for path in pattern_extractor.find_mode_json_files(network_dir)}
+    changed_contract = generation_contract(runtime_configs[0], changed_messages, contract["payload"]["context"])
+    try:
+        ensure_generation_contract(patterns_dir, changed_contract)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("changed STN was accepted by the generation contract")
+    morning_path.write_text(original_network)
+    for band, expected_prompt in zip(("Morning", "Daytime", "Night", "Midnight"), expected_prompts):
+        raw = patterns_dir / "llm_mode_records_run1" / f"state_transition_{band}_raw.txt"
+        assert raw.read_text() == (morning_response if band == "Morning" else "[]")
+        metrics = json.loads((raw.parent / f"state_transition_{band}_metrics.json").read_text())
+        assert metrics["run"] == 1 and metrics["model"] == "us.openai.gpt-5.6-sol"
+        request = json.loads((patterns_dir / "requests" / f"run1_state_transition_{band}_attempt1.json").read_text())
+        assert request["payload"]["messages"][0]["content"] == expected_prompt
+
+    evaluation_dir = current_model_results_root() / namespace / "evaluation7"
+    pattern_template = str(current_model_results_root() / namespace / "aruba_individual_{n_states}_{hamming_threshold}_{days}days" / "llm_sequences_modes_{n_states}_{hamming_threshold}_{days}days_{run}.json")
+    state_template = str(current_model_output_root() / namespace / "6_adl_evaluation_aruba_individual_{n_states}_{hamming_threshold}_{days}days" / "state_series.csv")
+    args = ["evaluation7", "--dataset", "aruba", "--sensor-representation", "individual",
+            "--n-states-list", "2", "--hamming-thresholds", "0", "--runs", "1",
+            "--artifact-namespace", namespace, "--patterns-template", pattern_template,
+            "--state-series-template", state_template, "--output-dir", str(evaluation_dir),
+            "--adl-intervals", str(truth), "--labeled-casas", str(synthetic / "missing.txt")]
+    with patch.object(sys, "argv", args):
+        eval7.main()
+    with (evaluation_dir / "evaluation7_condition_summary_by_run.csv").open(encoding="utf-8", newline="") as stream:
+        score = next(csv.DictReader(stream))
+    assert int(score["num_patterns"]) == 1
+    assert int(score["num_pattern_occurrences"]) > 0
+    manifest = evaluation_dir / "evaluation7_best_condition_manifest.json"
+    selected = json.loads(manifest.read_text())
+    assert (selected["n_states"], selected["hamming_threshold"]) == (2, 0)
+    assert (evaluation_dir / "evaluation7_completion.json").is_file()
+    snapshot = synthetic / "2026-09-01_2026-09-05"
+    snapshot.mkdir()
+    home_rows = []
+    for day in range(1, 5):
+        date = f"2026-09-{day:02d}"
+        home_rows.extend([[date, "08:00:00.000000", "M001", "ON"],
+                          [date, "08:10:00.000000", "D001", "OPEN"],
+                          [date, "08:20:00.000000", "M001", "OFF"],
+                          [date, "08:30:00.000000", "D001", "CLOSE"]])
+    with (snapshot / "events.csv").open("w", encoding="utf-8", newline="") as stream:
+        csv.writer(stream).writerows(home_rows)
+    (snapshot / "manifest.json").write_text(json.dumps({
+        "schema_version": 1, "format": "casas_csv", "columns": ["date", "time", "sensor", "value"],
+        "header": False, "timezone": "Asia/Tokyo",
+        "source": {"system": "switchbot_logger", "firestore_project_id": "fixture",
+                   "raw_collection": "raw_events", "control_collection": "control_events",
+                   "start": "2026-09-01T00:00:00+09:00", "end_exclusive": "2026-09-05T00:00:00+09:00"},
+        "conversion_report": {"output_events": len(home_rows), "duplicate_events_removed": 0}}))
+    home_output = synthetic / "home_output"
+    assert eval10.main(["--snapshot", str(snapshot), "--stage", "prepare",
+                        "--eval7-best-condition-manifest", str(manifest),
+                        "--output-dir", str(home_output)]) == 0
+    preparation = json.loads((home_output / "preparation.json").read_text())
+    assert (preparation["parameters"]["n_states"], preparation["parameters"]["hamming_threshold"]) == (2, 0)
+    print("OFFLINE_INTEGRATION_PASSED", flush=True)
+
+
+class OfflinePipelineIntegrationTests(unittest.TestCase):
+    def test_synthetic_sensor_to_evaluation10(self):
+        source_root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="evaluation7-offline-") as temp:
+            sandbox = Path(temp)
+            repo = sandbox / "repo"
+            repo.mkdir()
+            for name in source_paths(source_root):
+                source = source_root / name
+                target = repo / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
+            protocol = json.loads((repo / "configs/regeneration_protocol_20261030.json").read_text())
+            protocol["protocol_id"] = "offline_integration"
+            protocol["run_ids"] = [1]
+            protocol["aruba"]["n_states"] = [2]
+            protocol["aruba"]["hamming_thresholds"] = [0]
+            (repo / "configs/test_protocol.json").write_text(json.dumps(protocol))
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=Fixture", "-c",
+                            "user.email=fixture@example.invalid", "commit", "-qm", "fixture"], check=True)
+            net_guard = sandbox / "guard"
+            net_guard.mkdir()
+            (net_guard / "sitecustomize.py").write_text(
+                "import socket\n"
+                "_connect = socket.socket.connect\n"
+                "_connect_ex = socket.socket.connect_ex\n"
+                "_sendto = socket.socket.sendto\n"
+                "def blocked(self, address):\n"
+                " if self.family in (socket.AF_INET, socket.AF_INET6): raise RuntimeError('external network blocked')\n"
+                " return _connect(self, address)\n"
+                "def blocked_ex(self, address):\n"
+                " if self.family in (socket.AF_INET, socket.AF_INET6): raise RuntimeError('external network blocked')\n"
+                " return _connect_ex(self, address)\n"
+                "def blocked_sendto(self, *args):\n"
+                " if self.family in (socket.AF_INET, socket.AF_INET6): raise RuntimeError('external network blocked')\n"
+                " return _sendto(self, *args)\n"
+                "socket.socket.connect = blocked\n"
+                "socket.socket.connect_ex = blocked_ex\n"
+                "socket.socket.sendto = blocked_sendto\n"
+            )
+            env = os.environ.copy()
+            env.update(PYTHONPATH=os.pathsep.join((str(net_guard), str(repo), str(repo / "tests"))),
+                       PYTHONDONTWRITEBYTECODE="1", AWS_EC2_METADATA_DISABLED="true")
+            for name in ("BPM_ALLOW_EXTERNAL_API", "BPM_GENERATION_RELEASE", "AWS_DEFAULT_REGION",
+                         "BEDROCK_MAX_TOKENS", "BEDROCK_MAX_ATTEMPTS"):
+                env.pop(name, None)
+            command = [sys.executable, "-c",
+                       "from test_evaluation7_pipeline import run_worker; import sys; run_worker(sys.argv[1])",
+                       str(repo)]
+            result = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout[-6000:] + "\n" + result.stderr[-6000:])
+            self.assertIn("OFFLINE_INTEGRATION_PASSED", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
