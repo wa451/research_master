@@ -214,13 +214,14 @@ class Evaluation10SwitchBotTests(unittest.TestCase):
             root = Path(directory)
             snapshot = self.make_snapshot(root)
             output = root / "untouched"
+            manifest = self.make_eval7_manifest(root)
             self.assertEqual(
-                main(["--snapshot", str(snapshot), "--output-dir", str(output), "--dry-run"]),
+                main(["--snapshot", str(snapshot), "--output-dir", str(output), "--eval7-best-condition-manifest", str(manifest), "--dry-run"]),
                 0,
             )
             self.assertFalse(output.exists())
             self.assertEqual(
-                main(["--snapshot", str(snapshot), "--stage", "extract"]),
+                main(["--snapshot", str(snapshot), "--eval7-best-condition-manifest", str(manifest), "--stage", "extract"]),
                 2,
             )
 
@@ -339,6 +340,21 @@ class Evaluation10SwitchBotTests(unittest.TestCase):
                 ]),
                 2,
             )
+
+    def test_formal_cli_rejects_old_selection_before_preparation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = self.make_eval7_manifest(root)
+            release = {"sha256": "new-release", "payload": {"protocol": {"protocol_id": "new", "aruba": {"selection_metric": "mean_multilabel_f1"}}}}
+            with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                 patch("scripts.evaluate_10_switchbot.prepare") as prepare:
+                result = main([
+                    "--snapshot", str(root),
+                    "--eval7-best-condition-manifest", str(manifest),
+                    "--stage", "prepare",
+                ])
+            self.assertEqual(result, 2)
+            prepare.assert_not_called()
 
     def test_frequency_patterns_keep_time_band_as_candidate_identity(self):
         patterns = build_frequency_patterns(

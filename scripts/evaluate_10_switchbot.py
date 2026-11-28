@@ -192,6 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     eval7_manifest = _resolve(args.eval7_best_condition_manifest)
     try:
+        from src.behavior_pattern_mining.generation_release import active_release
+        from src.behavior_pattern_mining.llm.formal_generation import validate_selection_manifest
+
+        release = active_release()
+        if release:
+            validate_selection_manifest(eval7_manifest, release)
         condition = load_evaluation7_best_condition_manifest(eval7_manifest)
     except (FileNotFoundError, ValueError) as exc:
         print(f"invalid Evaluation 7 best-condition manifest: {exc}", file=sys.stderr)
