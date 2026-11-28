@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from src.behavior_pattern_mining.generation_release import digest, read_json, validate_run_grid
@@ -15,12 +16,45 @@ class IncompleteGenerationResponse(InvalidGenerationResponse):
     """A provider reports that generation stopped at its output limit."""
 
 
+def mechanical_format(text):
+    """Remove only surrounding whitespace and a single whole-response code fence."""
+    if not isinstance(text, str):
+        raise InvalidGenerationResponse("response text is not a string")
+    processed = text.strip()
+    operations = ["trim_outer_whitespace"] if processed != text else []
+    fence = re.fullmatch(r"```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```", processed, re.IGNORECASE)
+    if fence:
+        inner = fence.group(1)
+        processed = inner.strip()
+        operations.append("remove_outer_markdown_fence")
+        if processed != inner:
+            operations.append("trim_inner_outer_whitespace")
+    return processed, operations
+
+
+def process_formal_response(text, expected_band=None, stop_reason=None, allowed_state_ids=None, require_stop_reason=False):
+    processed, operations = mechanical_format(text)
+    if require_stop_reason and stop_reason is None:
+        raise InvalidGenerationResponse("provider stop reason is missing")
+    if stop_reason is not None and stop_reason not in {"end_turn", "max_tokens"}:
+        raise InvalidGenerationResponse(f"provider stop reason is not a confirmed normal completion: {stop_reason}")
+    validate_response(processed, expected_band, stop_reason, allowed_state_ids)
+    return processed, operations
+
+
 def validate_response(text, expected_band=None, stop_reason=None, allowed_state_ids=None):
     from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
     if stop_reason == "max_tokens":
         raise IncompleteGenerationResponse("output token limit reached; raw response retained, generation is incomplete")
     try:
-        raw = json.loads(text)
+        def unique_pairs(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError(f"duplicate JSON key: {key}")
+                result[key] = value
+            return result
+        raw = json.loads(text, object_pairs_hook=unique_pairs)
         if not isinstance(raw, list):
             raise ValueError("expected a JSON array")
         records, audit = parse_pattern_records_with_audit(text)
@@ -70,8 +104,14 @@ def prepare_call(directory, name, release, expected_request_sha256, allowed_stat
             raise ValueError("formal attempt release or sequence mismatch")
         status = row.get("status")
         if status == "response_received":
-            validate_response(row["raw_response"], group.rsplit("_", 1)[-1],
-                              (row.get("usage") or {}).get("stop_reason"), allowed_state_ids)
+            processed, operations = process_formal_response(row["raw_response"], group.rsplit("_", 1)[-1],
+                              (row.get("usage") or {}).get("stop_reason"), allowed_state_ids,
+                              require_stop_reason=row.get("backend") == "aws-bedrock-converse")
+            if "processed_response" in row and (row["processed_response"] != processed or
+                    row.get("format_processing", {}).get("operations") != operations or
+                    row.get("format_processing", {}).get("status") != "accepted"):
+                raise ValueError("saved response processing record does not match raw response")
+            row = {**row, "processed_response": processed}
             if completed is not None:
                 raise ValueError("multiple successful responses for one formal request")
             completed = row

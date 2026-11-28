@@ -274,6 +274,23 @@ class GenerationProvenanceTests(unittest.TestCase):
                     self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][band])
                 self.assertEqual(json.loads((output / "run_1.json").read_text()), [])
 
+    def test_formal_strict_unknown_delivery_stops_before_next_band(self):
+        bands = ("Morning", "Daytime", "Night", "Midnight")
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
+                   "time_bands": list(bands), "completion": {"application_attempt_limit": 2}}}}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+             patch.object(strict, "call_llm", side_effect=RuntimeError("unknown delivery")) as call:
+            output = Path(directory) / "fixture" / "strict"
+            with self.assertRaisesRegex(RuntimeError, "unknown delivery"):
+                strict._generate_method(method="proposed", inputs={band: "input" for band in bands},
+                    prompt_template="{STATE_TABLE} {TIME_BAND} {REPRESENTATION_DATA}",
+                    state_table_text="状態\tA\n状態1\t0\n状態2\t1", method_dir=output,
+                    provenance={}, llm_config=self.config, run_id=1)
+            self.assertEqual(call.call_count, 1)
+            self.assertTrue((output / "requests/run1_Morning.pending").exists())
+            self.assertFalse((output / "run_1.json").exists())
+
     def test_strict_does_not_accept_silently_filtered_partial_response(self):
         records, audit = parse_pattern_records_with_audit(
             json.dumps(

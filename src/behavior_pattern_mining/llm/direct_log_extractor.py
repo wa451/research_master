@@ -956,6 +956,8 @@ def main(
                         except InvalidGenerationResponse:
                             raise
                         except Exception as exc:
+                            if formal_release:
+                                raise
                             attempt += 1
                             print(
                                 f"Run {run_idx} {time_period} failed "

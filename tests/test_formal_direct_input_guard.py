@@ -115,6 +115,21 @@ class FormalDirectInputGuardTests(unittest.TestCase):
         saved = json.loads(responses[0].read_text())
         self.assertEqual(saved["raw_response"], invalid)
         self.assertIn("状態999", saved["validation_error"])
+        self.assertEqual(saved["failure_class"], "unknown_state_id")
+        self.assertEqual(saved["format_processing"]["status"], "rejected")
+        self.assertEqual(saved["generation_identity"]["run"], 1)
+        self.assertEqual(saved["generation_identity"]["time_band"], "Morning")
+        self.assertEqual(saved["generation_identity"]["method"], "llm_only")
+        self.assertTrue(saved["generation_identity"]["generation_contract_sha256"])
+        self.assertFalse((self.args["output_dir"] / "1.json").exists())
+
+    def test_unknown_delivery_stops_without_advancing_or_resending(self):
+        with patch.object(direct, "call_llm", side_effect=RuntimeError("delivery unknown")) as call:
+            with self.assertRaisesRegex(RuntimeError, "delivery unknown"):
+                direct.main(**self.args)
+            self.assertEqual(call.call_count, 1)
+        pending = list((self.args["output_dir"] / "requests").glob("*.pending"))
+        self.assertEqual(len(pending), 1)
         self.assertFalse((self.args["output_dir"] / "1.json").exists())
 
     def test_strict_checks_selected_inputs_before_building_prompts(self):

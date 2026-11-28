@@ -137,7 +137,7 @@ def save_request(directory, name, config, prompt):
 def recorded_call(config, prompt, directory, name, call):
     """Preserve returned usage/raw response per application attempt, including failures."""
     from src.behavior_pattern_mining.generation_release import active_release
-    from src.behavior_pattern_mining.llm.formal_generation import prepare_call, validate_response
+    from src.behavior_pattern_mining.llm.formal_generation import prepare_call, process_formal_response, mechanical_format
     formal_release = active_release(config)
     if formal_release:
         from src.behavior_pattern_mining.llm.client import BedrockRequestError, _recorded_bedrock_call
@@ -148,6 +148,7 @@ def recorded_call(config, prompt, directory, name, call):
         request_sha = digest(request_payload(config, prompt))
         contract_path = Path(directory) / "generation_contract.json"
         allowed_state_ids = None
+        contract = None
         if contract_path.exists():
             contract = json.loads(contract_path.read_text(encoding="utf-8"))
             if contract.get("sha256") != digest(contract.get("payload")):
@@ -194,14 +195,15 @@ def recorded_call(config, prompt, directory, name, call):
                 if request.get("sha256") != request_sha or digest(request.get("payload")) != request_sha:
                     raise ValueError("pending request does not match the frozen request")
                 if saved.get("status") == "response_received":
-                    validate_response(saved["raw_response"], group.rsplit("_", 1)[-1],
-                                      (saved.get("usage") or {}).get("stop_reason"), allowed_state_ids)
+                    process_formal_response(saved["raw_response"], group.rsplit("_", 1)[-1],
+                        (saved.get("usage") or {}).get("stop_reason"), allowed_state_ids,
+                        require_stop_reason=saved.get("backend") == "aws-bedrock-converse")
                 pending.unlink()
                 sync_directory()
             while True:
                 prior = prepare_call(directory, name, formal_release, request_sha, allowed_state_ids)
                 if prior is not None:
-                    return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
+                    return prior["processed_response"], prior["backend"], prior["usage"], prior["duration_sec"]
                 attempt = len(list(requests.glob(f"{group}_attempt*_response.json"))) + 1
                 attempt_name = f"{group}_attempt{attempt}"
                 target = requests / f"{attempt_name}_response.json"
@@ -239,18 +241,46 @@ def recorded_call(config, prompt, directory, name, call):
                 payload = {"status": "response_received", "raw_response": text,
                            "backend": backend, "usage": usage, "duration_sec": duration,
                            "attempt": attempt, "formal_release_sha256": formal_release.get("sha256")}
+                import re
+                match = re.match(r"run_?(\d+)", group)
+                context = contract["payload"].get("context", {}) if contract else {}
+                payload["generation_identity"] = {"model_id": getattr(config, "model_name", None),
+                    "run": int(match.group(1)) if match else None,
+                    "time_band": group.rsplit("_", 1)[-1],
+                    "method": context.get("method") or ("llm_only" if context.get("time_mode") else "proposed"),
+                    "generation_contract_sha256": contract.get("sha256") if contract else None}
                 validation_error = None
+                processed, operations = mechanical_format(text)
+                payload["processed_response"] = processed
+                payload["format_processing"] = {"operations": operations}
                 try:
-                    validate_response(text, group.rsplit("_", 1)[-1], (usage or {}).get("stop_reason"), allowed_state_ids)
+                    process_formal_response(text, group.rsplit("_", 1)[-1], (usage or {}).get("stop_reason"),
+                                            allowed_state_ids, require_stop_reason=backend == "aws-bedrock-converse")
                 except ValueError as exc:
                     validation_error = exc
                     payload["validation_error"] = str(exc)
+                    message = str(exc)
+                    stop_reason = (usage or {}).get("stop_reason")
+                    if stop_reason == "max_tokens":
+                        category = "output_limit"
+                    elif stop_reason not in (None, "end_turn") or "stop reason" in message:
+                        category = "provider_stop"
+                    elif not processed:
+                        category = "no_text"
+                    elif "state IDs absent" in message:
+                        category = "unknown_state_id"
+                    elif isinstance(exc.__cause__, json.JSONDecodeError) or "duplicate JSON key" in message:
+                        category = "invalid_json"
+                    else:
+                        category = "invalid_schema"
+                    payload["failure_class"] = category
+                payload["format_processing"]["status"] = "rejected" if validation_error else "accepted"
                 persist_response(target, payload)
                 pending.unlink()
                 sync_directory()
                 if validation_error is not None:
                     raise validation_error
-                return text, backend, usage, duration
+                return processed, backend, usage, duration
     save_request(directory, name, config, prompt)
     path = Path(directory) / "requests" / f"{name}_response.json"
     index = 1
@@ -278,5 +308,5 @@ def recorded_call(config, prompt, directory, name, call):
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     if formal_release:
-        validate_response(text, name.rsplit("_attempt", 1)[0].rsplit("_", 1)[-1])
+        process_formal_response(text, name.rsplit("_attempt", 1)[0].rsplit("_", 1)[-1])
     return text, backend, usage, duration

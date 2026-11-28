@@ -300,6 +300,11 @@ def _generate_method(
             })
         except Exception as exc:  # Preserve a failed run for paired-run selection.
             from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+            from src.behavior_pattern_mining.generation_release import active_release
+            if active_release(llm_config) and not isinstance(exc, InvalidGenerationResponse) and not entry.get("invalid_prediction"):
+                # Unknown delivery, transport and integrity errors must stop before
+                # another independent band can be sent in formal execution.
+                raise
             if isinstance(exc, InvalidGenerationResponse) or (raw_response_path is not None and parsed_path is None):
                 entry["invalid_prediction"] = True
             failure = {

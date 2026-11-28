@@ -142,6 +142,49 @@ class BedrockSendBudgetTests(unittest.TestCase):
         self.assertEqual(saved["raw_response"], "")
         self.assertIn("reasoningContent", saved["usage"]["provider_response"]["output"]["message"]["content"][0])
         self.assertIn("validation_error", saved)
+        self.assertEqual(saved["failure_class"], "no_text")
+
+    def test_outer_fence_is_removed_without_changing_records_and_replayed(self):
+        body = '  ```json\n[{"パターン名":"x","ADL系列ラベル":["Meal"],"解釈の根拠":"r","遷移のパターン":["状態1","状態2"]}]\n```  '
+        fixture = response(200, {"output": {"message": {"role": "assistant", "content": [{"text": body}]}},
+                               "stopReason": "end_turn", "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}})
+        with patch("botocore.httpsession.URLLib3Session.send", return_value=fixture) as send:
+            first = self.run_request()[0]
+            second = self.run_request()[0]
+            self.assertEqual(send.call_count, 1)
+        self.assertEqual(json.loads(first), json.loads(second))
+        saved = self.records()[0]
+        self.assertEqual(saved["raw_response"], body)
+        self.assertEqual(saved["processed_response"], first)
+        self.assertEqual(saved["format_processing"]["operations"], ["trim_outer_whitespace", "remove_outer_markdown_fence"])
+
+    def test_abnormal_stop_never_accepts_valid_empty_json(self):
+        from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+        for reason in ("guardrail_intervened", "content_filtered", "tool_use", "unknown_future_reason", None):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                payload = {"output": {"message": {"role": "assistant", "content": [{"text": "[]"}]}},
+                           "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}}
+                if reason is not None:
+                    payload["stopReason"] = reason
+                with patch("botocore.httpsession.URLLib3Session.send", return_value=response(200, payload)) as send:
+                    with self.assertRaises(InvalidGenerationResponse):
+                        self.run_request()
+                    with self.assertRaises(InvalidGenerationResponse):
+                        self.run_request()
+                    self.assertEqual(send.call_count, 1)
+                self.assertEqual(self.records()[0]["failure_class"], "provider_stop")
+
+    def test_changed_saved_format_record_stops_without_resend(self):
+        with patch("botocore.httpsession.URLLib3Session.send", return_value=ok()) as send:
+            self.run_request()
+            target = self.root / "requests/run1_Morning_attempt1_response.json"
+            saved = json.loads(target.read_text())
+            saved["format_processing"]["status"] = "rejected"
+            target.write_text(json.dumps(saved))
+            with self.assertRaisesRegex(ValueError, "processing record"):
+                self.run_request()
+            self.assertEqual(send.call_count, 1)
 
     def test_fable_routing_error_then_success_counts_both_http_sends(self):
         message = "data retention mode 'default' is not available for this model"

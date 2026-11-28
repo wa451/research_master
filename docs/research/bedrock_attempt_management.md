@@ -19,3 +19,5 @@
 送信経路は、提案手法・評価9/10が`pattern_extractor → recorded_call → call_llm → call_bedrock`、Full直接入力とStrictがそれぞれ同じ`recorded_call`へ合流する。評価10にはcheckpoint再開用の外側ループがあるが、正式モードの状態不明エラーは即停止する。形式違反は既存どおり終端失敗であり、Fableだけに有利な修復や再生成を追加しない。`scripts/test_llm_pattern_response.py`の旧互換の直接呼出しや正式release未指定のBedrock推論は、送信台帳を通らないため拒否する。API既定無効も維持する。CountTokensは推論とは別のAPIである。Geminiの旧互換SDK内の再試行は正式Bedrockの対象外で、今回の作業では実行していない。
 
 Bedrockが`stopReason=max_tokens`を返した応答は、たとえ本文が有効なJSON配列でも生成途中で打ち切られたものとして扱う。本文・使用量・停止理由は送信記録に保存し、正式な完了として受理せず、自動再送もしない。再開時にも同じ停止理由を検査する。この変更は出力形式違反の修復方針を定めるものではない。
+
+正式Bedrock応答は`end_turn`だけを正常な停止理由として受理する。停止理由なし、`tool_use`、`stop_sequence`、guardrail/filter、malformed、context上限、未知の理由はJSONが有効でも停止する。`requests/`へraw本文・外側書式処理後本文・操作・検査結果・失敗分類と理由・モデル・手法・run・帯・契約hash・usageを保存し、形式違反による自動再送は行わない。送信状態不明や契約・保存の不整合はStrictでも直ちに停止する。形式違反後の別要求の継続方式は未統一であり、研究者の決定待ちである。

@@ -907,7 +907,7 @@ def call_bedrock(
     usage["provider_response"] = serializable({key: response[key] for key in (
         "output", "stopReason", "usage", "metrics", "trace", "performanceConfig",
         "serviceTier", "additionalModelResponseFields") if key in response})
-    return "\n".join(text_parts).strip(), "aws-bedrock-converse", usage, duration_sec
+    return "\n".join(text_parts), "aws-bedrock-converse", usage, duration_sec
 
 
 def call_llm(config: LLMRuntimeConfig, user_message: str) -> Tuple[str, str, dict, float]:
