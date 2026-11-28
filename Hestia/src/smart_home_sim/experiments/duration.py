@@ -12,6 +12,7 @@ from typing import Any
 
 from smart_home_sim.experiments.artifacts import (
     file_hash,
+    formal_release_sha,
     generate,
     read_json,
     select_runs,
@@ -82,9 +83,11 @@ def _filter_truth(source: Path, target: Path, start: datetime, end: datetime) ->
     write_json(target, rows)
 
 
-def _materialize_run(raw_run: Path, run: Path, plan: ExperimentPlan) -> None:
+def _materialize_run(raw_run: Path, run: Path, plan: ExperimentPlan, formal_sha: str | None = None) -> None:
     raw_marker = read_json(raw_run / "generated.json")
     verify_files(raw_run, raw_marker["files"])
+    if formal_sha and raw_marker.get("formal_release_sha256") != formal_sha:
+        raise ValueError("Hestia raw inputs belong to a different release")
     marker = run / "generated.json"
     source_identity = {
         "raw_generated_sha256": file_hash(raw_run / "generated.json"),
@@ -95,6 +98,8 @@ def _materialize_run(raw_run: Path, run: Path, plan: ExperimentPlan) -> None:
     }
     if marker.is_file():
         previous = read_json(marker)
+        if formal_sha and previous.get("formal_release_sha256") != formal_sha:
+            raise ValueError("Hestia window belongs to a different release")
         if previous.get("duration_source") != source_identity:
             raise ValueError(f"duration window source changed: {run}")
         verify_files(run, previous["files"])
@@ -137,7 +142,10 @@ def _materialize_run(raw_run: Path, run: Path, plan: ExperimentPlan) -> None:
     )
     write_json(run / "truth/motifs.json", motifs)
     write_json(run / "duration_source.json", source_identity)
-    write_json(marker, {"files": tree_hashes(run), "duration_source": source_identity})
+    record = {"files": tree_hashes(run), "duration_source": source_identity}
+    if formal_sha:
+        record["formal_release_sha256"] = formal_sha
+    write_json(marker, record)
 
 
 def generate_duration(
@@ -147,6 +155,7 @@ def generate_duration(
     values = validate_train_days(plan, train_days or list(DEFAULT_TRAIN_DAYS))
     output = output.resolve()
     manifest_path = output / "duration.json"
+    formal_sha = formal_release_sha()
     manifest = {
         "protocol": DURATION_PROTOCOL,
         "train_days": values,
@@ -156,6 +165,8 @@ def generate_duration(
         "canonical_gold_varies_by_train_days": True,
         "duration_adapter_sha256": file_hash(Path(__file__)),
     }
+    if formal_sha:
+        manifest["formal_release_sha256"] = formal_sha
     if manifest_path.exists() and read_json(manifest_path) != manifest:
         raise ValueError("duration plan differs from snapshot; use a new output directory")
     if output.exists() and not manifest_path.exists() and any(output.iterdir()):
@@ -177,7 +188,7 @@ def generate_duration(
         for raw_run in raw_runs:
             relative = raw_run.relative_to(raw / "runs")
             run = experiment / "runs" / relative
-            _materialize_run(raw_run, run, window_plan)
+            _materialize_run(raw_run, run, window_plan, formal_sha)
             result.append(run)
     return result
 
@@ -502,5 +513,7 @@ def score_duration(
     models = {row["model"] for row in rows if row["method"] == "llm" and row["model"] is not None}
     if len(models) > 1:
         raise ValueError(f"duration sensitivity requires one fixed LLM model, found: {models}")
+    if formal_release_sha() and any(row.get("status") != "complete" for row in rows):
+        raise ValueError("formal Hestia scoring is incomplete or invalid; summary not written")
     write_duration_summary(results, rows)
     return rows

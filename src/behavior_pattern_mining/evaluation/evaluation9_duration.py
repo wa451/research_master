@@ -122,6 +122,7 @@ def execute_duration_commands(
     hestia_root: Path,
     *,
     duration_workers: int = 4,
+    before_stage=None,
 ) -> None:
     """Run independent duration windows concurrently without crossing stages.
 
@@ -132,7 +133,7 @@ def execute_duration_commands(
     """
     if duration_workers < 1:
         raise ValueError("--duration-workers must be at least 1")
-    if duration_workers == 1:
+    if duration_workers == 1 and before_stage is None:
         execute(commands, hestia_root)
         return
 
@@ -150,6 +151,8 @@ def execute_duration_commands(
 
     for stage, grouped_commands in groupby(commands, key=command_stage):
         stage_commands = list(grouped_commands)
+        if before_stage is not None:
+            before_stage(stage)
         workers = min(duration_workers, len(stage_commands))
         if workers == 1:
             subprocess.run(

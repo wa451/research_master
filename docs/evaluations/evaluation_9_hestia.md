@@ -62,6 +62,8 @@ potential自体が0件のときだけN/Aである。`catalog_precision_diagnosti
 残し、Primary precisionと区別する。詳細JSONにはgold catalog、target episodeの実行経路・投影系列、
 fragment包含率、活動観測可能件数、ADLのmicro・ラベル別指標も含む。
 
+正式release指定時は`scripts/evaluate_9_duration.py`の3/7/14/28日windowと共通Day 29–35 testを使用する。固定plan、release ID付きの生成元と各window、prepared入力、両手法と全runの生成契約・モデル・STNを集計前に照合する。旧releaseまたはrelease IDのない生成・準備記録は正式入力として再利用しない。14日train後のDay 15–21をtestとする通常経路は旧互換用で、正式releaseでは停止する。実行環境の隔離・import元はPhase 2-Dの対象である。
+
 ## 入力・出力
 
 | パス（既定） | 内容 |

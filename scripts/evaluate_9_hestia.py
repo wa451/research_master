@@ -62,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         identity = current_model_identity()
+        from src.behavior_pattern_mining.generation_release import active_release
+        if active_release():
+            raise ValueError("formal Hestia requires the shared-test duration protocol; use evaluate_9_duration.py")
         experiment = args.experiment or current_model_output_root() / "9_hestia/pilot"
         output_dir = args.output_dir or current_model_results_root() / "9_hestia/pilot"
         commands = build_commands(

@@ -13,6 +13,7 @@ from smart_home_sim.experiments.artifacts import (
     read_json,
     tree_hashes,
     verify_files,
+    formal_release_sha,
     write_json,
 )
 from smart_home_sim.experiments.metrics import parse_predictions
@@ -158,11 +159,17 @@ def _worker(
 def prepare(run: Path, research_root: Path) -> None:
     root = research_root.resolve()
     run = run.resolve()
-    verify_files(run, read_json(run / "generated.json")["files"])
+    generated = read_json(run / "generated.json")
+    verify_files(run, generated["files"])
+    formal_sha = formal_release_sha()
+    if formal_sha and generated.get("formal_release_sha256") != formal_sha:
+        raise ValueError("Hestia generated inputs belong to a different release")
     source = research_provenance(root)
     marker = run / "prepared.json"
     if marker.exists():
         previous = read_json(marker)
+        if formal_sha and previous.get("formal_release_sha256") != formal_sha:
+            raise ValueError("Hestia prepared inputs belong to a different release")
         if previous["research"] != source:
             raise ValueError("research code/settings changed; use a new experiment output")
         verify_files(run, previous["files"])
@@ -177,6 +184,7 @@ def prepare(run: Path, research_root: Path) -> None:
         {
             "research": source,
             "files": {f"analysis/{name}": digest for name, digest in tree_hashes(analysis).items()},
+            **({"formal_release_sha256": formal_sha} if formal_sha else {}),
         },
     )
 
@@ -210,8 +218,13 @@ def extraction_budget(run: Path, artifact_run: Path | None = None) -> dict[str, 
 
 
 def verify_prepared(run: Path) -> None:
-    verify_files(run, read_json(run / "generated.json")["files"])
-    expected = read_json(run / "prepared.json")["files"]
+    generated = read_json(run / "generated.json")
+    prepared = read_json(run / "prepared.json")
+    formal_sha = formal_release_sha()
+    if formal_sha and (generated.get("formal_release_sha256") != formal_sha or prepared.get("formal_release_sha256") != formal_sha):
+        raise ValueError("Hestia prepared inputs belong to a different release")
+    verify_files(run, generated["files"])
+    expected = prepared["files"]
     verify_files(run, expected)
     actual = {f"analysis/{name}": digest for name, digest in tree_hashes(run / "analysis").items()}
     if actual != expected:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -14,6 +15,13 @@ from smart_home_sim.engine import SimulationEngine
 from smart_home_sim.experiments.plan import ExperimentPlan, time_band_for_minute
 from smart_home_sim.experiments.scenarios import TARGET_ACTIVITIES, build_scenario
 from smart_home_sim.outputs import CasasPreset, export_aruba
+
+
+def formal_release_sha() -> str | None:
+    if not os.environ.get("BPM_GENERATION_RELEASE"):
+        return None
+    from src.behavior_pattern_mining.generation_release import active_release
+    return active_release()["sha256"]
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -284,6 +292,7 @@ def generate(plan: ExperimentPlan, output: Path) -> list[Path]:
         write_json(snapshot, payload)
     runs = []
     source_hashes = generation_sources()
+    formal_sha = formal_release_sha()
     for condition in sorted(plan.conditions, key=lambda item: item.id):
         scenario = build_scenario(condition, plan)
         if scenario.sensor_imperfections.enabled:
@@ -293,6 +302,8 @@ def generate(plan: ExperimentPlan, output: Path) -> list[Path]:
             runs.append(run)
             marker = run / "generated.json"
             if marker.exists():
+                if formal_sha and read_json(marker).get("formal_release_sha256") != formal_sha:
+                    raise ValueError("Hestia generated inputs belong to a different release")
                 if read_json(marker).get("generator_sources") != source_hashes:
                     raise ValueError("generator code changed; use a new experiment output")
                 verify_files(run, read_json(marker)["files"])
@@ -367,7 +378,10 @@ def generate(plan: ExperimentPlan, output: Path) -> list[Path]:
                     "observation_noise": False,
                 },
             )
-            write_json(marker, {"files": tree_hashes(run), "generator_sources": source_hashes})
+            record = {"files": tree_hashes(run), "generator_sources": source_hashes}
+            if formal_sha:
+                record["formal_release_sha256"] = formal_sha
+            write_json(marker, record)
     return runs
 
 

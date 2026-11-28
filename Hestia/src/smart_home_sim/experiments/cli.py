@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 from typing import Annotated, Literal
 
 import typer
+
+
+def _active_formal_release():
+    if not os.environ.get("BPM_GENERATION_RELEASE"):
+        return None
+    from src.behavior_pattern_mining.generation_release import active_release
+    return active_release()
 
 from smart_home_sim.experiments.artifacts import generate, select_runs, write_json
 from smart_home_sim.experiments.duration import (
@@ -71,6 +79,8 @@ def generate_command(
     output: Annotated[Path, typer.Option(help="New experiment output directory")],
 ) -> None:
     """Generate sensor-only inputs and separate truth for every condition/seed."""
+    if _active_formal_release():
+        raise ValueError("formal Hestia requires the shared-test duration protocol")
     runs = generate(load_plan(plan), output)
     typer.echo(
         f"Generated/verified {len(runs)} simulation runs in {output}; observation noise OFF."
@@ -86,6 +96,12 @@ def duration_generate_command(
     ),
 ) -> None:
     """Generate raw logs once and derive paired train-duration windows."""
+    release = _active_formal_release()
+    if release:
+        from src.behavior_pattern_mining.evaluation.evaluation9_formal import validate_plan
+        validate_plan(load_plan(plan).model_dump(mode="json"), release, _duration_values(train_days))
+        if release["payload"]["protocol"]["protocol_id"] not in output.resolve().parts:
+            raise ValueError("formal Hestia output must use the release namespace")
     runs = generate_duration(load_plan(plan), output, _duration_values(train_days))
     typer.echo(f"Generated/verified {len(runs)} duration analysis windows in {output}.")
 
@@ -101,6 +117,20 @@ def duration_evaluate_command(
     ] = None,
 ) -> None:
     """Score every duration window and write paired summaries and plots."""
+    release = _active_formal_release()
+    if release:
+        from experiment_config import current_model_identity
+        from src.behavior_pattern_mining.evaluation.evaluation9_formal import verify_duration
+        if method != "both" or llm_results_root is None or llm_results_root.name != "artifacts":
+            raise ValueError("formal Hestia requires both methods and the artifacts directory")
+        namespace = release["payload"]["protocol"]["protocol_id"]
+        if namespace not in experiment.resolve().parts or namespace not in output_dir.resolve().parts or namespace not in llm_results_root.resolve().parts:
+            raise ValueError("formal Hestia paths must use the release namespace")
+        if (any(experiment.rglob("evaluation/*.json")) or any(llm_results_root.rglob("evaluation/*.json"))
+                or any(output_dir.glob("evaluation9_duration_summary*"))):
+            raise FileExistsError("formal Hestia evaluation output already exists")
+        verify_duration(experiment, llm_results_root.parent, release, current_model_identity().model_id,
+                        require_prepared=True, require_predictions=True)
     rows = score_duration(experiment, output_dir, method, llm_results_root)
     counts = {
         status: sum(row["status"] == status for row in rows)
@@ -197,6 +227,8 @@ def evaluate_command(
     ] = None,
 ) -> None:
     """Score held-out recovery/ADL and report missing runs without treating them as zeros."""
+    if _active_formal_release():
+        raise ValueError("formal Hestia requires the shared-test duration protocol")
     runs = select_runs(experiment, condition, seed)
     rows = []
     artifact_runs = (

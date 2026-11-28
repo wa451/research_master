@@ -11,6 +11,7 @@ from typing import Any
 
 from smart_home_sim.experiments.artifacts import (
     file_hash,
+    formal_release_sha,
     read_json,
     verify_files,
     write_json,
@@ -40,7 +41,8 @@ def unscored_metrics() -> dict[str, Any]:
     }
 
 
-def frequency_baseline(run: Path) -> None:
+def expected_frequency_baseline(run: Path) -> list[dict[str, Any]]:
+    """Compute the deterministic baseline without changing existing artifacts."""
     verify_prepared(run)
     plan = read_json(run / "run.json")["plan"]
     start = datetime.fromisoformat(plan["start_datetime"])
@@ -60,10 +62,31 @@ def frequency_baseline(run: Path) -> None:
         }
         for mode, sequence in selected
     ]
+    return payload
+
+
+def frequency_baseline(run: Path) -> None:
+    payload = expected_frequency_baseline(run)
     path = run / "predictions/frequency.json"
-    if path.exists() and read_json(path) != payload:
-        raise ValueError(f"existing baseline differs: {path}")
+    marker = run / "predictions/frequency_completion.json"
+    formal_sha = formal_release_sha()
+    if path.exists():
+        if read_json(path) != payload:
+            raise ValueError(f"existing baseline differs: {path}")
+        if formal_sha:
+            expected = {"formal_release_sha256": formal_sha,
+                        "prepared_sha256": file_hash(run / "prepared.json"),
+                        "output_sha256": file_hash(path)}
+            if not marker.is_file() or read_json(marker) != expected:
+                raise ValueError("Hestia baseline is not bound to this release and preparation")
+            return
+    elif formal_sha and marker.exists():
+        raise ValueError("Hestia baseline completion exists without its output")
     write_json(path, payload)
+    if formal_sha:
+        write_json(marker, {"formal_release_sha256": formal_sha,
+                            "prepared_sha256": file_hash(run / "prepared.json"),
+                            "output_sha256": file_hash(path)})
 
 
 def score_runs(

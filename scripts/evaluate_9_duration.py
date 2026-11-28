@@ -67,6 +67,30 @@ def main(argv: list[str] | None = None) -> int:
         identity = current_model_identity()
         experiment = args.experiment or current_model_output_root() / "9_hestia/duration"
         output_dir = args.output_dir or current_model_results_root() / "9_hestia/duration"
+        from src.behavior_pattern_mining.generation_release import active_release
+        from src.behavior_pattern_mining.evaluation.evaluation9_formal import validate_plan, verify_duration
+        release = active_release()
+        before_stage = None
+        if release:
+            from smart_home_sim.experiments.plan import load_plan
+            train_days = parse_train_days(args.train_days)
+            plan = load_plan(args.plan).model_dump(mode="json")
+            validate_plan(plan, release, train_days)
+            namespace = release["payload"]["protocol"]["protocol_id"]
+            if namespace not in Path(experiment).resolve().parts or namespace not in Path(output_dir).resolve().parts:
+                raise ValueError("formal Hestia paths must use the release namespace")
+            if args.method != "both":
+                raise ValueError("formal Hestia comparison requires both methods")
+            def before_stage(stage):
+                if stage == "duration-evaluate":
+                    if (any(Path(experiment).rglob("evaluation/*.json"))
+                            or any((Path(output_dir) / "artifacts").rglob("evaluation/*.json"))
+                            or any(Path(output_dir).glob("evaluation9_duration_summary*"))):
+                        raise FileExistsError("formal Hestia evaluation output already exists")
+                if stage != "duration-generate":
+                    verify_duration(experiment, output_dir, release, identity.model_id,
+                        require_prepared=stage in ("baseline", "extract", "duration-evaluate"),
+                        require_predictions=stage == "duration-evaluate")
         commands = build_duration_commands(
             stage=args.stage,
             hestia_root=args.hestia_root,
@@ -85,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
                 commands,
                 args.hestia_root,
                 duration_workers=args.duration_workers,
+                before_stage=before_stage,
             )
     except subprocess.CalledProcessError as exc:
         return exc.returncode
