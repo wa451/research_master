@@ -276,6 +276,10 @@ def parse_args() -> argparse.Namespace:
         help="Evaluation 6 detail CSV, with or without the newer num_occurrences column.",
     )
     parser.add_argument(
+        "--best-condition-manifest", type=Path, default=None,
+        help="Formal Evaluation 7 selection manifest for the 154-day proposed scope.",
+    )
+    parser.add_argument(
         "--analysis-scope",
         choices=["comparison_14days", "comparison_30days", "proposed_154days"],
         default="comparison_14days",
@@ -1673,17 +1677,97 @@ def write_mode_outputs(
     return summary, rows_to_print
 
 
+def validate_formal_inputs(args: argparse.Namespace, release: dict[str, Any]) -> dict[str, Any]:
+    """Validate the inputs required by each preregistered analysis scope."""
+    from src.behavior_pattern_mining.evaluation.evaluation6_completion import verify_completion
+    from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+    from src.behavior_pattern_mining.generation_release import sha256
+    from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_selection_manifest
+
+    protocol = release["payload"]["protocol"]
+    if args.output_dir is None or protocol["protocol_id"] not in args.output_dir.resolve().parts:
+        raise ValueError("formal Evaluation 8 output must use the release namespace")
+    if args.analysis_scope == "comparison_30days":
+        raise ValueError("30-day comparison is a legacy scope, not a formal protocol condition")
+    model = current_model_identity().model_id
+    if args.analysis_scope == "comparison_14days":
+        if args.evaluation6_details is None:
+            raise ValueError("formal comparison requires Evaluation 6 details")
+        details = args.evaluation6_details.resolve()
+        if details.name != "evaluation6_pattern_set_details_by_method.csv":
+            raise ValueError("formal comparison requires Full method details")
+        record = verify_completion(details.parent / "evaluation6_completion.json", release, expected_mode="full")
+        if str(details) not in record["output_files"]:
+            raise ValueError("Evaluation 6 details are not recorded as a formal output")
+        if record["generation_days"] != 14 or record["model_id"] != model:
+            raise ValueError("Evaluation 6 condition or model differs from formal comparison")
+        if args.state_series is not None and args.state_series.resolve() != Path(record["state_series"]).resolve():
+            raise ValueError("Evaluation 8 state series differs from Evaluation 6")
+        summary = evaluation6_summary_payload(details)
+        if Path(summary["state_series"]).resolve() != Path(record["state_series"]).resolve():
+            raise ValueError("Evaluation 6 summary state series mismatch")
+        if args.match_mode is not None and args.match_mode != summary.get("match_mode"):
+            raise ValueError("Evaluation 8 match mode differs from Evaluation 6")
+        if args.max_skip_duration_minutes is not None and args.max_skip_duration_minutes != summary.get("max_skip_duration_minutes"):
+            raise ValueError("Evaluation 8 skip duration differs from Evaluation 6")
+        for key in ("n_states", "hamming_threshold", "days"):
+            expected = record["generation_days" if key == "days" else key]
+            if getattr(args, key) not in (None, expected):
+                raise ValueError(f"Evaluation 8 condition mismatch: {key}")
+            setattr(args, key, expected)
+        with details.open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                if row.get("method") not in record["methods"] or int(row.get("run") or 0) not in record["planned_runs"]:
+                    raise ValueError("Evaluation 6 detail method/run mismatch")
+                for key in ("n_states", "hamming_threshold", "days"):
+                    if row.get(key) not in (None, "") and int(row[key]) != getattr(args, key):
+                        raise ValueError("Evaluation 6 detail condition mismatch")
+        return record
+    if args.analysis_scope != "proposed_154days":
+        raise ValueError("unknown formal Evaluation 8 scope")
+    if args.best_condition_manifest is None:
+        raise ValueError("formal 154-day analysis requires Evaluation 7 selection")
+    selection = validate_selection_manifest(args.best_condition_manifest, release)
+    validate_completion(args.best_condition_manifest, release)
+    if args.runs != len(protocol["run_ids"]) or protocol["run_ids"] != list(range(1, args.runs + 1)):
+        raise ValueError("formal 154-day analysis requires the full run set")
+    if args.days not in (None, 154) or args.match_mode not in (None, "exact") or args.min_overlap_ratio_for_true_label != protocol["aruba"]["min_overlap_ratio_for_true_label"]:
+        raise ValueError("formal 154-day analysis condition mismatch")
+    for key in ("n_states", "hamming_threshold"):
+        if getattr(args, key) != selection[key]:
+            raise ValueError(f"formal 154-day selected condition mismatch: {key}")
+    if args.patterns_proposed is None or args.state_series is None:
+        raise ValueError("formal 154-day analysis requires patterns and state series")
+    paths = [path_for_run(args.patterns_proposed, run, args.patterns_proposed_template).resolve() for run in protocol["run_ids"]]
+    directory = paths[0].parent
+    if any(path.parent != directory or path.name != f"llm_sequences_modes_{args.n_states}_{args.hamming_threshold}_154days_{run}.json"
+           for run, path in zip(protocol["run_ids"], paths)):
+        raise ValueError("formal 154-day pattern paths mismatch")
+    require_formal_completion(release, {"proposed": (directory, "proposed")}, protocol["run_ids"], expected_model=model)
+    contract = json.loads((directory / "generation_contract.json").read_text(encoding="utf-8"))
+    context = contract["payload"].get("context", {})
+    if any(context.get(k) != v for k, v in (("K", args.n_states), ("h", args.hamming_threshold), ("days", 154))):
+        raise ValueError("formal 154-day generation condition mismatch")
+    return {"selection_manifest": str(args.best_condition_manifest),
+            "selection_manifest_sha256": sha256(args.best_condition_manifest),
+            "generation_contract": str(directory / "generation_contract.json"),
+            "generation_contract_sha256": sha256(directory / "generation_contract.json"),
+            "state_series_sha256": sha256(args.state_series)}
+
+
 def main() -> None:
     args = parse_args()
     from src.behavior_pattern_mining.generation_release import active_release
 
-    if active_release():
-        raise ValueError(
-            "formal Evaluation 8 is unavailable until its upstream artifacts "
-            "have verifiable completion and provenance records"
-        )
     if args.output_dir is None:
         args.output_dir = default_output_dir(args.analysis_scope)
+    release = active_release()
+    formal_input = validate_formal_inputs(args, release) if release else None
+    if release:
+        output_dirs = ([args.output_dir / mode for mode in ("tertile", "fixed")]
+                       if args.frequency_band_mode == "both" else [args.output_dir])
+        if any(directory.exists() and any(directory.glob("evaluation8_*")) for directory in output_dirs):
+            raise FileExistsError("formal Evaluation 8 output already exists")
     if args.analysis_scope in COMPARISON_SCOPES:
         if args.evaluation6_details is None:
             raise ValueError("--evaluation6-details is required for a comparison analysis scope")
@@ -1691,6 +1775,8 @@ def main() -> None:
         input_summary = {"evaluation6_details": str(args.evaluation6_details)}
     else:
         source_rows, occurrence_count_source, input_summary = evaluate_proposed_154days(args)
+    if formal_input is not None:
+        input_summary["formal_upstream"] = formal_input
     fixed_edges = parse_fixed_frequency_bin_edges(
         getattr(args, "fixed_frequency_bin_edges", ",".join(map(str, DEFAULT_FIXED_FREQUENCY_BIN_EDGES)))
     )

@@ -20,6 +20,7 @@ def run_worker(root):
     from experiment_config import current_model_results_root, current_model_output_root
     from scripts import evaluate_7_parameter_sensitivity_adl_interpretation as eval7
     from scripts import evaluate_10_switchbot as eval10
+    from scripts import evaluate_8_frequency_stratified_adl_consistency as eval8
     from scripts import evaluate_6_compare_adl_interpretation_set as eval6
     from scripts import evaluate_6_strict_ablation as strict_score
     from scripts import run_evaluation6_strict_ablation as strict_generate
@@ -274,6 +275,104 @@ def run_worker(root):
             raise AssertionError(f"{mode} accepted a different generation condition")
         finally:
             contract_path.write_text(original_contract)
+    # Exercise actual Evaluation 8 aggregation from the Evaluation 6 output.
+    eval8_output = current_model_results_root() / namespace / "evaluation8_comparison"
+    eval8_args = ["eval8", "--analysis-scope", "comparison_14days", "--evaluation6-details",
+                  str(full_dir / "evaluation6_pattern_set_details_by_method.csv"), "--output-dir", str(eval8_output)]
+    with patch.object(sys, "argv", eval8_args):
+        eval8.main()
+    comparison = json.loads((eval8_output / "evaluation8_summary.json").read_text())
+    assert comparison["analysis_scope"] == "comparison_14days"
+    assert comparison["runs_evaluated"] == [1]
+    assert comparison["input_summary"]["formal_upstream"]["n_states"] == 2
+    with (eval8_output / "evaluation8_frequency_band_details.csv").open(newline="") as stream:
+        details8 = list(csv.DictReader(stream))
+    assert len(details8) == 1 and details8[0]["method"] == "proposed"
+    assert float(details8[0]["multilabel_f1"]) == 1.0
+    for bad_details in (strict_eval_dir / "evaluation6_strict_ablation_details.csv",
+                        synthetic / "evaluation6_pattern_set_details_by_method.csv"):
+        bad_args = list(eval8_args)
+        bad_args[bad_args.index("--evaluation6-details") + 1] = str(bad_details)
+        with patch.object(sys, "argv", bad_args), patch.object(eval8, "load_details", side_effect=AssertionError("aggregated invalid inputs")):
+            try:
+                eval8.main()
+            except (ValueError, FileNotFoundError):
+                pass
+            else:
+                raise AssertionError("Evaluation 8 accepted unverified details")
+    completion6 = full_dir / "evaluation6_completion.json"
+    original_receipt6 = completion6.read_text()
+    original_record6 = json.loads(original_receipt6)
+    for field, value in (("formal_release_sha256", "old-release"), ("model_id", "other-model"),
+                         ("n_states", 999), ("completed_method_runs", []),
+                         ("completed_method_runs", original_record6["completed_method_runs"] * 2),
+                         ("methods", ["different-method"]), ("comparison", "strict")):
+        bad = json.loads(original_receipt6)
+        bad[field] = value
+        completion6.write_text(json.dumps(bad))
+        with patch.object(sys, "argv", eval8_args), patch.object(eval8, "load_details", side_effect=AssertionError("aggregated invalid inputs")):
+            try:
+                eval8.main()
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"Evaluation 8 accepted invalid {field}")
+        completion6.write_text(original_receipt6)
+    details6 = full_dir / "evaluation6_pattern_set_details_by_method.csv"
+    original_details6 = details6.read_bytes()
+    details6.write_bytes(original_details6 + b"modified")
+    with patch.object(sys, "argv", eval8_args), patch.object(eval8, "load_details", side_effect=AssertionError("aggregated invalid inputs")):
+        try:
+            eval8.main()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Evaluation 8 accepted changed details")
+    details6.write_bytes(original_details6)
+    completion6.rename(completion6.with_suffix(".held"))
+    with patch.object(sys, "argv", eval8_args), patch.object(eval8, "load_details", side_effect=AssertionError("aggregated invalid inputs")):
+        try:
+            eval8.main()
+        except FileNotFoundError:
+            pass
+        else:
+            raise AssertionError("Evaluation 8 accepted missing completion")
+    completion6.with_suffix(".held").rename(completion6)
+    # The 154-day scope consumes its own formal generation, not Evaluation 6 details.
+    train154 = synthetic / "train154.csv"
+    with train154.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        for line in raw_log.read_text().splitlines()[:154 * 8]:
+            writer.writerow(line.split())
+    visual154 = StateTransitionVisualizer(n_representative_states=2, hamming_threshold=0,
+                                          data_duration_days=154, smoothing_window_sec=5)
+    ev154 = visual154.load_data(str(train154))
+    visual154.create_state_vectors(ev154)
+    visual154.extract_representative_states()
+    visual154.map_to_representative_states()
+    visual154.compute_transition_matrix()
+    visual154.compute_transition_matrix_by_modes()
+    net154 = current_model_output_root() / namespace / "inputs154"
+    net154.mkdir(parents=True)
+    table154 = net154 / "states.txt"
+    visual154.save_state_table(str(table154))
+    for band in ("Morning", "Daytime", "Night", "Midnight"):
+        visual154.export_mode_to_json(band, str(net154 / f"state_transition_{band}.json"))
+    series154 = synthetic / "state_series154.csv"
+    write_state_series_csv(fixed_table_series(raw_log, table154, sensor_map, 0, 5, {}), series154)
+    patterns154 = current_model_results_root() / namespace / "aruba_individual_2_0_154days"
+    with patch.object(pattern_extractor, "call_llm", return_value=(morning_response, "mock", {}, 0.01)):
+        pattern_extractor.main(days=154, input_modes_dir=net154, output_dir=patterns154,
+                               runs=1, n_states=2, hamming_threshold=0,
+                               dataset_name="aruba_individual", expected_model_id="us.openai.gpt-5.6-sol")
+    eval154 = current_model_results_root() / namespace / "evaluation8_154"
+    args154 = ["eval8", "--analysis-scope", "proposed_154days", "--best-condition-manifest", str(manifest),
+               "--patterns-proposed", str(patterns154 / "llm_sequences_modes_2_0_154days_1.json"),
+               "--state-series", str(series154), "--adl-intervals", str(truth), "--runs", "1",
+               "--n-states", "2", "--hamming-threshold", "0", "--output-dir", str(eval154)]
+    with patch.object(sys, "argv", args154):
+        eval8.main()
+    assert json.loads((eval154 / "evaluation8_summary.json").read_text())["runs_evaluated"] == [1]
     upstream_summary = evaluation_dir / "evaluation7_summary.json"
     original_summary = upstream_summary.read_bytes()
     upstream_summary.write_bytes(original_summary + b"changed")
