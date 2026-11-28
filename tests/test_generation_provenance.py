@@ -99,6 +99,55 @@ class GenerationProvenanceTests(unittest.TestCase):
                 api.assert_not_called()
             self.assertFalse(output.exists())
 
+    def test_proposed_preserves_conflicting_interpretations_in_sidecar(self):
+        from src.behavior_pattern_mining.llm import pattern_extractor as extractor
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = root / "inputs"
+            inputs.mkdir()
+            (inputs / "state_transition_Morning.json").write_text('{"nodes":[{"state_id":"状態1"},{"state_id":"状態2"}],"edges":[]}')
+            out = root / "out"
+            config = SimpleNamespace(provider="bedrock", model_name="us.openai.gpt-5.6-sol",
+                                     region_name="us-east-2", max_tokens=100, temperature=None)
+            records = [{"パターン名": label, "ADL系列ラベル": [label], "解釈の根拠": label,
+                        "遷移のパターン": ["状態1", "状態2"]} for label in ("Meal", "Work")]
+            with patch.object(extractor, "load_dotenv"), \
+                 patch.object(extractor, "resolve_llm_runtime_config", return_value=config), \
+                 patch.object(extractor, "call_llm", return_value=(json.dumps(records, ensure_ascii=False), "mock", {}, 0.1)):
+                extractor.main(input_modes_dir=inputs, output_dir=out, days=14, n_states=2, hamming_threshold=0)
+            saved = json.loads((out / "all_interpretations_run1.json").read_text())
+            self.assertEqual([row["record"]["ADL系列ラベル"] for row in saved], [["Meal"], ["Work"]])
+            self.assertTrue(all(row["time_band"] == "Morning" and row["run"] == 1 for row in saved))
+
+    def test_formal_proposed_request_matches_contract_and_state_table(self):
+        from src.behavior_pattern_mining.llm import pattern_extractor as extractor
+        bands = ("Morning", "Daytime", "Night", "Midnight")
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
+                   "time_bands": list(bands), "completion": {"application_attempt_limit": 2}}}}
+        config = SimpleNamespace(provider="bedrock", model_name="us.openai.gpt-5.6-sol",
+                                 region_name="us-east-2", max_tokens=100, temperature=None)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = root / "inputs"
+            inputs.mkdir()
+            (inputs / "states.txt").write_text("状態\tA\n状態1\t0\n状態2\t1\nその他\t-\n")
+            for band in bands:
+                (inputs / f"state_transition_{band}.json").write_text('{"nodes":[{"state_id":"状態1"},{"state_id":"状態2"}],"edges":[]}')
+            out = root / "fixture" / "proposed"
+            with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                 patch.object(extractor, "load_dotenv"), \
+                 patch.object(extractor, "resolve_llm_runtime_config", return_value=config), \
+                 patch.object(extractor, "call_llm", return_value=("[]", "mock", {}, 0.1)) as call:
+                extractor.main(input_modes_dir=inputs, output_dir=out, days=14, n_states=2,
+                               hamming_threshold=0, dataset_name="fixture")
+            self.assertEqual(call.call_count, 4)
+            contract = json.loads((out / "generation_contract.json").read_text())
+            self.assertEqual(set(contract["payload"]["context"]["allowed_state_ids"]), {"状態1", "状態2", "その他"})
+            for band in bands:
+                name = f"state_transition_{band}.json"
+                request = json.loads((out / "requests" / f"run1_state_transition_{band}_attempt1.json").read_text())
+                self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][name])
+
     def test_estimate_does_not_write_and_tampered_contract_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "new"
@@ -175,6 +224,40 @@ class GenerationProvenanceTests(unittest.TestCase):
                     strict._generate_method(**args)
                 self.assertEqual(api.call_count, 1)
                 self.assertEqual(metadata.read_bytes(), original)
+
+    def test_strict_sidecar_preserves_all_interpretations_and_exact_duplicates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            records = [{"time_band": "Morning", "pattern_name": label, "adl_sequence": [label],
+                        "rationale": label, "state_sequence": ["状態1", "状態2"]}
+                       for label in ("Meal", "Work", "Work")]
+            args = dict(method="proposed", inputs={"Morning": "network"},
+                        prompt_template="{REPRESENTATION_DATA}", state_table_text="states",
+                        method_dir=Path(directory), provenance={}, llm_config=self.config, run_id=1)
+            with patch.object(strict, "call_llm", return_value=(json.dumps(records), "mock", {}, 0.1)):
+                strict._generate_method(**args)
+            saved = json.loads((Path(directory) / "all_interpretations_run1.json").read_text())
+            self.assertEqual([row["record"]["ADL系列ラベル"] for row in saved], [["Meal"], ["Work"], ["Work"]])
+            self.assertEqual(len(json.loads((Path(directory) / "run_1.json").read_text())), 1)
+
+    def test_formal_strict_generation_uses_contract_prompts_for_both_methods(self):
+        bands = ("Morning", "Daytime", "Night", "Midnight")
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
+                   "time_bands": list(bands), "completion": {"application_attempt_limit": 2}}}}
+        with tempfile.TemporaryDirectory() as directory:
+            for method in ("proposed", "llm_only"):
+                output = Path(directory) / "fixture" / method
+                with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                     patch.object(strict, "call_llm", return_value=("[]", "mock", {}, 0.1)) as call:
+                    strict._generate_method(method=method, inputs={band: "input" for band in bands},
+                        prompt_template="{STATE_TABLE} {TIME_BAND} {REPRESENTATION_DATA}",
+                        state_table_text="状態\tA\n状態1\t0\n状態2\t1", method_dir=output,
+                        provenance={}, llm_config=self.config, run_id=1)
+                self.assertEqual(call.call_count, 4)
+                contract = json.loads((output / "generation_contract.json").read_text())
+                for band in bands:
+                    request = json.loads((output / "requests" / f"run1_{band}_attempt1.json").read_text())
+                    self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][band])
+                self.assertEqual(json.loads((output / "run_1.json").read_text()), [])
 
     def test_strict_does_not_accept_silently_filtered_partial_response(self):
         records, audit = parse_pattern_records_with_audit(

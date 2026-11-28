@@ -168,10 +168,10 @@ Step 2で抽出した「すべて」のパターンについて、後続のプ�
 
 
 def load_prompt_template(prompt_path: Path, fallback: str) -> str:
-    """Read the external prompt template, falling back to the embedded copy."""
+    """Require the maintained prompt; the historical embedded copy is stale."""
     if prompt_path.exists():
         return prompt_path.read_text(encoding="utf-8").strip()
-    return fallback
+    raise FileNotFoundError(f"generation prompt is missing: {prompt_path}")
 
 
 PROMPT_TEMPLATE = load_prompt_template(PROMPT_FILE_PATH, PROMPT_TEMPLATE)
@@ -180,11 +180,14 @@ PROMPT_TEMPLATE = load_prompt_template(PROMPT_FILE_PATH, PROMPT_TEMPLATE)
 def build_user_message(prompt_template: str, graph_json_text: str, mode_label: str) -> str:
     """プロンプト中の {JSON_DATA} / {MODE} を置換して返す。"""
     json_block = f"```json\n{graph_json_text.strip()}\n```"
-    return (
+    result = (
         prompt_template
         .replace("{JSON_DATA}", json_block)
         .replace("{MODE}", mode_label)
     )
+    from src.behavior_pattern_mining.llm.prompt_states import fill_state_examples
+    graph = json.loads(graph_json_text)
+    return fill_state_examples(result, [node.get("state_id") for node in graph.get("nodes", []) if node.get("state_id")])
 
 
 def build_mode_user_message(mode_path: Path) -> str:
@@ -666,8 +669,22 @@ def main(
     )
     contract_context = {"days": effective_days, "K": effective_n_states, "h": effective_hamming_threshold,
                         "max_parse_retries": MAX_PARSE_RETRIES}
+    state_files = [effective_input_modes_dir / "states.txt", effective_input_modes_dir.parent / "state_table.tsv"]
+    state_file = next((path for path in state_files if path.is_file()), None)
+    if state_file is not None:
+        from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
+        table = state_file.read_text(encoding="utf-8")
+        contract_context["allowed_state_ids"] = table_state_ids(table) + (["その他"] if "その他\t" in table else [])
+    else:
+        contract_context["allowed_state_ids"] = sorted({node["state_id"] for path in mode_files
+            for node in json.loads(path.read_text(encoding="utf-8")).get("nodes", [])})
     from src.behavior_pattern_mining.generation_release import active_release, sha256
     release = active_release(llm_config)
+    if release:
+        if state_file is None:
+            raise ValueError("formal generation requires its prepared state table")
+        contract_context["state_table"] = str(state_file.resolve())
+        contract_context["state_table_sha256"] = sha256(state_file)
     if release and effective_days == 14 and dataset_name == "aruba_individual":
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import NAME14, verify_14_preparation
         if input_modes_dir is None:
@@ -782,6 +799,12 @@ def main(
 
         # 4) モード間で同じパターンをグループ化し、時間帯別解釈を保持
         output_records = merge_unique_patterns(per_mode_records)
+        # Keep all interpretations independently of the historical merged view.
+        interpretations = [{"model_id": llm_config.model_name, "method": "proposed", "run": run_idx,
+                            "time_band": band, "record": record}
+                           for band, records in per_mode_records for record in records]
+        (effective_output_dir / f"all_interpretations_run{run_idx}.json").write_text(
+            json.dumps(interpretations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
         # 5) output へ保存（run別）
         output_path = output_path_for_run(

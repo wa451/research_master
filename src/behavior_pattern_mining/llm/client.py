@@ -878,26 +878,35 @@ def call_bedrock(
     message = output.get("message") if isinstance(output, dict) else None
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, list):
-        raise RuntimeError(
-            "Bedrock Converse APIレスポンスに output.message.content がありません。"
-        )
+        content = []
 
     text_parts = [
         item["text"]
         for item in content
         if isinstance(item, dict) and isinstance(item.get("text"), str) and item["text"]
     ]
-    if not text_parts:
-        raise RuntimeError(
-            "Bedrock Converse APIレスポンスにテキスト本文がありません。"
-        )
-
     usage = extract_usage_from_bedrock_response(response)
     usage["provider_usage"] = response.get("usage")
     metadata = response.get("ResponseMetadata") or {}
     usage["request_id"] = metadata.get("RequestId")
     usage["stop_reason"] = response.get("stopReason")
     usage["provider_metrics"] = response.get("metrics")
+    # Preserve service-returned model content and metadata without HTTP headers,
+    # credentials, or the request's signing material.
+    import base64
+    def serializable(value):
+        if isinstance(value, bytes):
+            return {"base64": base64.b64encode(value).decode("ascii")}
+        if isinstance(value, dict):
+            return {str(key): serializable(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [serializable(item) for item in value]
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        return str(value)
+    usage["provider_response"] = serializable({key: response[key] for key in (
+        "output", "stopReason", "usage", "metrics", "trace", "performanceConfig",
+        "serviceTier", "additionalModelResponseFields") if key in response})
     return "\n".join(text_parts).strip(), "aws-bedrock-converse", usage, duration_sec
 
 

@@ -117,12 +117,14 @@ def build_strict_prompt(
     representation_description: str,
     representation_data: str,
 ) -> str:
-    return (
+    from src.behavior_pattern_mining.llm.prompt_states import fill_state_examples, table_state_ids
+    prompt = (
         prompt_template.replace("{STATE_TABLE}", state_table.strip())
         .replace("{TIME_BAND}", time_band)
         .replace("{REPRESENTATION_DESCRIPTION}", representation_description)
         .replace("{REPRESENTATION_DATA}", representation_data.strip())
     )
+    return fill_state_examples(prompt, table_state_ids(state_table))
 
 
 def _record_value(record: dict[str, Any], *keys: str) -> Any:

@@ -98,6 +98,8 @@ class BedrockSendBudgetTests(unittest.TestCase):
             self.assertFalse((folder / "run1_Morning.pending").exists())
             self.assertEqual(send.call_count, 1)
         self.assertEqual([row["status"] for row in self.records()], ["response_received"])
+        self.assertEqual(self.records()[0]["usage"]["provider_response"]["stopReason"], "end_turn")
+        self.assertNotIn("ResponseMetadata", self.records()[0]["usage"]["provider_response"])
 
     def test_max_tokens_is_saved_but_never_replayed_as_complete_or_resent(self):
         from src.behavior_pattern_mining.llm.formal_generation import IncompleteGenerationResponse
@@ -124,6 +126,22 @@ class BedrockSendBudgetTests(unittest.TestCase):
             with self.assertRaises(IncompleteGenerationResponse):
                 self.run_request()
             send.assert_not_called()
+
+    def test_non_text_response_is_persisted_without_resend(self):
+        from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+
+        fixture = response(200, {"output": {"message": {"role": "assistant", "content": [
+            {"reasoningContent": {"reasoningText": {"text": "reasoning fixture"}}}]}},
+            "stopReason": "end_turn", "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2}})
+        with patch("botocore.httpsession.URLLib3Session.send", return_value=fixture) as send:
+            for _ in range(2):
+                with self.assertRaises(InvalidGenerationResponse):
+                    self.run_request()
+            self.assertEqual(send.call_count, 1)
+        saved = self.records()[0]
+        self.assertEqual(saved["raw_response"], "")
+        self.assertIn("reasoningContent", saved["usage"]["provider_response"]["output"]["message"]["content"][0])
+        self.assertIn("validation_error", saved)
 
     def test_fable_routing_error_then_success_counts_both_http_sends(self):
         message = "data retention mode 'default' is not available for this model"

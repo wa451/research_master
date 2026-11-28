@@ -5,6 +5,7 @@
 ## 共通の状態定義
 
 状態IDとセンサー状態の対応表を以下に示します。状態の意味は、この表と入力representationで確認できる情報だけから判断してください。
+`その他`は複数の未分類状態の集約であり、単一のセンサ構成を持たず、全センサOFFを意味しません。全センサOFFの代表状態と区別し、どちらからも単独で具体的な行動を断定しないでください。
 
 {STATE_TABLE}
 
@@ -13,6 +14,7 @@
 {REPRESENTATION_DESCRIPTION}
 
 対象時間帯は `{TIME_BAND}` です。この時間帯内の情報だけを根拠にしてください。
+時系列の連続区間開始の区切りをまたいで状態を連結しないでください。`継続状態（carry-in）`は境界前から続く既知の状態であり、その時刻に新たなセンサイベントが発生したことを意味しません。
 
 {REPRESENTATION_DATA}
 
@@ -53,7 +55,7 @@ JSON配列だけを出力してください。Markdown、説明文、コード�
   "pattern_name": "パターン名",
   "adl_sequence": ["Meal"],
   "rationale": "入力で確認できる根拠",
-  "state_sequence": ["状態1", "状態2"]
+  "state_sequence": ["{EXAMPLE_STATE_1}", "{EXAMPLE_STATE_2}"]
 }
 ```
 

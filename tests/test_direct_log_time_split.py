@@ -44,6 +44,13 @@ class _FakeVisualizer:
         )
         return self.state_vectors_df
 
+    def _state_intervals(self, labels):
+        from src.behavior_pattern_mining.network.transitions import StateInterval
+        timestamps = self.state_vectors_df.index
+        return [StateInterval(start, timestamps[index + 1] if index + 1 < len(timestamps)
+                              else start + pd.Timedelta(seconds=1), labels[index])
+                for index, start in enumerate(timestamps)]
+
 
 class DirectLogTimeSplitTests(unittest.TestCase):
     def test_hamming_mapping_matches_proposed_state_mapper(self) -> None:

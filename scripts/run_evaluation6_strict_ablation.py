@@ -103,15 +103,8 @@ def _load_direct_series(condition: Any, state_table: Path) -> dict[str, str]:
             vectors, vector_to_label, condition.hamming_threshold,
             sensor_columns=direct_log_extractor.load_state_mapping(state_table)[0],
         )
-        grouped = direct_log_extractor.split_state_labels_by_time_period(vectors.index, labels)
-        return {
-            band: "\n".join(
-                direct_log_extractor.state_lines_for_time_period(
-                    direct_log_extractor.compress_consecutive_state_labels(items)
-                )
-            )
-            for band, items in grouped.items()
-        }
+        grouped = direct_log_extractor.segmented_time_period_lines(visualizer, labels)
+        return {band: "\n".join(items) for band, items in grouped.items()}
     finally:
         if tmpdir is not None:
             tmpdir.cleanup()
@@ -207,12 +200,14 @@ def _valid_completed_band(entry: dict[str, Any]) -> bool:
 
 def _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config):
     from src.behavior_pattern_mining.llm.provenance import generation_contract
+    from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
     prompts = {band: build_strict_prompt(
         prompt_template, state_table=state_table_text, time_band=band,
         representation_description=REPRESENTATION_DESCRIPTIONS[method], representation_data=data,
     ) for band, data in inputs.items()}
     return generation_contract(llm_config, prompts, {
         "provenance": provenance, "method": method, "max_attempts": LLM_MAX_RETRIES_PER_RUN,
+        "allowed_state_ids": table_state_ids(state_table_text) + (["その他"] if "その他\t" in state_table_text else []),
     })
 
 
@@ -329,6 +324,11 @@ def _generate_method(
     }
     _write_json(metadata_path, metadata)
     if status == "complete":
+        interpretations = [{"model_id": llm_config.model_name, "method": method, "run": run_id,
+                            "time_band": entry["time_band"], "record": record}
+                           for entry in time_band_metadata
+                           for record in _read_json(Path(entry["parsed_output_path"]), [])]
+        _write_json(method_dir / f"all_interpretations_run{run_id}.json", interpretations)
         normalized_records = [
             record
             for entry in time_band_metadata

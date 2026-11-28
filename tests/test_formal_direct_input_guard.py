@@ -102,6 +102,21 @@ class FormalDirectInputGuardTests(unittest.TestCase):
                 finally:
                     self.prepared[key] = old
 
+    def test_unknown_state_response_is_retained_with_reason_and_not_resent(self):
+        invalid = json.dumps([{"パターン名": "invalid", "ADL系列ラベル": ["Meal"],
+                               "解釈の根拠": "test", "遷移のパターン": ["状態1", "状態999"]}], ensure_ascii=False)
+        with patch.object(direct, "call_llm", return_value=(invalid, "mock", {}, 0.0)) as call:
+            for _ in range(2):
+                with self.assertRaisesRegex(ValueError, "state IDs absent"):
+                    direct.main(**self.args)
+            self.assertEqual(call.call_count, 1)
+        responses = list((self.args["output_dir"] / "requests").glob("*_response.json"))
+        self.assertEqual(len(responses), 1)
+        saved = json.loads(responses[0].read_text())
+        self.assertEqual(saved["raw_response"], invalid)
+        self.assertIn("状態999", saved["validation_error"])
+        self.assertFalse((self.args["output_dir"] / "1.json").exists())
+
     def test_strict_checks_selected_inputs_before_building_prompts(self):
         for band in self.release["payload"]["protocol"]["time_bands"]:
             (self.root / f"state_transition_{band}.json").write_text('{}')

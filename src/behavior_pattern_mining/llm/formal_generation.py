@@ -15,7 +15,7 @@ class IncompleteGenerationResponse(InvalidGenerationResponse):
     """A provider reports that generation stopped at its output limit."""
 
 
-def validate_response(text, expected_band=None, stop_reason=None):
+def validate_response(text, expected_band=None, stop_reason=None, allowed_state_ids=None):
     from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
     if stop_reason == "max_tokens":
         raise IncompleteGenerationResponse("output token limit reached; raw response retained, generation is incomplete")
@@ -40,12 +40,16 @@ def validate_response(text, expected_band=None, stop_reason=None):
                     or not isinstance(labels, list) or not labels
                     or not all(isinstance(x, str) and x.strip() for x in labels)):
                 raise ValueError("invalid sequence or label array")
+            if allowed_state_ids is not None:
+                unknown = sorted(set(sequence) - set(allowed_state_ids))
+                if unknown:
+                    raise ValueError(f"state IDs absent from generation contract: {unknown}")
         return records
     except (ValueError, RuntimeError, TypeError, KeyError) as exc:
         raise InvalidGenerationResponse(f"invalid formal prediction; raw response retained: {exc}") from exc
 
 
-def prepare_call(directory, name, release, expected_request_sha256):
+def prepare_call(directory, name, release, expected_request_sha256, allowed_state_ids=None):
     """Recover success and enforce the cumulative per-request attempt budget."""
     directory = Path(directory)
     group = name.rsplit("_attempt", 1)[0]
@@ -67,7 +71,7 @@ def prepare_call(directory, name, release, expected_request_sha256):
         status = row.get("status")
         if status == "response_received":
             validate_response(row["raw_response"], group.rsplit("_", 1)[-1],
-                              (row.get("usage") or {}).get("stop_reason"))
+                              (row.get("usage") or {}).get("stop_reason"), allowed_state_ids)
             if completed is not None:
                 raise ValueError("multiple successful responses for one formal request")
             completed = row

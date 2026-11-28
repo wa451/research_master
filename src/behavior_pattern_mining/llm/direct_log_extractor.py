@@ -248,10 +248,10 @@ Step 2で抽出した「すべて」のパターンについて、後続のプ�
 
 
 def load_prompt_template(prompt_path: Path, fallback: str) -> str:
-    """Read the external prompt template, falling back to the embedded copy."""
+    """Require the maintained prompt; the historical embedded copy is stale."""
     if prompt_path.exists():
         return prompt_path.read_text(encoding="utf-8").strip()
-    return fallback
+    raise FileNotFoundError(f"generation prompt is missing: {prompt_path}")
 
 
 PROMPT_TEMPLATE = load_prompt_template(PROMPT_FILE_PATH, PROMPT_TEMPLATE)
@@ -566,7 +566,37 @@ def split_state_labels_by_time_period(
 
 def state_lines_for_time_period(items: list[tuple[Any, str]]) -> list[str]:
     """Render one already-partitioned representative-state sequence for the LLM."""
-    return [f"{timestamp}\t{state_label}" for timestamp, state_label in items]
+    return [item if isinstance(item, str) else f"{item[0]}\t{item[1]}" for item in items]
+
+
+def segmented_time_period_lines(visualizer, state_labels):
+    """Use the STN's observed intervals and split at date, band, and gaps."""
+    from dataclasses import dataclass
+    from src.behavior_pattern_mining.data.temporal import daily_band_key, split_state_intervals
+
+    @dataclass(frozen=True)
+    class Span:
+        start_time: Any
+        end_time: Any
+        state_id: str
+        original_start: Any
+
+    intervals = visualizer._state_intervals(state_labels)
+    spans = [Span(item.start, item.end, item.state, item.start) for item in intervals]
+    grouped = {band: [] for band in TIME_MODES}
+    previous = None
+    for item in split_state_intervals(spans):
+        date, band = daily_band_key(item.start_time)
+        segment_start = (previous is None or previous.end_time != item.start_time
+                         or daily_band_key(previous.start_time) != (date, band))
+        output = grouped[band]
+        if segment_start:
+            output.append(f"--- 連続区間開始 {date} {band} {item.start_time} ---")
+        if segment_start or item.state_id != previous.state_id:
+            kind = "継続状態（carry-in）" if item.start_time > item.original_start else "状態"
+            output.append(f"{item.start_time}\t{item.state_id}\t{kind}")
+        previous = item
+    return grouped
 
 
 def compress_consecutive_state_labels(
@@ -789,16 +819,10 @@ def main(
     
         # プロンプトに共通で含める代表状態表は、提案法と同じK/h・生成期間のもの。
         state_table_text = state_table_to_text(state_file)
+        from src.behavior_pattern_mining.llm.prompt_states import fill_state_examples
 
         if llm_only_time_mode == "split":
-            period_items = split_state_labels_by_time_period(
-                visualizer.state_vectors_df.index,
-                state_labels_list,
-            )
-            period_items = {
-                time_period: compress_consecutive_state_labels(items)
-                for time_period, items in period_items.items()
-            }
+            period_items = segmented_time_period_lines(visualizer, state_labels_list)
             prompts = {}
             for time_period, items in period_items.items():
                 if items:
@@ -806,13 +830,14 @@ def main(
                     cut = MAX_ROWS > 0 and len(period_lines) > MAX_ROWS
                     if cut:
                         period_lines = period_lines[:MAX_ROWS]
-                    prompts[time_period] = build_prompt(
+                    prompts[time_period] = fill_state_examples(build_prompt(
                         dataset_name=dataset_name, days=effective_log_days,
                         log_text="\n".join(period_lines), truncated=cut, time_period=time_period,
-                    ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text)
+                    ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text), state_label_to_vector)
             contract_context = {
                 "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,
                 "time_mode": "split", "max_retries": MAX_RETRIES_PER_RUN,
+                "allowed_state_ids": list(state_label_to_vector) + (["その他"] if "その他\t" in state_table_text else []),
             }
             if formal_release:
                 contract_context.update({
@@ -853,7 +878,7 @@ def main(
                         if truncated:
                             lines_for_period = lines_for_period[:MAX_ROWS]
                         user_messages.append(
-                            build_prompt(
+                            fill_state_examples(build_prompt(
                                 dataset_name=dataset_name,
                                 days=effective_log_days,
                                 log_text="\n".join(lines_for_period),
@@ -861,7 +886,7 @@ def main(
                                 time_period=time_period,
                             ).replace("{N_STATES}", str(effective_n_states)).replace(
                                 "{STATE_TABLE}", state_table_text
-                            )
+                            ), state_label_to_vector)
                         )
                 print_bedrock_cost_estimate(
                     llm_config=llm_config,
@@ -914,15 +939,7 @@ def main(
                     truncated = MAX_ROWS > 0 and len(lines_for_period) > MAX_ROWS
                     if truncated:
                         lines_for_period = lines_for_period[:MAX_ROWS]
-                    user_message = build_prompt(
-                        dataset_name=dataset_name,
-                        days=effective_log_days,
-                        log_text="\n".join(lines_for_period),
-                        truncated=truncated,
-                        time_period=time_period,
-                    ).replace("{N_STATES}", str(effective_n_states)).replace(
-                        "{STATE_TABLE}", state_table_text
-                    )
+                    user_message = prompts[time_period]
 
                     attempt = 0
                     while True:
@@ -1012,12 +1029,12 @@ def main(
             truncated = False
 
         prompt_log_lines = len(log_lines)
-        user_message = build_prompt(
+        user_message = fill_state_examples(build_prompt(
             dataset_name=dataset_name,
             days=effective_log_days,
             log_text=log_text,
             truncated=truncated
-        ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text)
+        ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text), state_label_to_vector)
 
         contract = generation_contract(llm_config, {"legacy": user_message}, {
             "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,

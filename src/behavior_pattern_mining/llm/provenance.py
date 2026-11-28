@@ -146,6 +146,13 @@ def recorded_call(config, prompt, directory, name, call):
         requests.mkdir(parents=True, exist_ok=True)
         group = name.rsplit("_attempt", 1)[0]
         request_sha = digest(request_payload(config, prompt))
+        contract_path = Path(directory) / "generation_contract.json"
+        allowed_state_ids = None
+        if contract_path.exists():
+            contract = json.loads(contract_path.read_text(encoding="utf-8"))
+            if contract.get("sha256") != digest(contract.get("payload")):
+                raise ValueError("invalid generation contract checksum")
+            allowed_state_ids = contract["payload"].get("context", {}).get("allowed_state_ids")
 
         def sync_directory():
             descriptor = os.open(requests, os.O_RDONLY)
@@ -184,11 +191,11 @@ def recorded_call(config, prompt, directory, name, call):
                     raise ValueError("pending request does not match the frozen request")
                 if saved.get("status") == "response_received":
                     validate_response(saved["raw_response"], group.rsplit("_", 1)[-1],
-                                      (saved.get("usage") or {}).get("stop_reason"))
+                                      (saved.get("usage") or {}).get("stop_reason"), allowed_state_ids)
                 pending.unlink()
                 sync_directory()
             while True:
-                prior = prepare_call(directory, name, formal_release, request_sha)
+                prior = prepare_call(directory, name, formal_release, request_sha, allowed_state_ids)
                 if prior is not None:
                     return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
                 attempt = len(list(requests.glob(f"{group}_attempt*_response.json"))) + 1
@@ -228,10 +235,17 @@ def recorded_call(config, prompt, directory, name, call):
                 payload = {"status": "response_received", "raw_response": text,
                            "backend": backend, "usage": usage, "duration_sec": duration,
                            "attempt": attempt, "formal_release_sha256": formal_release.get("sha256")}
+                validation_error = None
+                try:
+                    validate_response(text, group.rsplit("_", 1)[-1], (usage or {}).get("stop_reason"), allowed_state_ids)
+                except ValueError as exc:
+                    validation_error = exc
+                    payload["validation_error"] = str(exc)
                 persist_response(target, payload)
                 pending.unlink()
                 sync_directory()
-                validate_response(text, group.rsplit("_", 1)[-1], (usage or {}).get("stop_reason"))
+                if validation_error is not None:
+                    raise validation_error
                 return text, backend, usage, duration
     save_request(directory, name, config, prompt)
     path = Path(directory) / "requests" / f"{name}_response.json"
