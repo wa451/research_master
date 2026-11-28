@@ -16,6 +16,24 @@ OUTPUTS = ("evaluation7_summary.json", "evaluation7_condition_summary.csv",
            "evaluation7_best_condition_manifest.json")
 
 
+def scoring_input_hashes(rows, release, adl_source):
+    files = {str(Path(adl_source).resolve())}
+    for row in rows:
+        pattern = Path(row["patterns_path"]).resolve()
+        files.update((str(pattern), str(Path(row["state_series"]).resolve()),
+                      str(pattern.parent / "generation_contract.json")))
+        for band in release["payload"]["protocol"]["time_bands"]:
+            stem = pattern.parent / f"llm_mode_records_run{int(row['run'])}" / f"state_transition_{band}"
+            files.update((str(stem.with_suffix(".json")),
+                          str(stem.with_name(stem.name + "_metrics.json"))))
+    return {name: sha256(name) for name in sorted(files)}
+
+
+def verify_scoring_input_hashes(expected):
+    if not expected or any(sha256(name) != value for name, value in expected.items()):
+        raise ValueError("Evaluation 7 scoring inputs changed during scoring")
+
+
 def validate_rows(rows, release):
     protocol = release["payload"]["protocol"]
     aruba = protocol["aruba"]

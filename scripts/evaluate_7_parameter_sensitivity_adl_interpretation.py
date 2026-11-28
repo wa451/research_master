@@ -613,6 +613,16 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
             for hamming_threshold in args.hamming_thresholds
         ]
 
+    scoring_hashes = None
+    if formal_release:
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import scoring_input_hashes
+        adl_path = args.labeled_casas if args.labeled_casas is not None and args.labeled_casas.exists() else args.adl_intervals
+        input_rows = [
+            {"run": run, "state_series": resolve_state_series_path(args, k, h),
+             "patterns_path": resolve_pattern_path(args, k, h, run)}
+            for k, h in condition_pairs for run in run_ids
+        ]
+        scoring_hashes = scoring_input_hashes(input_rows, formal_release, adl_path)
     adl_intervals, adl_source = load_truth_intervals(args)
     from src.behavior_pattern_mining.evaluation.wakeup_output import WakeupEvaluation, casas_source
     wakeup_evaluation=WakeupEvaluation(adl_intervals,casas_source(args,adl_source))
@@ -798,7 +808,11 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
     true_label_rows = [{**split_metadata, "sensor_representation": args.sensor_representation, **row} for row in condition_label_rows(all_detail_rows, "true_adl_labels", "true_label")]
     time_band_rows = [{**split_metadata, "sensor_representation": args.sensor_representation, **row} for row in condition_time_band_rows(all_detail_rows)]
 
+    if formal_release:
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import verify_scoring_input_hashes
+        verify_scoring_input_hashes(scoring_hashes)
     return {
+        "scoring_input_hashes": scoring_hashes,
         "wakeup_evaluation": wakeup_evaluation,
         "adl_source": adl_source,
         "condition_pairs": condition_pairs,
@@ -819,11 +833,12 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
     from src.behavior_pattern_mining.generation_release import active_release
     formal_release = active_release()
     if formal_release:
-        from src.behavior_pattern_mining.evaluation.evaluation7_completion import OUTPUTS, RECORD_NAME, validate_rows
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import OUTPUTS, RECORD_NAME, validate_rows, verify_scoring_input_hashes
         from src.behavior_pattern_mining.llm.formal_generation import validate_evaluation_args
         if any((args.output_dir / name).exists() for name in (*OUTPUTS, RECORD_NAME)):
             raise FileExistsError("formal Evaluation 7 outputs already exist; use a new directory")
         validate_evaluation_args(args, formal_release, selection=True)
+        verify_scoring_input_hashes(result.get("scoring_input_hashes"))
         validate_rows(result["run_summary_rows"], formal_release)
         ranked = condition_summary_from_runs(result["run_summary_rows"], args.selection_metric)
         best = result["best_condition"] or {}
@@ -975,6 +990,7 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
         )
         if formal_release:
             from src.behavior_pattern_mining.evaluation.evaluation7_completion import write_completion
+            verify_scoring_input_hashes(result.get("scoring_input_hashes"))
             write_completion(args.output_dir, result["run_summary_rows"], formal_release, result["adl_source"])
 
 
