@@ -525,12 +525,16 @@ def extract_sequences_for_mode_file(
                 ) from err
             continue
 
+        from src.behavior_pattern_mining.generation_release import active_release
+        from src.behavior_pattern_mining.llm.provenance import original_response
+        original_text = (original_response(output_dir, f"run{run_idx}_{mode_path.stem}_attempt{attempt}")
+                         if active_release(llm_config) else llm_text)
         save_successful_mode_checkpoint(
             output_dir=output_dir,
             run_idx=run_idx,
             mode_path=mode_path,
             records=records,
-            llm_text=llm_text,
+            llm_text=original_text,
             backend=backend,
             usage=usage,
             duration_sec=duration_sec,

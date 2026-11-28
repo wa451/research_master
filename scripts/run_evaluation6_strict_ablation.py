@@ -264,7 +264,11 @@ def _generate_method(
                 method_dir, f"run{run_id}_{time_band}_attempt{attempt_number}", call_llm)
             raw_response_path = method_dir / "raw_api" / f"run_{run_id}_{time_band}_attempt_{attempt_number}.txt"
             raw_response_path.parent.mkdir(parents=True, exist_ok=True)
-            raw_response_path.write_text(response_text, encoding="utf-8")
+            from src.behavior_pattern_mining.generation_release import active_release
+            from src.behavior_pattern_mining.llm.provenance import original_response
+            original_text = (original_response(method_dir, f"run{run_id}_{time_band}_attempt{attempt_number}")
+                             if active_release(llm_config) else response_text)
+            raw_response_path.write_text(original_text, encoding="utf-8")
             from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
             parsed, parsing_audit = parse_pattern_records_with_audit(response_text)
             parsed_path = method_dir / "parsed" / f"run_{run_id}_{time_band}_attempt_{attempt_number}.json"

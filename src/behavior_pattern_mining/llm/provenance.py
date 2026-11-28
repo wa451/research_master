@@ -134,6 +134,19 @@ def save_request(directory, name, config, prompt):
     path.write_text(content, encoding="utf-8")
 
 
+def original_response(directory, name):
+    """Read the unique durable raw provider response for a formal request."""
+    group = name.rsplit("_attempt", 1)[0]
+    responses = []
+    for path in (Path(directory) / "requests").glob(f"{group}_attempt*_response.json"):
+        row = json.loads(path.read_text(encoding="utf-8"))
+        if row.get("status") == "response_received":
+            responses.append(row["raw_response"])
+    if len(responses) != 1:
+        raise ValueError("expected exactly one durable provider response")
+    return responses[0]
+
+
 def recorded_call(config, prompt, directory, name, call):
     """Preserve returned usage/raw response per application attempt, including failures."""
     from src.behavior_pattern_mining.generation_release import active_release

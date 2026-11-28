@@ -151,7 +151,7 @@ class GenerationProvenanceTests(unittest.TestCase):
             with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
                  patch.object(extractor, "load_dotenv"), \
                  patch.object(extractor, "resolve_llm_runtime_config", return_value=config), \
-                 patch.object(extractor, "call_llm", return_value=("[]", "mock", {}, 0.1)) as call:
+                 patch.object(extractor, "call_llm", return_value=("```json\n[]\n```", "mock", {}, 0.1)) as call:
                 extractor.main(input_modes_dir=inputs, output_dir=out, days=14, n_states=2,
                                hamming_threshold=0, dataset_name="fixture")
             self.assertEqual(call.call_count, 4)
@@ -161,6 +161,8 @@ class GenerationProvenanceTests(unittest.TestCase):
                 name = f"state_transition_{band}.json"
                 request = json.loads((out / "requests" / f"run1_state_transition_{band}_attempt1.json").read_text())
                 self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][name])
+                raw = out / "llm_mode_records_run1" / f"state_transition_{band}_raw.txt"
+                self.assertEqual(raw.read_text(), "```json\n[]\n```")
 
     def test_estimate_does_not_write_and_tampered_contract_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -262,7 +264,7 @@ class GenerationProvenanceTests(unittest.TestCase):
             for method in ("proposed", "llm_only"):
                 output = Path(directory) / "fixture" / method
                 with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
-                     patch.object(strict, "call_llm", return_value=("[]", "mock", {}, 0.1)) as call:
+                     patch.object(strict, "call_llm", return_value=("```json\n[]\n```", "mock", {}, 0.1)) as call:
                     strict._generate_method(method=method, inputs={band: "input" for band in bands},
                         prompt_template="{STATE_TABLE} {TIME_BAND} {REPRESENTATION_DATA}",
                         state_table_text="状態\tA\n状態1\t0\n状態2\t1", method_dir=output,
@@ -272,6 +274,7 @@ class GenerationProvenanceTests(unittest.TestCase):
                 for band in bands:
                     request = json.loads((output / "requests" / f"run1_{band}_attempt1.json").read_text())
                     self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][band])
+                    self.assertEqual((output / "raw_api" / f"run_1_{band}_attempt_1.txt").read_text(), "```json\n[]\n```")
                 self.assertEqual(json.loads((output / "run_1.json").read_text()), [])
 
     def test_formal_strict_unknown_delivery_stops_before_next_band(self):
