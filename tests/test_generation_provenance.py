@@ -61,6 +61,19 @@ class GenerationProvenanceTests(unittest.TestCase):
                 ensure_generation_contract(root, contract, [output])
             self.assertFalse((root / "generation_contract.json").exists())
 
+    def test_formal_contract_without_state_ids_is_rejected_before_call(self):
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
+                   "time_bands": ["Morning"], "completion": {"application_attempt_limit": 2}}}}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release):
+            root = Path(directory) / "fixture"
+            contract = generation_contract(self.config, {"Morning": "prompt"})
+            ensure_generation_contract(root, contract)
+            call = Mock(return_value=("[]", "mock", {}, 0.1))
+            with self.assertRaisesRegex(ValueError, "lacks its state table IDs"):
+                recorded_call(self.config, "prompt", root, "run1_Morning_attempt1", call)
+            call.assert_not_called()
+
     def test_proposed_entry_reuses_same_input_and_rejects_changed_stn_before_any_write(self):
         from src.behavior_pattern_mining.llm import pattern_extractor as extractor
         with tempfile.TemporaryDirectory() as directory:

@@ -153,6 +153,10 @@ def recorded_call(config, prompt, directory, name, call):
             if contract.get("sha256") != digest(contract.get("payload")):
                 raise ValueError("invalid generation contract checksum")
             allowed_state_ids = contract["payload"].get("context", {}).get("allowed_state_ids")
+            if (contract["payload"].get("formal_release_sha256") != formal_release.get("sha256")
+                    or not isinstance(allowed_state_ids, list) or not allowed_state_ids
+                    or not all(isinstance(value, str) and value for value in allowed_state_ids)):
+                raise ValueError("formal generation contract lacks its state table IDs or release")
 
         def sync_directory():
             descriptor = os.open(requests, os.O_RDONLY)
