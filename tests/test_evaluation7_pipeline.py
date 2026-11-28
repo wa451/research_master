@@ -55,9 +55,12 @@ def run_worker(root):
                                 ("07:00:00", "ON"), ("08:00:00", "OFF"),
                                 ("12:00:00", "ON"), ("13:00:00", "OFF"),
                                 ("19:00:00", "ON"), ("20:00:00", "OFF")):
-                raw.write(f"{date} {hour} M1 {value}\n")
+                annotation = " Meal_Preparation begin" if day == 0 and hour == "01:00:00" else ""
+                raw.write(f"{date} {hour} M1 {value}{annotation}\n")
                 if day < 14:
                     writer.writerow((date, hour, "M1", value))
+        end_date = (start + timedelta(days=220)).strftime("%Y-%m-%d")
+        raw.write(f"{end_date} 00:00:00 M1 OFF Meal_Preparation end\n")
     sensor_map = synthetic / "sensor_map.json"
     sensor_map.write_text(json.dumps({"M1": "M1"}))
     truth = synthetic / "truth.csv"
@@ -89,6 +92,8 @@ def run_worker(root):
                           for item in intervals if item.start_time < training_end]
     assert prepared_intervals == expected_intervals
 
+    from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import write_14_preparation
+    write_14_preparation(raw_log, sensor_map, network_dir, state_path, release, 2, 0)
     patterns_dir = current_model_results_root() / namespace / condition
     prompts = []
     runtime_configs = []
@@ -140,7 +145,7 @@ def run_worker(root):
             "--n-states-list", "2", "--hamming-thresholds", "0", "--runs", "1",
             "--artifact-namespace", namespace, "--patterns-template", pattern_template,
             "--state-series-template", state_template, "--output-dir", str(evaluation_dir),
-            "--adl-intervals", str(truth), "--labeled-casas", str(synthetic / "missing.txt")]
+            "--adl-intervals", str(truth), "--labeled-casas", str(raw_log)]
     with patch.object(sys, "argv", args):
         eval7.main()
     with (evaluation_dir / "evaluation7_condition_summary_by_run.csv").open(encoding="utf-8", newline="") as stream:
@@ -163,9 +168,18 @@ def run_worker(root):
                                   dataset_name="aruba_individual", sensor_map_path=sensor_map,
                                   output_dir=direct_dir, llm_only_time_mode="split")
     full_args = ["eval6", "--best-condition-manifest", str(manifest), "--runs", "1",
-                 "--adl-intervals", str(truth), "--labeled-casas", str(synthetic / "missing.txt")]
+                 "--adl-intervals", str(truth), "--labeled-casas", str(raw_log)]
     with patch.object(sys, "argv", full_args):
         eval6.main()
+    wrong_truth_args = list(full_args)
+    wrong_truth_args[wrong_truth_args.index("--labeled-casas") + 1] = str(truth)
+    with patch.object(sys, "argv", wrong_truth_args):
+        try:
+            eval6.main()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Evaluation 6 accepted truth from a different source")
     strict_args = ["strict_generate", "--best-condition-manifest", str(manifest), "--runs", "1",
                    "--input-modes-dir", str(network_dir)]
     with patch.object(sys, "argv", strict_args), \
@@ -174,10 +188,7 @@ def run_worker(root):
          patch.object(strict_generate, "call_llm", return_value=("[]", "mock", {}, 0.01)):
         strict_generate.main()
     annotated = synthetic / "annotated.txt"
-    raw_lines = raw_log.read_text().splitlines()
-    raw_lines[0] += " Meal_Preparation begin"
-    raw_lines.append("2020-08-08 00:00:00 M1 OFF Meal_Preparation end")
-    annotated.write_text("\n".join(raw_lines) + "\n")
+    shutil.copyfile(raw_log, annotated)
     strict_eval_dir = current_model_results_root() / namespace / "strict_evaluation"
     with patch.object(sys, "argv", ["strict_score", "--best-condition-manifest", str(manifest),
                                      "--runs", "1", "--labeled-casas", str(annotated),
@@ -343,10 +354,7 @@ def run_worker(root):
     from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import prepare_154_inputs
     net154 = current_model_output_root() / namespace / "inputs154"
     source154 = synthetic / "labeled154.txt"
-    lines154 = raw_log.read_text().splitlines()
-    lines154[0] += " Meal_Preparation begin"
-    lines154[-1] += " Meal_Preparation end"
-    source154.write_text("\n".join(lines154) + "\n")
+    shutil.copyfile(raw_log, source154)
     prepare_154_inputs(source154, sensor_map, net154, manifest, release)
     series154 = net154 / "state_series.csv"
     patterns154 = current_model_results_root() / namespace / "aruba_individual_2_0_154days"
@@ -364,9 +372,11 @@ def run_worker(root):
     assert json.loads((eval154 / "evaluation8_summary.json").read_text())["runs_evaluated"] == [1]
     # Changing the state definitions, series, mapping source, or STN is rejected
     # before scoring, even if state IDs still look the same.
-    for path in (net154 / "states.txt", series154, sensor_map, net154 / "state_transition_Morning.json"):
+    for path in (net154 / "states.txt", series154, sensor_map, net154 / "state_transition_Morning.json", net154 / "input_preparation_154.json"):
         original = path.read_bytes()
-        path.write_bytes(original + b"\n")
+        modified = original.replace(b"\t0", b"\t1", 1) if path.name == "states.txt" else original + b"\n"
+        assert modified != original
+        path.write_bytes(modified)
         try:
             with patch.object(sys, "argv", args154), patch.object(eval8, "evaluate_proposed_154days", side_effect=AssertionError("scored changed input")):
                 try:
@@ -445,6 +455,17 @@ def run_worker(root):
                    "start": "2026-09-01T00:00:00+09:00", "end_exclusive": "2026-09-05T00:00:00+09:00"},
         "conversion_report": {"output_events": len(home_rows), "duplicate_events_removed": 0}}))
     home_output = synthetic / "home_output"
+    original_table = table.read_bytes()
+    altered_table = original_table.replace(b"\t0", b"\t1", 1)
+    assert altered_table != original_table
+    table.write_bytes(altered_table)
+    try:
+        assert eval10.main(["--snapshot", str(snapshot), "--stage", "prepare",
+                            "--eval7-best-condition-manifest", str(manifest),
+                            "--output-dir", str(home_output)]) == 2
+        assert not home_output.exists()
+    finally:
+        table.write_bytes(original_table)
     assert eval10.main(["--snapshot", str(snapshot), "--stage", "prepare",
                         "--eval7-best-condition-manifest", str(manifest),
                         "--output-dir", str(home_output)]) == 0
@@ -494,6 +515,8 @@ class OfflinePipelineIntegrationTests(unittest.TestCase):
                 "socket.socket.connect = blocked\n"
                 "socket.socket.connect_ex = blocked_ex\n"
                 "socket.socket.sendto = blocked_sendto\n"
+                "def blocked_dns(*args, **kwargs): raise RuntimeError('external network blocked')\n"
+                "socket.getaddrinfo = blocked_dns\n"
             )
             env = os.environ.copy()
             env.update(PYTHONPATH=os.pathsep.join((str(net_guard), str(repo), str(repo / "tests"))),

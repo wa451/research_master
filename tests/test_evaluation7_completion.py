@@ -15,12 +15,14 @@ import test_evaluation10_switchbot as eval10_fixtures
 
 
 class Evaluation7CompletionTests(unittest.TestCase):
-    def test_producer_record_is_accepted_and_tampering_is_rejected(self):
+    @patch("src.behavior_pattern_mining.evaluation.aruba_formal_inputs.verify_14_generation")
+    def test_producer_record_is_accepted_and_tampering_is_rejected(self, _verify_14_generation):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / "results" / "test" / "evaluation7"
             adl = root / "adl.csv"
             adl.write_text("start_time,end_time,raw_label,adl_category\n2020-01-01 00:00:00,2020-08-08 00:00:00,Meal_Preparation,Meal\n")
+            _verify_14_generation.return_value = {"source": str(adl)}
             release = {"sha256": "release", "payload": {"source_commit": "commit", "protocol": {
                 "protocol_id": "test", "run_ids": [1, 2], "time_bands": ["Morning"],
                 "aruba": {"n_states": [10, 15], "hamming_thresholds": [0],

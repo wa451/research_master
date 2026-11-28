@@ -42,13 +42,14 @@ def row(pattern_id: str, occurrences: int, precision: float) -> dict[str, object
 
 class Evaluation8FrequencyStratifiedTests(unittest.TestCase):
     def test_formal_mode_stops_before_reading_unverified_artifacts(self) -> None:
-        release = {"sha256": "release", "payload": {"protocol": {"protocol_id": "fixture"}}}
+        release = {"sha256": "release", "payload": {"protocol": {"protocol_id": "fixture", "models": ["sol"]}}}
         for scope in ("comparison_14days", "comparison_30days", "proposed_154days"):
             args = SimpleNamespace(analysis_scope=scope, output_dir=Path("/tmp/fixture/evaluation8"),
                                    evaluation6_details=None, best_condition_manifest=None)
             with self.subTest(scope=scope), \
                  patch.object(evaluation8, "parse_args", return_value=args), \
                  patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                 patch.object(evaluation8, "current_model_identity", return_value=SimpleNamespace(model_id="sol")), \
                  patch.object(evaluation8, "load_details") as load_details, \
                  patch.object(evaluation8, "evaluate_proposed_154days") as evaluate:
                 with self.assertRaises(ValueError):

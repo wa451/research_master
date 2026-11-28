@@ -96,6 +96,8 @@ def main() -> None:
         validate_selection_manifest(args.best_condition_manifest, formal_release)
         from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
         validate_completion(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_upstream_14
+        validate_upstream_14(formal_release, args.best_condition_manifest, paths.state_series, { "proposed": (paths.proposed_dir, "strict"), "direct": (paths.llm_only_dir, "strict") }, "strict", args.labeled_casas)
         from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_generation_conditions
         validate_generation_conditions(args.best_condition_manifest, "strict", {
             "proposed": (paths.proposed_dir, "strict"),

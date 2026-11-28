@@ -714,6 +714,9 @@ def main() -> None:
         validate_selection_manifest(args.best_condition_manifest, formal_release)
         from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
         validate_completion(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_upstream_14
+        truth_path = args.labeled_casas if args.labeled_casas is not None and args.labeled_casas.exists() else args.adl_intervals
+        validate_upstream_14(formal_release, args.best_condition_manifest, args.state_series, { "proposed": (args.patterns_proposed.parent, "proposed"), "direct": (args.patterns_direct.parent, "direct") }, "full", truth_path)
         from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_generation_conditions
         validate_generation_conditions(args.best_condition_manifest, "full", {
             "proposed": (args.patterns_proposed.parent, "proposed"),

@@ -691,6 +691,11 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
             require_formal_completion(formal_release, {
                 "proposed": (next(iter(parents)), "proposed"),
             }, run_ids, expected_model=formal_release["payload"]["protocol"]["aruba"]["selection_model"])
+            from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation
+            preparation = verify_14_generation(next(iter(parents)), formal_release, state_series_path, n_states, hamming_threshold)
+            from src.behavior_pattern_mining.generation_release import sha256
+            if sha256(adl_source) != sha256(preparation["source"]):
+                raise ValueError("Evaluation 7 truth differs from the prepared sensor source")
         if missing_pattern_paths and not args.skip_missing_runs:
             run, path = missing_pattern_paths[0]
             skipped = {

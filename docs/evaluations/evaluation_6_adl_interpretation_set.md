@@ -371,7 +371,7 @@ uv run python scripts/evaluate_6_compare_adl_interpretation_set.py \
 | `proposed` | 14日版の時間帯別状態遷移ネットワークから抽出したLLM JSON。 | `time_band_interpretations` を `sequence × time_period` に展開し、対象時間帯内の出現だけでset比較する。 |
 | `direct_log_baseline` | 14日分の前処理済み代表状態系列を同じ4時間帯ごとにLLMへ入力して抽出したJSON。 | 各JSON recordの `time_period` を使い、同じ `state_series.csv` の当該時間帯内だけで系列出現を検索する。 |
 
-正式releaseを指定したFull・Strictでは、評価7の選定manifestだけでなく正式完了記録と上流成果物を検証する。両手法の予定runが揃い、生成契約・選定条件・入力が一致した場合に `evaluation6_completion.json` を保存する。完了記録にはrelease、上流記録、選定条件、モデル、手法、runと入力・出力ファイルのハッシュが含まれる。記録と成果物の同時改変に対する真正性は保証しない。評価8での検証は後続フェーズで対応する。
+正式releaseを指定したFull・Strictでは、評価7の選定manifestだけでなく正式完了記録と上流成果物を検証する。両手法の予定runが揃い、生成契約・選定条件・入力が一致した場合に `evaluation6_completion.json` を保存する。完了記録にはrelease、上流記録、選定条件、モデル、手法、runと入力・出力ファイルのハッシュが含まれる。記録と成果物の同時改変に対する真正性は保証しない。評価8での検証は後続フェーズで対応する。 14日状態表・STN・系列の準備記録と、同じ元ログの正解・生成契約も照合する。
 
 ## 処理手順の内部仕様
 

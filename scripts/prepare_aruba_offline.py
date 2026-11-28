@@ -40,6 +40,11 @@ def main():
     parser.add_argument('--source-commit',required=True)
     args=parser.parse_args();audit=args.audit_dir.resolve()
     protocol=json.loads((ROOT/'configs/regeneration_protocol_20261030.json').read_text())
+    from src.behavior_pattern_mining.generation_release import active_release
+    from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import write_14_preparation
+    release=active_release()
+    if not release or release['payload']['source_commit'] != args.source_commit:
+        raise ValueError('matching formal release and source commit are required')
     namespace=protocol['protocol_id'];models=('gpt-5.6-sol','claude-fable-5')
     roots=[ROOT/'output'/model/namespace for model in models]
     marker=audit/'formal_preparation_aruba.json'
@@ -56,7 +61,7 @@ def main():
         source_preprocessing_cache='model-independent native sensor intervals only; no state extraction or ADL labels',
         permitted_new_artifact_roots=[str(p.relative_to(ROOT)) for p in roots],safety=counters,states=[],
         llm_patterns_generated=False,metrics_computed=False)
-    write_json(marker,record);cache={}
+    write_json(marker,record);cache={};training_check_cache={}
     for k in protocol['aruba']['n_states']:
         for h in protocol['aruba']['hamming_thresholds']:
             condition=f'aruba_individual_{k}_{h}_14days';table=ROOT/'state'/f'{condition}.txt'
@@ -81,6 +86,7 @@ def main():
                     network_dir=str(inputs.relative_to(ROOT)),networks=networks,
                     interval_count=len(spans),period_start=spans[0].start_time.isoformat(),period_end_exclusive=spans[-1].end_time.isoformat())
                 write_json(inputs/'input_preparation.json',row)
+                write_14_preparation(source, sensor_map, inputs, state, release, k, h, mapping_spans=spans, training_check_cache=training_check_cache)
                 record['states'].append(row)
             write_json(marker,record)
             print(f'Aruba K={k}, h={h}: {len(spans)} intervals prepared for both models',flush=True)

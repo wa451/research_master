@@ -22,6 +22,11 @@ def scoring_input_hashes(rows, release, adl_source):
         pattern = Path(row["patterns_path"]).resolve()
         files.update((str(pattern), str(Path(row["state_series"]).resolve()),
                       str(pattern.parent / "generation_contract.json")))
+        contract = json.loads((pattern.parent / "generation_contract.json").read_text(encoding="utf-8"))
+        preparation = contract["payload"].get("context", {}).get("input_preparation")
+        if preparation:
+            files.add(str(Path(preparation).resolve()))
+            files.update(json.loads(Path(preparation).read_text(encoding="utf-8"))["files"])
         for band in release["payload"]["protocol"]["time_bands"]:
             stem = pattern.parent / f"llm_mode_records_run{int(row['run'])}" / f"state_transition_{band}"
             files.update((str(stem.with_suffix(".json")),
@@ -73,6 +78,12 @@ def validate_rows(rows, release):
                                   protocol["run_ids"], expected_model=aruba["selection_model"])
         contract = json.loads((directory / "generation_contract.json").read_text(encoding="utf-8"))
         context = contract["payload"].get("context", {})
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation
+        matching = [row for row in rows if int(row["n_states"]) == k and int(row["hamming_threshold"]) == h]
+        state_series = Path(matching[0]["state_series"]).resolve()
+        if any(Path(row["state_series"]).resolve() != state_series for row in matching):
+            raise ValueError("Evaluation 7 condition runs use different state series")
+        verify_14_generation(directory, release, state_series, k, h)
         if any(context.get(key) != value for key, value in
                (("K", k), ("h", h), ("days", aruba["generation_days"]))):
             raise ValueError("Evaluation 7 generation contract condition mismatch")
@@ -89,6 +100,11 @@ def write_completion(output_dir, rows, release, adl_source):
         directory = Path(row["patterns_path"]).resolve().parent
         files.add(str(Path(row["patterns_path"]).resolve()))
         files.add(str(directory / "generation_contract.json"))
+        contract = json.loads((directory / "generation_contract.json").read_text(encoding="utf-8"))
+        preparation = contract["payload"].get("context", {}).get("input_preparation")
+        if preparation:
+            files.add(str(Path(preparation).resolve()))
+            files.update(json.loads(Path(preparation).read_text(encoding="utf-8"))["files"])
         for band in release["payload"]["protocol"]["time_bands"]:
             stem = directory / f"llm_mode_records_run{int(row['run'])}" / f"state_transition_{band}"
             files.add(str(stem.with_suffix(".json")))
@@ -134,6 +150,17 @@ def validate_completion(manifest_path, release):
             or summary.get("evaluation_role") != "validation" or summary.get("split_mode") != "holdout"
             or summary.get("skipped_runs") or summary.get("skipped_conditions")):
         raise ValueError("Evaluation 7 summary model, split or completion mismatch")
+    from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation
+    truth_hash = sha256(summary["adl_intervals"])
+    checked = set()
+    for row in rows:
+        directory = Path(row["patterns_path"]).resolve().parent
+        if directory in checked:
+            continue
+        prepared = verify_14_generation(directory, release, row["state_series"], int(row["n_states"]), int(row["hamming_threshold"]))
+        if sha256(prepared["source"]) != truth_hash:
+            raise ValueError("Evaluation 7 truth differs from prepared sensor data")
+        checked.add(directory)
     required_inputs.add(str(Path(summary["adl_intervals"]).resolve()))
     if not required_inputs.issubset(files):
         raise ValueError("Evaluation 7 completion missing required inputs")

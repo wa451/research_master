@@ -48,6 +48,8 @@ def prepare_154_inputs(source, sensor_map, directory, selection_path, release):
             visual.export_mode_to_json(band, str(directory / f"state_transition_{band}.json"))
         spans = fixed_table_series(source, table, sensor_map, selection["hamming_threshold"], smoothing, {})
         cutoff = spans[0].start_time + timedelta(days=154)
+        if spans[-1].end_time < cutoff:
+            raise ValueError("154-day source does not cover the generation period")
         generated = [(item.start, item.end, visual._state_to_label(item.state)) for item in visual._state_intervals()]
         mapped = [(item.start_time, min(item.end_time, cutoff), item.state_id)
                   for item in spans if item.start_time < cutoff]
@@ -130,8 +132,117 @@ def verify_154_generation(args, release):
     expected_prompts = {p.name: build_mode_user_message(p) for p in sorted(preparation_path.parent.glob("state_transition_*.json"))}
     if contract["payload"]["requests"] != expected_prompts:
         raise ValueError("formal 154-day STN does not match generated prompts")
-    return {"input_preparation": str(preparation_path), "selection_manifest": str(args.best_condition_manifest),
+    return {"input_preparation": str(preparation_path), "input_preparation_sha256": sha256(preparation_path),
+            "truth_source_sha256": sha256(args.labeled_casas), "selection_manifest": str(args.best_condition_manifest),
             "selection_manifest_sha256": sha256(args.best_condition_manifest),
             "generation_contract": str(directory / "generation_contract.json"),
             "generation_contract_sha256": sha256(directory / "generation_contract.json"),
             "state_series_sha256": sha256(args.state_series)}
+
+NAME14 = "input_preparation_14.json"
+
+
+def write_14_preparation(source, sensor_map, directory, state_series, release, n_states, h, *, mapping_spans=None, training_check_cache=None):
+    """Check the audited 14-day states/networks and map the scoring series with that table."""
+    from src.behavior_pattern_mining.states.state_mapping import load_state_mapping
+    source, sensor_map, directory, state_series = (Path(p).resolve() for p in (source, sensor_map, directory, state_series))
+    table = directory / "states.txt"
+    protocol = release["payload"]["protocol"]
+    if n_states not in protocol["aruba"]["n_states"] or h not in protocol["aruba"]["hamming_thresholds"]:
+        raise ValueError("14-day preparation condition outside release grid")
+    columns, mapping = load_state_mapping(table)
+    key = (sha256(source), sha256(sensor_map), n_states, h, protocol["aruba"]["smoothing_window_sec"])
+    initial_source_hashes = key[:2]
+    cache = training_check_cache if training_check_cache is not None else {}
+    if key not in cache:
+        with tempfile.TemporaryDirectory() as temp:
+            converted = Path(temp) / "events.csv"
+            convert_labeled_casas_to_event_csv(source, converted, load_sensor_map(sensor_map))
+            visual = StateTransitionVisualizer(n_representative_states=n_states, hamming_threshold=h,
+                                               data_duration_days=14, smoothing_window_sec=key[-1])
+            events = visual.load_data(str(converted))
+            visual.create_state_vectors(events)
+            visual.extract_representative_states()
+            visual.map_to_representative_states()
+            visual.compute_transition_matrix()
+            visual.compute_transition_matrix_by_modes()
+            expected_table = Path(temp) / "states.txt"
+            visual.save_state_table(str(expected_table))
+            expected_networks = {}
+            for band in BANDS:
+                target = Path(temp) / f"state_transition_{band}.json"
+                visual.export_mode_to_json(band, str(target))
+                expected_networks[band] = json.loads(target.read_text(encoding="utf-8"))
+            cache[key] = (load_state_mapping(expected_table), expected_networks)
+    expected_mapping, expected_networks = cache[key]
+    if (columns, mapping) != expected_mapping:
+        raise ValueError("14-day state table differs from the source-generated definition")
+    for band in BANDS:
+        if json.loads((directory / f"state_transition_{band}.json").read_text(encoding="utf-8")) != expected_networks[band]:
+            raise ValueError("14-day STN differs from the source-generated network")
+    active = {label: [sensor for sensor, value in zip(columns, vector) if value] for vector, label in mapping.items()}
+    for band in BANDS:
+        network = json.loads((directory / f"state_transition_{band}.json").read_text(encoding="utf-8"))
+        for node in network["nodes"]:
+            if node["state_id"] == "その他":
+                continue
+            if node["state_id"] not in active or node["active_sensors"] != active[node["state_id"]]:
+                raise ValueError("14-day STN state definition differs from state table")
+    spans = (mapping_spans if mapping_spans is not None else
+             fixed_table_series(source, table, sensor_map, h, protocol["aruba"]["smoothing_window_sec"], {}))
+    if spans[-1].end_time < spans[0].start_time + timedelta(days=14):
+        raise ValueError("14-day source does not cover the generation period")
+    if (sha256(source), sha256(sensor_map)) != initial_source_hashes:
+        raise ValueError("14-day source or sensor map changed during preparation")
+    with tempfile.TemporaryDirectory() as temp:
+        recomputed = Path(temp) / "state_series.csv"
+        write_state_series_csv(spans, recomputed)
+        if sha256(recomputed) != sha256(state_series):
+            raise ValueError("14-day state series differs from the state table and source")
+    paths = [source, sensor_map, table, state_series, *(directory / f"state_transition_{band}.json" for band in BANDS)]
+    record = {"status": "complete", "release": release["sha256"], "source": str(source),
+              "sensor_map": str(sensor_map), "state_table": str(table), "state_series": str(state_series),
+              "n_states": n_states, "hamming_threshold": h, "days": 14,
+              "smoothing_window_sec": protocol["aruba"]["smoothing_window_sec"],
+              "files": {str(path): sha256(path) for path in paths}}
+    destination = directory / NAME14
+    if destination.exists():
+        raise FileExistsError("14-day input preparation already exists")
+    destination.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return record
+
+
+def verify_14_preparation(directory, release, *, state_series=None, n_states=None, h=None):
+    directory = Path(directory).resolve()
+    path = directory / NAME14
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record.get("status") != "complete" or record.get("release") != release["sha256"] or record.get("days") != 14:
+        raise ValueError("14-day preparation release or status mismatch")
+    if record.get("smoothing_window_sec") != release["payload"]["protocol"]["aruba"]["smoothing_window_sec"]:
+        raise ValueError("14-day preprocessing mismatch")
+    if n_states is not None and record.get("n_states") != n_states or h is not None and record.get("hamming_threshold") != h:
+        raise ValueError("14-day preparation condition mismatch")
+    if state_series is not None and Path(record["state_series"]).resolve() != Path(state_series).resolve():
+        raise ValueError("14-day state series differs from generation inputs")
+    required = {record[key] for key in ("source", "sensor_map", "state_table", "state_series")}
+    required.update(str(directory / f"state_transition_{band}.json") for band in BANDS)
+    if not required.issubset(record["files"]):
+        raise ValueError("14-day preparation missing inputs")
+    for name, value in record["files"].items():
+        if sha256(name) != value:
+            raise ValueError("14-day preparation input checksum mismatch")
+    return record
+
+
+def verify_14_generation(directory, release, state_series, n_states, h):
+    from src.behavior_pattern_mining.llm.pattern_extractor import build_mode_user_message
+    contract = json.loads((Path(directory) / "generation_contract.json").read_text(encoding="utf-8"))
+    context = contract["payload"]["context"]
+    path = Path(context.get("input_preparation", ""))
+    if path.name != NAME14 or sha256(path) != context.get("input_preparation_sha256"):
+        raise ValueError("14-day generation does not bind prepared inputs")
+    record = verify_14_preparation(path.parent, release, state_series=state_series, n_states=n_states, h=h)
+    prompts = {p.name: build_mode_user_message(p) for p in sorted(path.parent.glob("state_transition_*.json"))}
+    if prompts != contract["payload"]["requests"]:
+        raise ValueError("14-day STN differs from generation prompts")
+    return record

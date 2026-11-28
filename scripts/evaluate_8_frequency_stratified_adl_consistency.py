@@ -1667,6 +1667,9 @@ def write_mode_outputs(
         "occurrence_weight_validation": weight_validation,
         "output_files": output_files,
     }
+    if input_summary.get("formal_upstream") is not None:
+        from src.behavior_pattern_mining.generation_release import sha256
+        summary["output_sha256"] = {name: sha256(output_dir / name) for name in output_files if name != "evaluation8_summary.json"}
     if args.analysis_scope in COMPARISON_SCOPES:
         summary["by_method_frequency_band"] = by_method_band
     (output_dir / "evaluation8_summary.json").write_text(
@@ -1687,6 +1690,8 @@ def validate_formal_inputs(args: argparse.Namespace, release: dict[str, Any]) ->
     if args.analysis_scope == "comparison_30days":
         raise ValueError("30-day comparison is a legacy scope, not a formal protocol condition")
     model = current_model_identity().model_id
+    if model not in protocol["models"]:
+        raise ValueError("Evaluation 8 model is outside the formal release")
     if args.analysis_scope == "comparison_14days":
         if args.evaluation6_details is None:
             raise ValueError("formal comparison requires Evaluation 6 details")
@@ -1747,6 +1752,8 @@ def main() -> None:
     else:
         source_rows, occurrence_count_source, input_summary = evaluate_proposed_154days(args)
     if formal_input is not None:
+        if validate_formal_inputs(args, release) != formal_input:
+            raise ValueError("Evaluation 8 inputs changed during scoring")
         input_summary["formal_upstream"] = formal_input
     fixed_edges = parse_fixed_frequency_bin_edges(
         getattr(args, "fixed_frequency_bin_edges", ",".join(map(str, DEFAULT_FIXED_FREQUENCY_BIN_EDGES)))

@@ -48,6 +48,32 @@ def validate_generation_conditions(selection_path, mode, methods):
     return selection, model_ids, input_files
 
 
+def validate_upstream_14(release, selection_path, state_series, methods, mode, truth_path):
+    """Tie scoring and both methods to the selected validation state definition."""
+    from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation
+    selection = json.loads(Path(selection_path).read_text(encoding="utf-8"))
+    with (Path(selection_path).parent / "evaluation7_condition_summary_by_run.csv").open(encoding="utf-8", newline="") as stream:
+        rows = [row for row in csv.DictReader(stream) if int(row["n_states"]) == selection["n_states"] and int(row["hamming_threshold"]) == selection["hamming_threshold"]]
+    if not rows:
+        raise ValueError("selected validation inputs are missing")
+    source_series = Path(rows[0]["state_series"])
+    record = verify_14_generation(Path(rows[0]["patterns_path"]).parent, release, source_series,
+                                  selection["n_states"], selection["hamming_threshold"])
+    if sha256(state_series) != sha256(source_series):
+        raise ValueError("Evaluation 6 state series differs from selected validation inputs")
+    if sha256(truth_path) != sha256(record["source"]):
+        raise ValueError("Evaluation 6 truth differs from the prepared sensor source")
+    for method, (directory, _) in methods.items():
+        contract = json.loads((Path(directory) / "generation_contract.json").read_text(encoding="utf-8"))
+        context = contract["payload"]["context"]
+        if mode == "full" and method == "proposed":
+            verify_14_generation(directory, release, state_series, selection["n_states"], selection["hamming_threshold"])
+            continue
+        origin = context if mode == "full" else context.get("provenance", {})
+        if origin.get("state_table_sha256") != sha256(record["state_table"]) or origin.get("source_log_sha256") != sha256(record["source"]):
+            raise ValueError("Evaluation 6 generation source or state table differs from validation")
+
+
 def write_completion(output_dir, release, selection_path, mode, methods, run_rows, state_series, truth_path):
     output_dir = Path(output_dir)
     selection_path = Path(selection_path).resolve()
@@ -55,6 +81,7 @@ def write_completion(output_dir, release, selection_path, mode, methods, run_row
     protocol = release["payload"]["protocol"]
     runs = protocol["run_ids"]
     require_formal_completion(release, methods, runs)
+    validate_upstream_14(release, selection_path, state_series, methods, mode, truth_path)
     names = {"full": {"proposed", "direct_log_baseline"},
              "strict": {"proposed_strict", "llm_only_strict"}}[mode]
     expected = {(method, run) for method in names for run in runs}
@@ -145,4 +172,5 @@ def verify_completion(record_path, release, *, expected_mode=None):
         if not required.issubset(input_names):
             raise ValueError("Evaluation 6 completion missing method artifacts")
     require_formal_completion(release, methods, runs, expected_model=record["model_id"])
+    validate_upstream_14(release, record["selection_manifest"], record["state_series"], methods, mode, record["truth_path"])
     return record

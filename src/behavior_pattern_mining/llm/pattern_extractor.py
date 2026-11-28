@@ -668,6 +668,13 @@ def main(
                         "max_parse_retries": MAX_PARSE_RETRIES}
     from src.behavior_pattern_mining.generation_release import active_release, sha256
     release = active_release(llm_config)
+    if release and effective_days == 14 and dataset_name == "aruba_individual":
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import NAME14, verify_14_preparation
+        if input_modes_dir is None:
+            raise ValueError("formal 14-day generation requires prepared inputs")
+        verify_14_preparation(input_modes_dir, release, n_states=effective_n_states, h=effective_hamming_threshold)
+        contract_context["input_preparation"] = str((input_modes_dir / NAME14).resolve())
+        contract_context["input_preparation_sha256"] = sha256(input_modes_dir / NAME14)
     if release and effective_days == 154 and dataset_name == "aruba_individual":
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import NAME, verify_154_inputs
         if input_modes_dir is None:

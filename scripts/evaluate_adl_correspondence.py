@@ -807,6 +807,8 @@ def main() -> None:
         if definition.resolve() not in allowed_definitions:
             raise ValueError("formal Evaluation 5 state definition differs from generated inputs")
         namespace = release["payload"]["protocol"]["protocol_id"]
+        if args.no_auto_generate_baselines:
+            raise ValueError("formal Evaluation 5 requires newly generated baselines")
         if namespace not in args.output_dir.resolve().parts or args.skip_missing_runs:
             raise ValueError("formal Evaluation 5 requires fresh namespace and complete runs")
         for name in ("patterns_frequency", "patterns_rule_light", "patterns_rule_medium", "patterns_rule_strong"):
@@ -1132,6 +1134,14 @@ def main() -> None:
         "notes": notes,
     }
 
+    if release:
+        if any("generation failed:" in item.get("reason", "") for item in skipped_methods):
+            raise ValueError("formal Evaluation 5 baseline generation failed; summary not written")
+        if any(not getattr(args, name).is_file() for name in ("patterns_frequency", "patterns_rule_light", "patterns_rule_medium", "patterns_rule_strong")):
+            raise ValueError("formal Evaluation 5 baseline output is missing")
+        if verify_154_generation(formal_args, release) != provenance:
+            raise ValueError("Evaluation 5 inputs changed during scoring")
+        summary["formal_upstream"] = provenance
     write_pattern_groundedness_outputs(
         output_dir=args.output_dir,
         pattern_detail_rows=detail_rows,
