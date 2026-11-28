@@ -73,3 +73,5 @@ results/
 ## 2026-10-29: 再開とsnapshotの入力同一性
 
 新規LLM出力は `generation_contract.json` と `requests/` に完成prompt・実行設定・コードhash・attempt応答を保存する。旧契約なし・不一致の出力へ現在の記録を後付けせず、新しい出力先で停止する。新規凍結は独立copyを使い、旧hardlink snapshotは自動移行しない。詳細と適用経路: [実装確認](../research/implementation_readiness_2026-10-29.md)。
+
+正式releaseでは送信前にpending記録を保存し、同じrunと時間帯の処理をロックする。応答保存前の中断や通信例外の後は送信状態が不明として停止し、自動再送しない。応答は一時ファイルへ保存してから置換する。SDK内部の送信回数やAWS側の課金はローカル記録から確定できない。

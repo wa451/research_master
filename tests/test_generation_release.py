@@ -119,12 +119,23 @@ class FormalGenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); fn = Mock(side_effect=RuntimeError("transport"))
             with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=self.release):
-                for _ in range(2):
-                    with self.assertRaisesRegex(RuntimeError, "transport"):
-                        recorded_call(self.config, "prompt", root, "run1_Morning_attempt1", fn)
-                with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
+                with self.assertRaisesRegex(RuntimeError, "transport"):
                     recorded_call(self.config, "prompt", root, "run1_Morning_attempt1", fn)
-            self.assertEqual(fn.call_count, 2)
+                for attempt in (1, 2, 3):
+                    with self.assertRaisesRegex(RuntimeError, "unknown delivery status"):
+                        recorded_call(self.config, "prompt", root, f"run1_Morning_attempt{attempt}", fn)
+            self.assertEqual(fn.call_count, 1)
+
+    def test_interruption_before_response_save_blocks_resend(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fn = Mock(side_effect=KeyboardInterrupt())
+            with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=self.release):
+                with self.assertRaises(KeyboardInterrupt):
+                    recorded_call(self.config, "prompt", root, "run1_Morning_attempt1", fn)
+                with self.assertRaisesRegex(RuntimeError, "unknown delivery status"):
+                    recorded_call(self.config, "prompt", root, "run1_Morning_attempt2", fn)
+            self.assertEqual(fn.call_count, 1)
 
     def test_valid_full_and_strict_schemas_and_unknown_label_are_preserved(self):
         row = {"パターン名": "test", "解釈の根拠": "observed", "ADL系列ラベル": ["Unknown_ADL"],

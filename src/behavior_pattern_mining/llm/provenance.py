@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import fcntl
+import tempfile
 from pathlib import Path
 
 
@@ -137,10 +140,48 @@ def recorded_call(config, prompt, directory, name, call):
     from src.behavior_pattern_mining.llm.formal_generation import prepare_call, validate_response
     formal_release = active_release(config)
     if formal_release:
-        prior = prepare_call(directory, name, formal_release, digest(request_payload(config, prompt)))
-        if prior is not None:
-            # A received [] is a completed prediction, including after a crash/resume.
-            return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
+        requests = Path(directory) / "requests"
+        requests.mkdir(parents=True, exist_ok=True)
+        group = name.rsplit("_attempt", 1)[0]
+        with (requests / f"{group}.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            pending = requests / f"{group}.pending"
+            if pending.exists():
+                raise RuntimeError("formal request has unknown delivery status; manual investigation required")
+            prior = prepare_call(directory, name, formal_release, digest(request_payload(config, prompt)))
+            if prior is not None:
+                return prior["raw_response"], prior["backend"], prior["usage"], prior["duration_sec"]
+            target = requests / f"{name}_response.json"
+            if target.exists():
+                raise RuntimeError("formal attempt already recorded; use the next attempt identifier")
+            save_request(directory, name, config, prompt)
+            with pending.open("x", encoding="utf-8") as stream:
+                json.dump({"request": name}, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            directory_fd = os.open(requests, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+            text, backend, usage, duration = call(config, prompt)
+            payload = {"status": "response_received", "raw_response": text,
+                       "backend": backend, "usage": usage, "duration_sec": duration}
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=requests, delete=False) as stream:
+                json.dump(payload, stream, ensure_ascii=False, indent=2)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+                temporary = Path(stream.name)
+            os.replace(temporary, target)
+            directory_fd = os.open(requests, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+            pending.unlink()
+            validate_response(text, group.rsplit("_", 1)[-1])
+            return text, backend, usage, duration
     save_request(directory, name, config, prompt)
     path = Path(directory) / "requests" / f"{name}_response.json"
     index = 1
