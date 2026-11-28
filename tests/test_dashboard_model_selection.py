@@ -271,6 +271,8 @@ class DashboardModelSelectionTests(unittest.TestCase):
             steps = build_evaluation6_steps(settings)
 
         compare = next(step for step in steps if step.step_id == "eval6_compare")
+        direct = next(step for step in steps if step.step_id == "eval6_direct_baseline")
+        self.assertEqual(direct.command[direct.command.index("--best-condition-manifest") + 1], str(manifest_path))
         self.assertEqual(compare.command[compare.command.index("--label-mode") + 1], "nine")
         self.assertIn(str(manifest_path), compare.command)
         self.assertIn(str(paths["patterns_proposed"]), compare.command)

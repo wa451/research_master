@@ -573,6 +573,7 @@ def build_evaluation6_steps(settings: dict[str, Any]) -> list[EvaluationStep]:
     )
 
     direct_cmd = script_cmd(runner, "scripts/run_direct_log_baseline.py")
+    add_arg(direct_cmd, "--best-condition-manifest", manifest_path)
     add_arg(direct_cmd, "--log-days", days)
     add_arg(direct_cmd, "--state-days", days)
     add_flag(direct_cmd, "--extract-only", True)

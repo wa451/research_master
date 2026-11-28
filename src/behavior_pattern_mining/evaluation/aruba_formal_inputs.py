@@ -90,6 +90,26 @@ def verify_154_inputs(directory, release, selection_path=None, state_series=None
             raise ValueError("154-day preparation input checksum mismatch")
     return record
 
+def selected_14_preparation(selection_path, release):
+    """Validate an existing selection without running parameter selection."""
+    import csv
+    from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+    from src.behavior_pattern_mining.llm.formal_generation import validate_selection_manifest
+    selection_path = Path(selection_path)
+    selection = validate_selection_manifest(selection_path, release)
+    validate_completion(selection_path, release)
+    with (selection_path.parent / "evaluation7_condition_summary_by_run.csv").open(encoding="utf-8", newline="") as stream:
+        rows = [row for row in csv.DictReader(stream)
+                if int(row["n_states"]) == selection["n_states"]
+                and int(row["hamming_threshold"]) == selection["hamming_threshold"]]
+    if not rows:
+        raise ValueError("selected validation generation inputs are missing")
+    row = rows[0]
+    preparation = verify_14_generation(Path(row["patterns_path"]).parent, release,
+                                       row["state_series"], selection["n_states"], selection["hamming_threshold"])
+    return selection, preparation
+
+
 def verify_154_generation(args, release):
     from experiment_config import current_model_identity
     from scripts.evaluate_6_compare_adl_interpretation_set import path_for_run

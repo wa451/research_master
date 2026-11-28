@@ -26,6 +26,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run the direct-log LLM baseline"
     )
+    parser.add_argument("--best-condition-manifest", type=Path, default=None,
+                        help="Completed Evaluation 7 selection required for formal generation.")
     parser.add_argument(
         "--log-days",
         type=int,
@@ -127,6 +129,7 @@ def main() -> None:
         estimate_cost=args.estimate_cost,
         output_dir=args.output_dir,
         llm_only_time_mode=args.llm_only_time_mode,
+        best_condition_manifest=args.best_condition_manifest,
     )
     if not args.extract_only and not args.estimate_cost:
         direct_log.main()

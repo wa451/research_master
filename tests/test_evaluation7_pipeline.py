@@ -166,7 +166,8 @@ def run_worker(root):
         direct_log_extractor.main(log_days=14, state_days=14, runs=1, n_states=2,
                                   hamming_threshold=0, smoothing_window_sec=5,
                                   dataset_name="aruba_individual", sensor_map_path=sensor_map,
-                                  output_dir=direct_dir, llm_only_time_mode="split")
+                                  output_dir=direct_dir, llm_only_time_mode="split",
+                                  best_condition_manifest=manifest)
     full_args = ["eval6", "--best-condition-manifest", str(manifest), "--runs", "1",
                  "--adl-intervals", str(truth), "--labeled-casas", str(raw_log)]
     with patch.object(sys, "argv", full_args):

@@ -242,3 +242,5 @@ Studio保存ファイルは通常のHestiaカスタムシナリオであり、�
 ## 2026-10-29: Wake-up定義の移行
 
 旧`wake-window-minutes`欄は無効化した。評価6 Full/Strict・7の生成コマンドでは`--label-mode nine`を明示し、Wake-upを両集合から除く。主睡眠終了の時点イベントはオフライン監査で独立採点する。旧10カテゴリ感度はCLIの`legacy10`だけで指定し、新10カテゴリの統合F1とは呼ばない。評価8 comparisonは入力detailsのラベル定義を継承するため、新9カテゴリの評価6detailsを別出力先へ用意する必要がある。旧成果物が自動で新GTへ移行することはない。[定義](../research/wakeup_event_definition.md)。
+
+正式releaseの評価6生成では、選択した評価7 manifestをFullのLLM-only生成コマンドにも渡す。選定前は生成を開始しない。

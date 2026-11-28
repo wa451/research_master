@@ -340,12 +340,10 @@ def _generate_method(
 def main() -> None:
     args = parse_args()
     from src.behavior_pattern_mining.generation_release import active_release
-    from src.behavior_pattern_mining.llm.formal_generation import validate_selection_manifest
     formal_release = active_release()
     if formal_release:
-        validate_selection_manifest(args.best_condition_manifest, formal_release)
-        from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
-        validate_completion(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import selected_14_preparation
+        _, prepared = selected_14_preparation(args.best_condition_manifest, formal_release)
         if args.runs != len(formal_release["payload"]["protocol"]["run_ids"]):
             raise ValueError("formal Strict generation requires all five runs")
     condition = load_strict_condition(args.best_condition_manifest)
@@ -363,6 +361,20 @@ def main() -> None:
     missing = [str(path) for path in required if not path.exists()]
     if missing:
         raise FileNotFoundError("Strict ablation inputs are missing:\n- " + "\n- ".join(missing))
+    if formal_release:
+        from src.behavior_pattern_mining.generation_release import sha256
+        protocol = formal_release["payload"]["protocol"]
+        if identity.model_id not in protocol["models"] or SMOOTHING_WINDOW_SEC != protocol["aruba"]["smoothing_window_sec"]:
+            raise ValueError("formal Strict model or preprocessing mismatch")
+        expected_network_dir = Path(prepared["state_table"]).parent
+        if (sha256(paths.state_table) != sha256(prepared["state_table"])
+                or sha256(direct_log_extractor.INPUT_LOG_PATH) != sha256(prepared["source"])
+                or sha256(sensor_map_path(ROOT_DIR, condition.sensor_representation)) != sha256(prepared["sensor_map"])):
+            raise ValueError("formal Strict source or state definition mismatch")
+        for band in protocol["time_bands"]:
+            name = f"state_transition_{band}.json"
+            if sha256(paths.network_dir / name) != sha256(expected_network_dir / name):
+                raise ValueError("formal Strict network differs from the selected input")
     stn_inputs = _stn_inputs(paths.network_dir)
     direct_inputs = _load_direct_series(condition, paths.state_table)
     prompt_template = prompt_path.read_text(encoding="utf-8")

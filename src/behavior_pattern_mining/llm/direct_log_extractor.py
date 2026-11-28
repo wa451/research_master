@@ -640,6 +640,7 @@ def main(
     sensor_map_path: Path = SENSOR_MAP_PATH,
     estimate_cost: bool = False,
     llm_only_time_mode: str = "split",
+    best_condition_manifest: Path | None = None,
 ) -> None:
     from src.behavior_pattern_mining.llm.provenance import (
         ensure_generation_contract, generation_contract, recorded_call,
@@ -683,6 +684,26 @@ def main(
         bedrock_estimated_output_tokens=BEDROCK_ESTIMATED_OUTPUT_TOKENS,
     )
     identity = model_identity(llm_config.provider, llm_config.model_name)
+    from src.behavior_pattern_mining.generation_release import active_release, sha256
+    formal_release = active_release(llm_config)
+    if formal_release:
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import selected_14_preparation
+        if best_condition_manifest is None:
+            raise ValueError("formal direct generation requires the completed Evaluation 7 selection")
+        selection, prepared = selected_14_preparation(best_condition_manifest, formal_release)
+        protocol = formal_release["payload"]["protocol"]
+        if (dataset_name != "aruba_individual" or llm_only_time_mode != "split"
+                or effective_log_days != selection["generation_days"]
+                or (state_days if state_days is not None else effective_log_days) != selection["generation_days"]
+                or (effective_n_states, effective_hamming_threshold) != (selection["n_states"], selection["hamming_threshold"])
+                or smoothing_window_sec != protocol["aruba"]["smoothing_window_sec"]
+                or effective_runs != len(protocol["run_ids"])):
+            raise ValueError("formal direct generation condition or run count mismatch")
+        selected_table = find_state_file(dataset_name, effective_n_states, effective_hamming_threshold, selection["generation_days"])
+        if (sha256(selected_table) != sha256(prepared["state_table"])
+                or sha256(INPUT_LOG_PATH) != sha256(prepared["source"])
+                or sha256(sensor_map_path) != sha256(prepared["sensor_map"])):
+            raise ValueError("formal direct generation source or state definition mismatch")
 
     # 入力ログに対して state_transition_visualizer の前処理を適用する。
     # ラベル付きCASAS txtを指定した場合は activity begin/end を捨て、
@@ -793,14 +814,15 @@ def main(
                 "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,
                 "time_mode": "split", "max_retries": MAX_RETRIES_PER_RUN,
             }
-            from src.behavior_pattern_mining.generation_release import active_release, sha256
-            if active_release(llm_config):
+            if formal_release:
                 contract_context.update({
                     "K": effective_n_states, "days": effective_log_days,
                     "state_days": state_file_days,
                     "state_table": str(state_file.resolve()), "state_table_sha256": sha256(state_file),
                     "source_log": str(INPUT_LOG_PATH.resolve()), "source_log_sha256": sha256(INPUT_LOG_PATH),
                     "sensor_map": str(sensor_map_path.resolve()), "sensor_map_sha256": sha256(sensor_map_path),
+                    "selection_manifest": str(best_condition_manifest.resolve()),
+                    "selection_manifest_sha256": sha256(best_condition_manifest),
                 })
             contract = generation_contract(llm_config, prompts, contract_context)
             ensure_generation_contract(effective_output_dir, contract,
