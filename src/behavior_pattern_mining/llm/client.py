@@ -826,8 +826,10 @@ def call_bedrock(
     """Call Amazon Bedrock Converse and return the shared response tuple."""
     sending = False
     try:
-        if os.environ.get("BPM_GENERATION_RELEASE") and not _recorded_bedrock_call.get():
-            raise BedrockRequestError("formal Bedrock calls require the persistent attempt recorder", delivery="pre_send")
+        if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
+            raise BedrockRequestError("External API access is disabled; explicit authorization is required", delivery="pre_send")
+        if not os.environ.get("BPM_GENERATION_RELEASE") or not _recorded_bedrock_call.get():
+            raise BedrockRequestError("Bedrock generation requires a formal release and persistent attempt recorder", delivery="pre_send")
         client = create_bedrock_runtime_client(region_name)
         messages = build_bedrock_messages(user_message)
         inference_config: dict[str, int | float] = {"maxTokens": max_tokens}

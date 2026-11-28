@@ -18,9 +18,11 @@ from src.behavior_pattern_mining.llm.client import (
 
 class LlmClientTests(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "1"})
+        env = patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "1", "BPM_GENERATION_RELEASE": "fixture"})
         env.start()
         self.addCleanup(env.stop)
+        token = llm_client._recorded_bedrock_call.set(True)
+        self.addCleanup(llm_client._recorded_bedrock_call.reset, token)
         for name in ("connect", "connect_ex", "sendto"):
             guard = patch.object(socket.socket, name, side_effect=AssertionError("network blocked"))
             guard.start()

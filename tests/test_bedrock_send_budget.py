@@ -237,6 +237,14 @@ class BedrockSendBudgetTests(unittest.TestCase):
             self.assertIn("disabled", estimate.warning)
             send.assert_not_called()
 
+    def test_bedrock_without_formal_release_cannot_send(self):
+        with patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "1"}, clear=True), \
+             patch("botocore.httpsession.URLLib3Session.send") as send:
+            with self.assertRaisesRegex(BedrockRequestError, "formal release and persistent attempt recorder"):
+                call_bedrock(model_name="us.openai.gpt-5.6-sol", user_message="fixture", temperature=None,
+                             region_name="us-east-2", max_tokens=8192)
+            send.assert_not_called()
+
     def test_disabled_permission_is_pre_send_and_direct_formal_call_is_blocked(self):
         with patch.dict(os.environ, {"BPM_ALLOW_EXTERNAL_API": "0"}):
             with patch("botocore.httpsession.URLLib3Session.send") as send:
