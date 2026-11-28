@@ -664,10 +664,21 @@ def main(
             f"{dataset_name}_{effective_n_states}_{effective_hamming_threshold}_{effective_days}days",
         )
     )
+    contract_context = {"days": effective_days, "K": effective_n_states, "h": effective_hamming_threshold,
+                        "max_parse_retries": MAX_PARSE_RETRIES}
+    from src.behavior_pattern_mining.generation_release import active_release, sha256
+    release = active_release(llm_config)
+    if release and effective_days == 154 and dataset_name == "aruba_individual":
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import NAME, verify_154_inputs
+        if input_modes_dir is None:
+            raise ValueError("formal 154-day generation requires prepared inputs")
+        preparation = verify_154_inputs(input_modes_dir, release)
+        if (preparation["n_states"], preparation["hamming_threshold"]) != (effective_n_states, effective_hamming_threshold):
+            raise ValueError("formal 154-day preparation condition mismatch")
+        contract_context["input_preparation"] = str((input_modes_dir / NAME).resolve())
+        contract_context["input_preparation_sha256"] = sha256(input_modes_dir / NAME)
     contract = generation_contract(
-        llm_config, {path.name: build_mode_user_message(path) for path in mode_files},
-        {"days": effective_days, "K": effective_n_states, "h": effective_hamming_threshold,
-         "max_parse_retries": MAX_PARSE_RETRIES},
+        llm_config, {path.name: build_mode_user_message(path) for path in mode_files}, contract_context,
     )
     ensure_generation_contract(
         effective_output_dir, contract,

@@ -21,6 +21,7 @@ def run_worker(root):
     from scripts import evaluate_7_parameter_sensitivity_adl_interpretation as eval7
     from scripts import evaluate_10_switchbot as eval10
     from scripts import evaluate_8_frequency_stratified_adl_consistency as eval8
+    from scripts import evaluate_adl_correspondence as eval5
     from scripts import evaluate_6_compare_adl_interpretation_set as eval6
     from scripts import evaluate_6_strict_ablation as strict_score
     from scripts import run_evaluation6_strict_ablation as strict_generate
@@ -339,27 +340,15 @@ def run_worker(root):
             raise AssertionError("Evaluation 8 accepted missing completion")
     completion6.with_suffix(".held").rename(completion6)
     # The 154-day scope consumes its own formal generation, not Evaluation 6 details.
-    train154 = synthetic / "train154.csv"
-    with train154.open("w", newline="") as stream:
-        writer = csv.writer(stream)
-        for line in raw_log.read_text().splitlines()[:154 * 8]:
-            writer.writerow(line.split())
-    visual154 = StateTransitionVisualizer(n_representative_states=2, hamming_threshold=0,
-                                          data_duration_days=154, smoothing_window_sec=5)
-    ev154 = visual154.load_data(str(train154))
-    visual154.create_state_vectors(ev154)
-    visual154.extract_representative_states()
-    visual154.map_to_representative_states()
-    visual154.compute_transition_matrix()
-    visual154.compute_transition_matrix_by_modes()
+    from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import prepare_154_inputs
     net154 = current_model_output_root() / namespace / "inputs154"
-    net154.mkdir(parents=True)
-    table154 = net154 / "states.txt"
-    visual154.save_state_table(str(table154))
-    for band in ("Morning", "Daytime", "Night", "Midnight"):
-        visual154.export_mode_to_json(band, str(net154 / f"state_transition_{band}.json"))
-    series154 = synthetic / "state_series154.csv"
-    write_state_series_csv(fixed_table_series(raw_log, table154, sensor_map, 0, 5, {}), series154)
+    source154 = synthetic / "labeled154.txt"
+    lines154 = raw_log.read_text().splitlines()
+    lines154[0] += " Meal_Preparation begin"
+    lines154[-1] += " Meal_Preparation end"
+    source154.write_text("\n".join(lines154) + "\n")
+    prepare_154_inputs(source154, sensor_map, net154, manifest, release)
+    series154 = net154 / "state_series.csv"
     patterns154 = current_model_results_root() / namespace / "aruba_individual_2_0_154days"
     with patch.object(pattern_extractor, "call_llm", return_value=(morning_response, "mock", {}, 0.01)):
         pattern_extractor.main(days=154, input_modes_dir=net154, output_dir=patterns154,
@@ -368,11 +357,57 @@ def run_worker(root):
     eval154 = current_model_results_root() / namespace / "evaluation8_154"
     args154 = ["eval8", "--analysis-scope", "proposed_154days", "--best-condition-manifest", str(manifest),
                "--patterns-proposed", str(patterns154 / "llm_sequences_modes_2_0_154days_1.json"),
-               "--state-series", str(series154), "--adl-intervals", str(truth), "--runs", "1",
+               "--state-series", str(series154), "--labeled-casas", str(source154), "--runs", "1",
                "--n-states", "2", "--hamming-threshold", "0", "--output-dir", str(eval154)]
     with patch.object(sys, "argv", args154):
         eval8.main()
     assert json.loads((eval154 / "evaluation8_summary.json").read_text())["runs_evaluated"] == [1]
+    # Changing the state definitions, series, mapping source, or STN is rejected
+    # before scoring, even if state IDs still look the same.
+    for path in (net154 / "states.txt", series154, sensor_map, net154 / "state_transition_Morning.json"):
+        original = path.read_bytes()
+        path.write_bytes(original + b"\n")
+        try:
+            with patch.object(sys, "argv", args154), patch.object(eval8, "evaluate_proposed_154days", side_effect=AssertionError("scored changed input")):
+                try:
+                    eval8.main()
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError(f"changed 154-day input accepted: {path}")
+        finally:
+            path.write_bytes(original)
+    different_series = synthetic / "different_series.csv"
+    shutil.copyfile(series154, different_series)
+    changed_args = list(args154)
+    changed_args[changed_args.index("--state-series") + 1] = str(different_series)
+    with patch.object(sys, "argv", changed_args):
+        try:
+            eval8.main()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("different state series accepted")
+    eval5_root = current_model_results_root() / namespace / "evaluation5"
+    eval5_baselines = current_model_output_root() / namespace / "evaluation5_baselines"
+    eval5_args = ["eval5", "--best-condition-manifest", str(manifest), "--labeled-casas", str(source154),
+                  "--state-series", str(series154), "--state-definition", str(net154 / "states.txt"),
+                  "--patterns-proposed", str(patterns154 / "llm_sequences_modes_2_0_154days_1.json"),
+                  "--runs", "1", "--output-dir", str(eval5_root)]
+    for flag in ("frequency", "rule-light", "rule-medium", "rule-strong"):
+        eval5_args += ["--patterns-" + flag, str(eval5_baselines / (flag + ".csv"))]
+    with patch.object(sys, "argv", eval5_args):
+        eval5.main()
+    assert (eval5_root / "evaluation5_summary.json").exists()
+    bad_eval5_args = list(eval5_args)
+    bad_eval5_args[bad_eval5_args.index("--state-series") + 1] = str(different_series)
+    with patch.object(sys, "argv", bad_eval5_args):
+        try:
+            eval5.main()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Evaluation 5 accepted a mismatched series")
     upstream_summary = evaluation_dir / "evaluation7_summary.json"
     original_summary = upstream_summary.read_bytes()
     upstream_summary.write_bytes(original_summary + b"changed")

@@ -112,6 +112,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluation 5: useful non-redundant, fragmentation, and contextless-useless rates"
     )
+    parser.add_argument("--best-condition-manifest", type=Path, default=None,
+                        help="Formal Evaluation 7 selected condition manifest.")
     parser.add_argument(
         "--labeled-casas",
         type=Path,
@@ -783,6 +785,35 @@ def evaluate_one_run(
 
 def main() -> None:
     args = parse_args()
+    from src.behavior_pattern_mining.generation_release import active_release
+    release = active_release()
+    if release:
+        from types import SimpleNamespace
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_154_generation
+        if args.best_condition_manifest is None:
+            raise ValueError("formal Evaluation 5 requires Evaluation 7 selection")
+        selection = json.loads(args.best_condition_manifest.read_text(encoding="utf-8"))
+        formal_args = SimpleNamespace(best_condition_manifest=args.best_condition_manifest,
+            runs=args.runs, days=154, match_mode=args.match_mode,
+            min_overlap_ratio_for_true_label=release["payload"]["protocol"]["aruba"]["min_overlap_ratio_for_true_label"],
+            n_states=selection["n_states"], hamming_threshold=selection["hamming_threshold"],
+            patterns_proposed=args.patterns_proposed, patterns_proposed_template=args.patterns_proposed_template,
+            state_series=args.state_series, labeled_casas=args.labeled_casas)
+        provenance = verify_154_generation(formal_args, release)
+        preparation = json.loads(Path(provenance["input_preparation"]).read_text(encoding="utf-8"))
+        allowed_definitions = {Path(preparation["state_table"]).resolve()}
+        allowed_definitions.update(Path(name).resolve() for name in preparation["files"] if Path(name).name.startswith("state_transition_"))
+        definition = args.state_definition or args.state_network_json
+        if definition.resolve() not in allowed_definitions:
+            raise ValueError("formal Evaluation 5 state definition differs from generated inputs")
+        namespace = release["payload"]["protocol"]["protocol_id"]
+        if namespace not in args.output_dir.resolve().parts or args.skip_missing_runs:
+            raise ValueError("formal Evaluation 5 requires fresh namespace and complete runs")
+        for name in ("patterns_frequency", "patterns_rule_light", "patterns_rule_medium", "patterns_rule_strong"):
+            path = getattr(args, name).resolve()
+            if namespace not in path.parts or path.exists():
+                raise ValueError("formal Evaluation 5 baseline outputs must be new and release-scoped")
+        args.use_baseline_cache = False
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         raise FileExistsError(f"Choose a new Evaluation 5 output directory: {args.output_dir}")
     if args.runs < 1:

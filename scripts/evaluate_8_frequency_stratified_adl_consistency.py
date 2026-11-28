@@ -1680,9 +1680,6 @@ def write_mode_outputs(
 def validate_formal_inputs(args: argparse.Namespace, release: dict[str, Any]) -> dict[str, Any]:
     """Validate the inputs required by each preregistered analysis scope."""
     from src.behavior_pattern_mining.evaluation.evaluation6_completion import verify_completion
-    from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
-    from src.behavior_pattern_mining.generation_release import sha256
-    from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_selection_manifest
 
     protocol = release["payload"]["protocol"]
     if args.output_dir is None or protocol["protocol_id"] not in args.output_dir.resolve().parts:
@@ -1725,34 +1722,8 @@ def validate_formal_inputs(args: argparse.Namespace, release: dict[str, Any]) ->
         return record
     if args.analysis_scope != "proposed_154days":
         raise ValueError("unknown formal Evaluation 8 scope")
-    if args.best_condition_manifest is None:
-        raise ValueError("formal 154-day analysis requires Evaluation 7 selection")
-    selection = validate_selection_manifest(args.best_condition_manifest, release)
-    validate_completion(args.best_condition_manifest, release)
-    if args.runs != len(protocol["run_ids"]) or protocol["run_ids"] != list(range(1, args.runs + 1)):
-        raise ValueError("formal 154-day analysis requires the full run set")
-    if args.days not in (None, 154) or args.match_mode not in (None, "exact") or args.min_overlap_ratio_for_true_label != protocol["aruba"]["min_overlap_ratio_for_true_label"]:
-        raise ValueError("formal 154-day analysis condition mismatch")
-    for key in ("n_states", "hamming_threshold"):
-        if getattr(args, key) != selection[key]:
-            raise ValueError(f"formal 154-day selected condition mismatch: {key}")
-    if args.patterns_proposed is None or args.state_series is None:
-        raise ValueError("formal 154-day analysis requires patterns and state series")
-    paths = [path_for_run(args.patterns_proposed, run, args.patterns_proposed_template).resolve() for run in protocol["run_ids"]]
-    directory = paths[0].parent
-    if any(path.parent != directory or path.name != f"llm_sequences_modes_{args.n_states}_{args.hamming_threshold}_154days_{run}.json"
-           for run, path in zip(protocol["run_ids"], paths)):
-        raise ValueError("formal 154-day pattern paths mismatch")
-    require_formal_completion(release, {"proposed": (directory, "proposed")}, protocol["run_ids"], expected_model=model)
-    contract = json.loads((directory / "generation_contract.json").read_text(encoding="utf-8"))
-    context = contract["payload"].get("context", {})
-    if any(context.get(k) != v for k, v in (("K", args.n_states), ("h", args.hamming_threshold), ("days", 154))):
-        raise ValueError("formal 154-day generation condition mismatch")
-    return {"selection_manifest": str(args.best_condition_manifest),
-            "selection_manifest_sha256": sha256(args.best_condition_manifest),
-            "generation_contract": str(directory / "generation_contract.json"),
-            "generation_contract_sha256": sha256(directory / "generation_contract.json"),
-            "state_series_sha256": sha256(args.state_series)}
+    from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_154_generation
+    return verify_154_generation(args, release)
 
 
 def main() -> None:
