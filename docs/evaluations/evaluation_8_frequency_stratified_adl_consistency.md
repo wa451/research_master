@@ -8,6 +8,8 @@
 
 ## 実行条件と入力
 
+正式releaseを指定した評価8は、上流の完了と成果物の照合機構が整うまで停止する。release未指定の旧結果閲覧・互換分析は従来どおり利用できる。
+
 ADL Ground Truthは[評価6の集合定義](evaluation_6_adl_interpretation_set.md#正解adl集合)を共用する。2026-10-29の主解析はWake-upなし9カテゴリ。旧detailsを読んでも新定義にはならないため、保存済みJSONから別出力へ再採点した評価6detailsを入力する。[時点Wake-up](../research/wakeup_event_definition.md)は独立指標であり本評価の秒数割合へ混ぜない。own-ID所有権・頻度bin・全期間照合は維持する。
 
 正式分析は次の2条件を別々に実行・保存する。加えて、過去の30日詳細CSVを読むためのCLI互換scopeがある。各条件を同じCSVや出力ディレクトリへ混在させない。

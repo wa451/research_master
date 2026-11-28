@@ -1675,6 +1675,13 @@ def write_mode_outputs(
 
 def main() -> None:
     args = parse_args()
+    from src.behavior_pattern_mining.generation_release import active_release
+
+    if active_release():
+        raise ValueError(
+            "formal Evaluation 8 is unavailable until its upstream artifacts "
+            "have verifiable completion and provenance records"
+        )
     if args.output_dir is None:
         args.output_dir = default_output_dir(args.analysis_scope)
     if args.analysis_scope in COMPARISON_SCOPES:
