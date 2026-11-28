@@ -57,7 +57,7 @@ uv run python scripts/evaluate_10_switchbot.py \
 
 ## 本番の段階実行
 
-`BPM_GENERATION_RELEASE` を指定する正式再生成では、同じreleaseの評価7 validationで選定したmanifestを明示する。旧manifestはprepareを含む全段階で拒否する。manifest内容と上流成果物のハッシュを結び付ける検査は別途必要である。
+`BPM_GENERATION_RELEASE` を指定する正式再生成では、同じreleaseの評価7 validationで選定したmanifestと同じディレクトリの完了記録を検証する。評価7の入力・出力のハッシュ、条件とrunの完全性、モデル、run別結果から再計算した選定条件を照合する。旧manifestはprepareを含む全段階で拒否する。完了記録と成果物すべての同時改変には別の信頼できる固定記録が必要である。
 
 APIなしでまずtrain側の状態表とSTNを固定する。
 

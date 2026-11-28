@@ -198,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         release = active_release()
         if release:
             validate_selection_manifest(eval7_manifest, release)
+            from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+            validate_completion(eval7_manifest, release)
         condition = load_evaluation7_best_condition_manifest(eval7_manifest)
     except (FileNotFoundError, ValueError) as exc:
         print(f"invalid Evaluation 7 best-condition manifest: {exc}", file=sys.stderr)

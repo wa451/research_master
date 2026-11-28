@@ -816,6 +816,20 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
+    from src.behavior_pattern_mining.generation_release import active_release
+    formal_release = active_release()
+    if formal_release:
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import OUTPUTS, RECORD_NAME, validate_rows
+        from src.behavior_pattern_mining.llm.formal_generation import validate_evaluation_args
+        if any((args.output_dir / name).exists() for name in (*OUTPUTS, RECORD_NAME)):
+            raise FileExistsError("formal Evaluation 7 outputs already exist; use a new directory")
+        validate_evaluation_args(args, formal_release, selection=True)
+        validate_rows(result["run_summary_rows"], formal_release)
+        ranked = condition_summary_from_runs(result["run_summary_rows"], args.selection_metric)
+        best = result["best_condition"] or {}
+        if (not ranked or any(best.get(key) != value for key, value in ranked[0].items())
+                or result["skipped_conditions"] or result["skipped_runs"]):
+            raise ValueError("formal Evaluation 7 selection or completion mismatch")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     write_csv_rows(
         args.output_dir / "evaluation7_condition_summary.csv",
@@ -954,13 +968,14 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
             },
             **split_metadata,
         }
-        from src.behavior_pattern_mining.generation_release import active_release
-        formal_release = active_release()
         if formal_release:
             manifest["formal_release_sha256"] = formal_release["sha256"]
         (args.output_dir / "evaluation7_best_condition_manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
+        if formal_release:
+            from src.behavior_pattern_mining.evaluation.evaluation7_completion import write_completion
+            write_completion(args.output_dir, result["run_summary_rows"], formal_release, result["adl_source"])
 
 
 def main() -> None:
