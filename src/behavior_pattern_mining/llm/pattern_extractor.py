@@ -800,7 +800,7 @@ def main(
         # 4) モード間で同じパターンをグループ化し、時間帯別解釈を保持
         output_records = merge_unique_patterns(per_mode_records)
         # Keep all interpretations independently of the historical merged view.
-        interpretations = [{"model_id": llm_config.model_name, "method": "proposed", "run": run_idx,
+        interpretations = [{"model_id": llm_config.model_name, "pipeline": "standard", "method": "proposed", "run": run_idx,
                             "time_band": band, "record": record}
                            for band, records in per_mode_records for record in records]
         (effective_output_dir / f"all_interpretations_run{run_idx}.json").write_text(

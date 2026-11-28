@@ -118,6 +118,7 @@ class GenerationProvenanceTests(unittest.TestCase):
             saved = json.loads((out / "all_interpretations_run1.json").read_text())
             self.assertEqual([row["record"]["ADL系列ラベル"] for row in saved], [["Meal"], ["Work"]])
             self.assertTrue(all(row["time_band"] == "Morning" and row["run"] == 1 for row in saved))
+            self.assertTrue(all(row["pipeline"] == "standard" for row in saved))
 
     def test_formal_proposed_request_matches_contract_and_state_table(self):
         from src.behavior_pattern_mining.llm import pattern_extractor as extractor
@@ -237,6 +238,7 @@ class GenerationProvenanceTests(unittest.TestCase):
                 strict._generate_method(**args)
             saved = json.loads((Path(directory) / "all_interpretations_run1.json").read_text())
             self.assertEqual([row["record"]["ADL系列ラベル"] for row in saved], [["Meal"], ["Work"], ["Work"]])
+            self.assertTrue(all(row["pipeline"] == "strict" for row in saved))
             self.assertEqual(len(json.loads((Path(directory) / "run_1.json").read_text())), 1)
 
     def test_formal_strict_generation_uses_contract_prompts_for_both_methods(self):

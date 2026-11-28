@@ -324,7 +324,7 @@ def _generate_method(
     }
     _write_json(metadata_path, metadata)
     if status == "complete":
-        interpretations = [{"model_id": llm_config.model_name, "method": method, "run": run_id,
+        interpretations = [{"model_id": llm_config.model_name, "pipeline": "strict", "method": method, "run": run_id,
                             "time_band": entry["time_band"], "record": record}
                            for entry in time_band_metadata
                            for record in _read_json(Path(entry["parsed_output_path"]), [])]
