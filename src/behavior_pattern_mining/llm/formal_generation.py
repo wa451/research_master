@@ -128,6 +128,15 @@ def require_formal_completion(release, directories, requested_runs, expected_mod
     models = {_contract(directory, release) for directory, _ in directories.values()}
     if len(models) != 1 or (expected_model is not None and models != {expected_model}):
         raise ValueError("formal methods must use the same preregistered model")
+    for method, (directory, kind) in directories.items():
+        if kind == "strict":
+            expected = {"proposed": "proposed", "direct": "llm_only"}.get(method)
+            contract = read_json(Path(directory) / "generation_contract.json")
+            if expected is None or contract["payload"].get("context", {}).get("method") != expected:
+                raise ValueError("formal Strict generation method mismatch")
+            for run in runs:
+                if read_json(Path(directory) / f"run_{run}_metadata.json").get("method") != expected:
+                    raise ValueError("formal Strict run method mismatch")
     rows = {method: completion_rows(directory, kind, runs, protocol["time_bands"], release)
             for method, (directory, kind) in directories.items()}
     return validate_run_grid(rows, runs, protocol["time_bands"])

@@ -20,10 +20,14 @@ def run_worker(root):
     from experiment_config import current_model_results_root, current_model_output_root
     from scripts import evaluate_7_parameter_sensitivity_adl_interpretation as eval7
     from scripts import evaluate_10_switchbot as eval10
+    from scripts import evaluate_6_compare_adl_interpretation_set as eval6
+    from scripts import evaluate_6_strict_ablation as strict_score
+    from scripts import run_evaluation6_strict_ablation as strict_generate
     from scripts.prepare_aruba_offline import fixed_table_series
     from src.behavior_pattern_mining.evaluation.adl import write_state_series_csv
     from src.behavior_pattern_mining.generation_release import freeze, check_release
     from src.behavior_pattern_mining.llm import pattern_extractor
+    from src.behavior_pattern_mining.llm import direct_log_extractor
     from src.behavior_pattern_mining.llm.provenance import generation_contract, ensure_generation_contract
     from src.behavior_pattern_mining.visualization.state_transition_visualizer import StateTransitionVisualizer
 
@@ -45,7 +49,10 @@ def run_worker(root):
         writer = csv.writer(csv_file)
         for day in range(220):
             date = (start + timedelta(days=day)).strftime("%Y-%m-%d")
-            for hour, value in (("07:00:00", "ON"), ("08:00:00", "OFF")):
+            for hour, value in (("01:00:00", "ON"), ("02:00:00", "OFF"),
+                                ("07:00:00", "ON"), ("08:00:00", "OFF"),
+                                ("12:00:00", "ON"), ("13:00:00", "OFF"),
+                                ("19:00:00", "ON"), ("20:00:00", "OFF")):
                 raw.write(f"{date} {hour} M1 {value}\n")
                 if day < 14:
                     writer.writerow((date, hour, "M1", value))
@@ -55,7 +62,7 @@ def run_worker(root):
     truth.write_text("start_time,end_time,raw_label,adl_category\n2020-01-01 00:00:00,2020-08-08 00:00:00,Meal_Preparation,Meal\n")
 
     visualizer = StateTransitionVisualizer(n_representative_states=2, hamming_threshold=0,
-                                          data_duration_days=14, smoothing_window_sec=0)
+                                          data_duration_days=14, smoothing_window_sec=5)
     events = visualizer.load_data(str(train_csv))
     visualizer.create_state_vectors(events)
     visualizer.extract_representative_states()
@@ -71,7 +78,7 @@ def run_worker(root):
     for band in ("Morning", "Daytime", "Night", "Midnight"):
         visualizer.export_mode_to_json(band, str(network_dir / f"state_transition_{band}.json"))
     state_path = current_model_output_root() / namespace / f"6_adl_evaluation_{condition}" / "state_series.csv"
-    intervals = fixed_table_series(raw_log, table, sensor_map, 0, 0, {})
+    intervals = fixed_table_series(raw_log, table, sensor_map, 0, 5, {})
     write_state_series_csv(intervals, state_path)
     training_end = start + timedelta(days=14)
     expected_intervals = [(item.start, item.end, visualizer._state_to_label(item.state))
@@ -142,6 +149,149 @@ def run_worker(root):
     selected = json.loads(manifest.read_text())
     assert (selected["n_states"], selected["hamming_threshold"]) == (2, 0)
     assert (evaluation_dir / "evaluation7_completion.json").is_file()
+
+    table_location = root / "state" / f"{condition}.txt"
+    table_location.parent.mkdir()
+    shutil.copyfile(table, table_location)
+    direct_dir = current_model_results_root() / namespace / f"llm_direct_{condition}_time_split"
+    with patch.object(direct_log_extractor, "INPUT_LOG_PATH", raw_log), \
+         patch.object(direct_log_extractor, "call_llm", return_value=("[]", "mock", {}, 0.01)):
+        direct_log_extractor.main(log_days=14, state_days=14, runs=1, n_states=2,
+                                  hamming_threshold=0, smoothing_window_sec=5,
+                                  dataset_name="aruba_individual", sensor_map_path=sensor_map,
+                                  output_dir=direct_dir, llm_only_time_mode="split")
+    full_args = ["eval6", "--best-condition-manifest", str(manifest), "--runs", "1",
+                 "--adl-intervals", str(truth), "--labeled-casas", str(synthetic / "missing.txt")]
+    with patch.object(sys, "argv", full_args):
+        eval6.main()
+    strict_args = ["strict_generate", "--best-condition-manifest", str(manifest), "--runs", "1",
+                   "--input-modes-dir", str(network_dir)]
+    with patch.object(sys, "argv", strict_args), \
+         patch.object(direct_log_extractor, "INPUT_LOG_PATH", raw_log), \
+         patch.object(strict_generate, "sensor_map_path", return_value=sensor_map), \
+         patch.object(strict_generate, "call_llm", return_value=("[]", "mock", {}, 0.01)):
+        strict_generate.main()
+    annotated = synthetic / "annotated.txt"
+    raw_lines = raw_log.read_text().splitlines()
+    raw_lines[0] += " Meal_Preparation begin"
+    raw_lines.append("2020-08-08 00:00:00 M1 OFF Meal_Preparation end")
+    annotated.write_text("\n".join(raw_lines) + "\n")
+    strict_eval_dir = current_model_results_root() / namespace / "strict_evaluation"
+    with patch.object(sys, "argv", ["strict_score", "--best-condition-manifest", str(manifest),
+                                     "--runs", "1", "--labeled-casas", str(annotated),
+                                     "--output-dir", str(strict_eval_dir)]):
+        strict_score.main()
+    from src.behavior_pattern_mining.evaluation.evaluation6_completion import verify_completion
+    full_dir = current_model_results_root() / namespace / "6_adl_match_individual_holdout_test_direct_time_split" / "2_0_14days"
+    for result_dir, mode in ((full_dir, "full"), (strict_eval_dir, "strict")):
+        completion = result_dir / "evaluation6_completion.json"
+        record = verify_completion(completion, release, expected_mode=mode)
+        assert record["comparison"] == mode
+        assert record["n_states"] == 2 and record["hamming_threshold"] == 0
+        assert record["planned_runs"] == [1]
+        try:
+            verify_completion(completion, release, expected_mode="strict" if mode == "full" else "full")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Full/Strict comparison was mixed")
+        detail_name = ("evaluation6_pattern_set_details_by_method.csv" if mode == "full"
+                       else "evaluation6_strict_ablation_details.csv")
+        detail = result_dir / detail_name
+        original_detail = detail.read_bytes()
+        detail.write_bytes(original_detail + b"changed")
+        try:
+            verify_completion(completion, release, expected_mode=mode)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("modified Evaluation 6 details were accepted")
+        detail.write_bytes(original_detail)
+        original_completion = completion.read_text()
+        modified = json.loads(original_completion)
+        modified["completed_method_runs"].append(modified["completed_method_runs"][0])
+        completion.write_text(json.dumps(modified))
+        try:
+            verify_completion(completion, release, expected_mode=mode)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("duplicate Evaluation 6 run was accepted")
+        completion.write_text(original_completion)
+        for field, replacement in (
+            ("completed_method_runs", record["completed_method_runs"][:-1]),
+            ("model_id", "other-model"),
+            ("n_states", 999),
+            ("formal_release_sha256", "different-release"),
+        ):
+            changed = dict(record)
+            changed[field] = replacement
+            completion.write_text(json.dumps(changed))
+            try:
+                verify_completion(completion, release, expected_mode=mode)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"invalid Evaluation 6 {field} was accepted")
+        completion.write_text(original_completion)
+        changed = json.loads(original_completion)
+        directories = changed["method_directories"]
+        directories["proposed"], directories["direct"] = directories["direct"], directories["proposed"]
+        completion.write_text(json.dumps(changed))
+        try:
+            verify_completion(completion, release, expected_mode=mode)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("swapped Evaluation 6 methods were accepted")
+        completion.write_text(original_completion)
+    # Change an actual generation condition while keeping its contract checksum valid.
+    from src.behavior_pattern_mining.generation_release import digest
+    strict_direct = Path(json.loads((strict_eval_dir / "evaluation6_completion.json").read_text())
+                         ["method_directories"]["direct"]["path"])
+    for contract_path, mode in ((direct_dir / "generation_contract.json", "full"),
+                                (strict_direct / "generation_contract.json", "strict")):
+        original_contract = contract_path.read_text()
+        changed = json.loads(original_contract)
+        if mode == "full":
+            changed["payload"]["context"]["K"] = 999
+        else:
+            changed["payload"]["context"]["provenance"]["n_states"] = 999
+        changed["sha256"] = digest(changed["payload"])
+        contract_path.write_text(json.dumps(changed))
+        try:
+            if mode == "full":
+                with patch.object(sys, "argv", full_args):
+                    eval6.main()
+            else:
+                with patch.object(sys, "argv", ["strict_score", "--best-condition-manifest", str(manifest),
+                                                "--runs", "1", "--labeled-casas", str(annotated),
+                                                "--output-dir", str(strict_eval_dir)]):
+                    strict_score.main()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"{mode} accepted a different generation condition")
+        finally:
+            contract_path.write_text(original_contract)
+    upstream_summary = evaluation_dir / "evaluation7_summary.json"
+    original_summary = upstream_summary.read_bytes()
+    upstream_summary.write_bytes(original_summary + b"changed")
+    try:
+        with patch.object(sys, "argv", full_args):
+            eval6.main()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Full accepted modified Evaluation 7 outputs")
+    try:
+        with patch.object(sys, "argv", strict_args), patch.object(strict_generate, "call_llm", side_effect=AssertionError("unexpected LLM call")):
+            strict_generate.main()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Strict accepted modified Evaluation 7 outputs")
+    upstream_summary.write_bytes(original_summary)
     snapshot = synthetic / "2026-09-01_2026-09-05"
     snapshot.mkdir()
     home_rows = []

@@ -94,6 +94,13 @@ def main() -> None:
     if formal_release:
         validate_evaluation_args(args, formal_release)
         validate_selection_manifest(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+        validate_completion(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_generation_conditions
+        validate_generation_conditions(args.best_condition_manifest, "strict", {
+            "proposed": (paths.proposed_dir, "strict"),
+            "direct": (paths.llm_only_dir, "strict"),
+        })
         require_formal_completion(formal_release, {
             "proposed": (paths.proposed_dir, "strict"),
             "direct": (paths.llm_only_dir, "strict"),
@@ -151,6 +158,8 @@ def main() -> None:
     metric_rows = [row for row in run_rows if row["method"] != "paired_difference"]
     summary_rows = scorer.summarize_runs(metric_rows)
     output_dir = args.output_dir or paths.root / "evaluation"
+    if formal_release and (output_dir / "evaluation6_completion.json").exists():
+        raise FileExistsError("formal Evaluation 6 output is already complete")
     output_dir.mkdir(parents=True, exist_ok=True)
     _write_rows(output_dir / "evaluation6_strict_ablation_by_run.csv", metric_rows)
     _write_rows(output_dir / "evaluation6_strict_ablation_paired_f1.csv", paired_rows)
@@ -183,6 +192,12 @@ def main() -> None:
     (output_dir / "evaluation6_strict_ablation_summary.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    if formal_release:
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import write_completion
+        write_completion(output_dir, formal_release, args.best_condition_manifest, "strict", {
+            "proposed": (paths.proposed_dir, "strict"),
+            "direct": (paths.llm_only_dir, "strict"),
+        }, metric_rows, paths.state_series, args.labeled_casas)
     print(f"Strict ablation evaluation saved to: {output_dir}")
 
 

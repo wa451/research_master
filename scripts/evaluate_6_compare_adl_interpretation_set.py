@@ -712,6 +712,13 @@ def main() -> None:
         if not args._formal_manifest:
             raise ValueError("formal comparison requires the new validation selection manifest")
         validate_selection_manifest(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+        validate_completion(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_generation_conditions
+        validate_generation_conditions(args.best_condition_manifest, "full", {
+            "proposed": (args.patterns_proposed.parent, "proposed"),
+            "direct": (args.patterns_direct.parent, "direct"),
+        })
         require_formal_completion(formal_release, {
             "proposed": (args.patterns_proposed.parent, "proposed"),
             "direct": (args.patterns_direct.parent, "direct"),
@@ -919,6 +926,8 @@ def main() -> None:
     true_label_rows = [{**result_metadata, **row} for row in true_label_rows]
     time_band_rows = [{**result_metadata, **row} for row in time_band_rows]
 
+    if formal_release and (args.output_dir / "evaluation6_completion.json").exists():
+        raise FileExistsError("formal Evaluation 6 output is already complete")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     write_csv_rows(
         args.output_dir / "evaluation6_method_comparison.csv",
@@ -1047,6 +1056,12 @@ def main() -> None:
         json.dumps(summary_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    if formal_release:
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import write_completion
+        write_completion(args.output_dir, formal_release, args.best_condition_manifest, "full", {
+            "proposed": (args.patterns_proposed.parent, "proposed"),
+            "direct": (args.patterns_direct.parent, "direct"),
+        }, run_summary_rows, args.state_series, adl_source)
 
     print(f"Evaluation 6 comparison outputs saved to: {args.output_dir}")
     for row in summary_rows:

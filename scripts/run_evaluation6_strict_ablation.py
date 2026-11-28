@@ -344,6 +344,8 @@ def main() -> None:
     formal_release = active_release()
     if formal_release:
         validate_selection_manifest(args.best_condition_manifest, formal_release)
+        from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+        validate_completion(args.best_condition_manifest, formal_release)
         if args.runs != len(formal_release["payload"]["protocol"]["run_ids"]):
             raise ValueError("formal Strict generation requires all five runs")
     condition = load_strict_condition(args.best_condition_manifest)

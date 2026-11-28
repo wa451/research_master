@@ -789,10 +789,20 @@ def main(
                         dataset_name=dataset_name, days=effective_log_days,
                         log_text="\n".join(period_lines), truncated=cut, time_period=time_period,
                     ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text)
-            contract = generation_contract(llm_config, prompts, {
+            contract_context = {
                 "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,
                 "time_mode": "split", "max_retries": MAX_RETRIES_PER_RUN,
-            })
+            }
+            from src.behavior_pattern_mining.generation_release import active_release, sha256
+            if active_release(llm_config):
+                contract_context.update({
+                    "K": effective_n_states, "days": effective_log_days,
+                    "state_days": state_file_days,
+                    "state_table": str(state_file.resolve()), "state_table_sha256": sha256(state_file),
+                    "source_log": str(INPUT_LOG_PATH.resolve()), "source_log_sha256": sha256(INPUT_LOG_PATH),
+                    "sensor_map": str(sensor_map_path.resolve()), "sensor_map_sha256": sha256(sensor_map_path),
+                })
+            contract = generation_contract(llm_config, prompts, contract_context)
             ensure_generation_contract(effective_output_dir, contract,
                 list(effective_output_dir.glob("[0-9]*.json")), read_only=estimate_cost)
             metrics_path = effective_output_dir / f"llm_direct_metrics_{effective_log_days}days.csv"
