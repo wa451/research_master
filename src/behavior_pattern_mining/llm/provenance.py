@@ -183,7 +183,8 @@ def recorded_call(config, prompt, directory, name, call):
                 if request.get("sha256") != request_sha or digest(request.get("payload")) != request_sha:
                     raise ValueError("pending request does not match the frozen request")
                 if saved.get("status") == "response_received":
-                    validate_response(saved["raw_response"], group.rsplit("_", 1)[-1])
+                    validate_response(saved["raw_response"], group.rsplit("_", 1)[-1],
+                                      (saved.get("usage") or {}).get("stop_reason"))
                 pending.unlink()
                 sync_directory()
             while True:
@@ -230,7 +231,7 @@ def recorded_call(config, prompt, directory, name, call):
                 persist_response(target, payload)
                 pending.unlink()
                 sync_directory()
-                validate_response(text, group.rsplit("_", 1)[-1])
+                validate_response(text, group.rsplit("_", 1)[-1], (usage or {}).get("stop_reason"))
                 return text, backend, usage, duration
     save_request(directory, name, config, prompt)
     path = Path(directory) / "requests" / f"{name}_response.json"

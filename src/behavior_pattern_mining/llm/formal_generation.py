@@ -11,8 +11,14 @@ class InvalidGenerationResponse(ValueError):
     """A received invalid prediction is terminal, never a transport retry."""
 
 
-def validate_response(text, expected_band=None):
+class IncompleteGenerationResponse(InvalidGenerationResponse):
+    """A provider reports that generation stopped at its output limit."""
+
+
+def validate_response(text, expected_band=None, stop_reason=None):
     from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
+    if stop_reason == "max_tokens":
+        raise IncompleteGenerationResponse("output token limit reached; raw response retained, generation is incomplete")
     try:
         raw = json.loads(text)
         if not isinstance(raw, list):
@@ -60,7 +66,8 @@ def prepare_call(directory, name, release, expected_request_sha256):
             raise ValueError("formal attempt release or sequence mismatch")
         status = row.get("status")
         if status == "response_received":
-            validate_response(row["raw_response"], group.rsplit("_", 1)[-1])
+            validate_response(row["raw_response"], group.rsplit("_", 1)[-1],
+                              (row.get("usage") or {}).get("stop_reason"))
             if completed is not None:
                 raise ValueError("multiple successful responses for one formal request")
             completed = row

@@ -99,6 +99,32 @@ class BedrockSendBudgetTests(unittest.TestCase):
             self.assertEqual(send.call_count, 1)
         self.assertEqual([row["status"] for row in self.records()], ["response_received"])
 
+    def test_max_tokens_is_saved_but_never_replayed_as_complete_or_resent(self):
+        from src.behavior_pattern_mining.llm.formal_generation import IncompleteGenerationResponse
+
+        truncated = response(200, {"output": {"message": {"role": "assistant", "content": [{"text": "[]"}]}},
+                                   "stopReason": "max_tokens",
+                                   "usage": {"inputTokens": 1, "outputTokens": 8192, "totalTokens": 8193}})
+        with patch("botocore.httpsession.URLLib3Session.send", return_value=truncated) as send:
+            for _ in range(2):
+                with self.assertRaisesRegex(IncompleteGenerationResponse, "output token limit"):
+                    self.run_request()
+            self.assertEqual(send.call_count, 1)
+        saved = self.records()
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["raw_response"], "[]")
+        self.assertEqual(saved[0]["usage"]["stop_reason"], "max_tokens")
+        self.assertFalse((self.root / "requests/run1_Morning.pending").exists())
+        request = json.loads((self.root / "requests/run1_Morning_attempt1.json").read_text())
+        pending = self.root / "requests/run1_Morning.pending"
+        pending.write_text(json.dumps({"request": "run1_Morning_attempt1",
+                                       "request_sha256": request["sha256"],
+                                       "formal_release_sha256": self.release.get("sha256")}))
+        with patch("botocore.httpsession.URLLib3Session.send") as send:
+            with self.assertRaises(IncompleteGenerationResponse):
+                self.run_request()
+            send.assert_not_called()
+
     def test_fable_routing_error_then_success_counts_both_http_sends(self):
         message = "data retention mode 'default' is not available for this model"
         with patch("botocore.httpsession.URLLib3Session.send", side_effect=[error(400, "ValidationException", message), ok()]) as send:
