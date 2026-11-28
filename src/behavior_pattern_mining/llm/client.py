@@ -107,6 +107,8 @@ def bedrock_runtime_client_config() -> Config:
 
 def create_bedrock_runtime_client(region_name: str) -> Any:
     """Create the only Bedrock Runtime client used by execution and estimates."""
+    if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
+        raise RuntimeError("External API access is disabled; explicit authorization is required")
     try:
         boto3 = importlib.import_module("boto3")
     except ImportError as exc:
@@ -515,6 +517,8 @@ def call_gemini(
     temperature: float,
 ) -> Tuple[str, str, dict, float]:
     """Call Gemini and return text, backend name, usage, and duration."""
+    if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
+        raise RuntimeError("External API access is disabled; explicit authorization is required")
     try:
         # Prefer the newer SDK if available.
         genai = importlib.import_module("google.genai")

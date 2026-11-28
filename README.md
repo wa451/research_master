@@ -115,7 +115,7 @@ uv run python scripts/run_direct_log_baseline.py \
     --estimate-cost
 ```
 
-入力tokenはBedrock CountTokensで計測し、Inference Profileや権限等により利用できない場合は保守的なUTF-8 byte基準へfallbackして `approximate` と表示します。出力tokenは実行前には確定できないため、`BEDROCK_ESTIMATED_OUTPUT_TOKENS` を設定した場合の想定値と、`BEDROCK_MAX_TOKENS` を全件使った最大側見積もりを分けて表示します。表示料金は見積もりであり、実際のAWS請求額とは異なる可能性があります。
+外部APIは既定で無効です。正式実験の開始が明示された後だけ `BPM_ALLOW_EXTERNAL_API=1` を設定してください。未設定時の入力token見積もりは保守的なUTF-8 byte基準の `approximate` です。許可時はBedrock CountTokensを使用し、利用できない場合は同じ近似に切り替わります。出力tokenは実行前には確定できないため、`BEDROCK_ESTIMATED_OUTPUT_TOKENS` を設定した場合の想定値と、`BEDROCK_MAX_TOKENS` を全件使った最大側見積もりを分けて表示します。表示料金は見積もりであり、実際のAWS請求額とは異なる可能性があります。
 
 評価5〜10をGemini成果物のcheckpointに関係なく最初から再実行する場合は、専用のread-only見積もりを使います。Converseによる推論、checkpointの削除・更新、評価処理は行いません。
 
@@ -131,7 +131,7 @@ uv run python scripts/estimate_evaluation_costs.py \
     --evaluation10-output-dir output/10_switchbot/2026-09-01_2026-09-08
 ```
 
-`--models` を省略すると `BEDROCK_MODEL_ID` の1モデルだけを計算します。複数指定時もinput tokenを共通値として使い回さず、各model IDでCountTokensを実行します。CountTokensを利用できないモデルは個別にfallbackへ切り替わります。一括見積もりでは想定出力料金も必須項目なので、`BEDROCK_ESTIMATED_OUTPUT_TOKENS` を設定してください。実行前に、評価7の14日・全28条件のprepared network、評価9の通常本実験とtrain期間感度実験のprepared Hestia experiment、評価10の`preparation.json`と`network/`が必要です。評価9・10が未準備なら、推論を許可せずに前処理まで実行します。
+`--models` を省略すると `BEDROCK_MODEL_ID` の1モデルだけを計算します。外部APIの許可時は各model IDでCountTokensを実行します。未許可または利用できないモデルは個別に近似します。一括見積もりでは想定出力料金も必須項目なので、`BEDROCK_ESTIMATED_OUTPUT_TOKENS` を設定してください。実行前に、評価7の14日・全28条件のprepared network、評価9の通常本実験とtrain期間感度実験のprepared Hestia experiment、評価10の`preparation.json`と`network/`が必要です。評価9・10が未準備なら、推論を許可せずに前処理まで実行します。
 
 ```bash
 uv run python scripts/evaluate_9_hestia.py \

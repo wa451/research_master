@@ -16,6 +16,13 @@ from src.behavior_pattern_mining.llm.client import (
 
 
 class LlmClientTests(unittest.TestCase):
+    def test_external_clients_are_blocked_without_explicit_authorization(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "External API access is disabled"):
+                llm_client.create_bedrock_runtime_client("us-east-2")
+            with self.assertRaisesRegex(RuntimeError, "External API access is disabled"):
+                llm_client.call_gemini("key", "model", "prompt", 0.2)
+
     def test_bedrock_runtime_client_config_defaults_are_long_and_bounded(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
             config = bedrock_runtime_client_config()
