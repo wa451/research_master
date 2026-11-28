@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 from types import SimpleNamespace
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
@@ -135,6 +137,28 @@ class FormalGenerationTests(unittest.TestCase):
                     recorded_call(self.config, "prompt", root, "run1_Morning_attempt1", fn)
                 with self.assertRaisesRegex(RuntimeError, "unknown delivery status"):
                     recorded_call(self.config, "prompt", root, "run1_Morning_attempt2", fn)
+            self.assertEqual(fn.call_count, 1)
+
+    def test_concurrent_calls_reuse_one_saved_response(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entered = Event()
+            proceed = Event()
+
+            def invoke(config, prompt):
+                entered.set()
+                self.assertTrue(proceed.wait(5))
+                return "[]", "mock", {}, 0.1
+
+            fn = Mock(side_effect=invoke)
+            with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=self.release):
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    first = executor.submit(recorded_call, self.config, "prompt", root, "run1_Morning_attempt1", fn)
+                    self.assertTrue(entered.wait(5))
+                    second = executor.submit(recorded_call, self.config, "prompt", root, "run1_Morning_attempt2", fn)
+                    proceed.set()
+                    self.assertEqual(first.result()[0], "[]")
+                    self.assertEqual(second.result()[0], "[]")
             self.assertEqual(fn.call_count, 1)
 
     def test_valid_full_and_strict_schemas_and_unknown_label_are_preserved(self):
