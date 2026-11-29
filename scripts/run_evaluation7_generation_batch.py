@@ -17,12 +17,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.behavior_pattern_mining.generation_release import active_release, digest
+from src.behavior_pattern_mining.generation_release import active_release, digest, read_json
 from src.behavior_pattern_mining.llm import pattern_extractor
 from src.behavior_pattern_mining.llm.formal_generation import prepare_call
 from src.behavior_pattern_mining.llm.provenance import confirmed_failure, formal_send_gate, request_payload
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MAX_WORKERS, condition_name, conditions, data_root, exclusive_lock, protocol_of,
+    MAX_WORKERS, MODEL, condition_name, conditions, data_root, exclusive_lock, protocol_of,
     verify_release, verify_saved, write_json,
 )
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, ledger_progress
@@ -199,18 +199,28 @@ def run_web_release(args):
             raise ValueError("正式実行ロックがreleaseと一致しません。")
         fcntl.flock(args.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     with (nullcontext() if args.lock_fd is not None else exclusive_lock(lock)):
-        release, plan = verify_release(directory)
-        protocol = protocol_of(release)
-        if not (directory / "ready.json").is_file():
-            raise ValueError("正式releaseの準備が完了していません。")
+        status_path = directory / "batch_status.json"
+        if not args.verify:
+            if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1" or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
+                raise RuntimeError("正式生成の実API送信が許可されていません。")
+            if (args.confirm_release != directory.name
+                    or os.environ.get("BPM_GENERATION_RELEASE") != str(directory / "freeze_manifest.json")):
+                raise ValueError("正式開始の確認またはrelease固定が一致しません。")
+        try:
+            release, plan = verify_release(directory)
+            protocol = protocol_of(release)
+            if read_json(directory / "ready.json")["release"] != release["sha256"]:
+                raise ValueError("正式releaseの準備記録が一致しません。")
+        except Exception as exc:
+            if not args.verify:
+                write_json(status_path, {"release": directory.name, "model": MODEL,
+                           "state": "failed", "error": str(exc), "processing_complete": False,
+                           "generation_complete": False})
+            raise
         if args.verify:
             verify_saved(directory, release, plan)
             print(f"検証完了: {release['sha256']} / {len(plan['cells'])}要求 / 実APIなし")
             return 0
-        if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1" or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
-            raise RuntimeError("正式生成の実API送信が許可されていません。")
-        if args.confirm_release != release["sha256"] or os.environ.get("BPM_GENERATION_RELEASE") != str(directory / "freeze_manifest.json"):
-            raise ValueError("正式開始の確認またはrelease固定が一致しません。")
         if not args.rates:
             raise ValueError("正式生成の料金設定が必要です。")
         rates = Rates(*args.rates)
@@ -222,7 +232,6 @@ def run_web_release(args):
         active_release(config)
         stop = directory / "stop.request"
         base = data_root(directory, release)
-        status_path = directory / "batch_status.json"
         write_json(directory / "rates.json", {"rates": vars(rates), "budget": args.budget})
         def mark_stop(_signum, _frame):
             stop.touch()

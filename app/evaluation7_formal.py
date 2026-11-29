@@ -105,7 +105,7 @@ def _render_progress(directory, release, plan, rates):
     aggregates = {key: sum(row[key] for row in rows)
                   for key in ("attempts", "input_tokens", "output_tokens", "usd", "missing_usage")}
     st.caption(f"記録上の送信試行 {aggregates['attempts']:,} · 入力 {aggregates['input_tokens']:,} tokens · "
-               f"出力 {aggregates['output_tokens']:,} tokens · 概算 ${aggregates['usd']:,.2f} · "
+               f"出力 {aggregates['output_tokens']:,} tokens · 概算 {aggregates['usd']:,.2f} USD · "
                f"usageなしの試行 {aggregates['missing_usage']:,}")
     if is_running:
         st.info("中断を要求済みです。送信済み要求の応答と状態を可能な限り保存しています。"
@@ -192,8 +192,8 @@ def render_formal_generation(repo: Path, settings: dict):
     estimate = expected_cost(plan, rates, assumed_output, protocol["runtime"]["max_tokens"])
     st.caption(f"{estimate['requests']} 要求 · 入力概算 {estimate['input_tokens']:,} tokens · "
                f"想定出力 {assumed_output:,} tokens/件 · 最大出力 {protocol['runtime']['max_tokens']:,} tokens/件")
-    st.caption(f"通常 ${estimate['normal_usd']:,.2f} · 全件最大出力 ${estimate['max_output_usd']:,.2f} · "
-               f"全件を最大2試行と仮定 ${estimate['two_attempts_usd']:,.2f}")
+    st.caption(f"通常 {estimate['normal_usd']:,.2f} USD · 全件最大出力 {estimate['max_output_usd']:,.2f} USD · "
+               f"全件を最大2試行と仮定 {estimate['two_attempts_usd']:,.2f} USD")
     is_running = running(directory)
     if st.button("凍結コード・560要求・保存済み台帳を検証（dry-run）", disabled=is_running, key="eval7_formal_verify"):
         try:
@@ -206,24 +206,25 @@ def render_formal_generation(repo: Path, settings: dict):
         with st.expander("最新のオフライン検証ログ"):
             st.code(_tail_log(verification_log), language="text")
     offline = os.environ.get("BPM_EVALUATION7_OFFLINE") == "1"
-    if settings["dry_run"] or offline:
+    sending_disabled = settings["dry_run"] or offline
+    if sending_disabled:
         st.info("外部APIへの送信は無効です。準備と検証を実施できます。")
-    else:
-        with st.form(f"eval7_formal_confirm_{selected}", clear_on_submit=True):
-            st.markdown("#### 有料の正式生成を開始・再開")
-            st.caption(f"今回の並列数 {workers}。処理中のAWSリクエストは中断後もAWS側で継続する場合があります。")
-            confirmation = st.checkbox("上の条件・保存先・費用を確認し、このreleaseの有料Bedrock送信を許可する")
-            code = st.text_input(f"確認のためrelease ID末尾8文字を入力  {selected[-8:]}")
-            submitted = st.form_submit_button("生成のみを開始・再開", disabled=is_running)
-            if submitted:
-                if not confirmation or code.strip() != selected[-8:]:
-                    st.error("送信許可を選択し、表示されたrelease IDの末尾を入力してください。")
-                else:
-                    try:
-                        launch_from_web(directory, selected, workers, rates, limit or None)
-                        st.rerun()
-                    except (OSError, ValueError, RuntimeError) as exc:
-                        st.error(redact_text(str(exc)))
+    with st.form(f"eval7_formal_confirm_{selected}", clear_on_submit=True):
+        st.markdown("#### 有料の正式生成を開始・再開")
+        st.caption(f"今回の並列数 {workers}。処理中のAWSリクエストは中断後もAWS側で継続する場合があります。")
+        confirmation = st.checkbox("上の条件・保存先・費用を確認し、このreleaseの有料Bedrock送信を許可する",
+                                   disabled=sending_disabled)
+        code = st.text_input(f"確認のためrelease ID末尾8文字を入力  {selected[-8:]}", disabled=sending_disabled)
+        submitted = st.form_submit_button("生成のみを開始・再開", disabled=is_running or sending_disabled)
+        if submitted:
+            if sending_disabled or not confirmation or code.strip() != selected[-8:]:
+                st.error("送信許可を選択し、表示されたrelease IDの末尾を入力してください。")
+            else:
+                try:
+                    launch_from_web(directory, selected, workers, rates, limit or None)
+                    st.rerun()
+                except (OSError, ValueError, RuntimeError) as exc:
+                    st.error(redact_text(str(exc)))
     try:
         _render_progress(directory, release, plan, rates)
     except (OSError, KeyError, ValueError) as exc:

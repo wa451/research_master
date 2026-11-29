@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+from uuid import uuid4
 
 from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import NAME14, verify_14_preparation
 from src.behavior_pattern_mining.generation_release import (
@@ -199,9 +200,11 @@ def prepare_release(repo):
             ):
                 raise ValueError(f"再利用元から前処理コードが変化しました: {name}")
         destination = workspace / release["sha256"]
-        if destination.exists():
+        if (destination / "ready.json").is_file():
             verify_release(destination)
             return destination
+        if destination.exists():
+            destination.rename(workspace / f".incomplete-{destination.name}-{uuid4().hex}")
 
         # Contracts contain absolute final input paths. The ready marker is written
         # last, so other sessions cannot see a partially prepared release as usable.
@@ -334,7 +337,10 @@ def verify_saved(directory, release, plan, *, repair=False):
                     elif request.exists():
                         found_orphan = True  # A crash before pending publication permits reuse of this request record.
                 if pending.exists():
-                    record = read_json(pending)
+                    try:
+                        record = read_json(pending)
+                    except (ValueError, OSError) as exc:
+                        raise RuntimeError(f"{name}/{group}: pendingの記録を読めず送信状態が不明です。") from exc
                     expected = dict(request=f"{group}_attempt{len(saved)}", request_sha256=cell["request_sha256"],
                                     formal_release_sha256=release["sha256"])
                     if found_orphan or not saved or record != expected:
