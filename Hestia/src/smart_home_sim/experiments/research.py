@@ -133,6 +133,11 @@ def _worker(
     expected_model_id: str | None = None,
 ) -> None:
     environment = dict(os.environ)
+    if environment.get("BPM_GENERATION_RELEASE"):
+        expected_worker = root / "Hestia/src/smart_home_sim/experiments/research_worker.py"
+        if Path(__file__).with_name("research_worker.py").resolve() != expected_worker.resolve():
+            raise ValueError("formal Hestia worker is outside the frozen research tree")
+        environment["PYTHONPATH"] = os.pathsep.join((str(root), str(root / "Hestia/src")))
     runtime_root = (
         llm_output_dir.parent.parent / "runtime"
         if action == "extract" and llm_output_dir is not None

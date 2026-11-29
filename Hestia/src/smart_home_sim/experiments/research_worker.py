@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +34,23 @@ def main() -> None:
     parser.add_argument("--expected-model-id", default=None)
     args = parser.parse_args()
     sys.path.insert(0, str(args.research_root))
+    if os.environ.get("BPM_GENERATION_RELEASE"):
+        root = args.research_root.resolve()
+        expected = root / "Hestia/src/smart_home_sim/experiments/research_worker.py"
+        if Path(__file__).resolve() != expected.resolve():
+            raise ValueError("formal Hestia worker is outside the frozen research tree")
+        sys.path.insert(0, str(root / "Hestia/src"))
+        import smart_home_sim
+
+        if (
+            not Path(smart_home_sim.__file__)
+            .resolve()
+            .is_relative_to((root / "Hestia/src/smart_home_sim").resolve())
+        ):
+            raise ValueError("formal Hestia import is outside the frozen research tree")
+        from src.behavior_pattern_mining.generation_release import active_release
+
+        active_release()
     from experiment_config import SAMPLING_INTERVAL, TIME_MODES  # type: ignore
 
     expected_modes = {
