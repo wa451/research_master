@@ -11,6 +11,7 @@ from src.behavior_pattern_mining.generation_release import digest
 from src.behavior_pattern_mining.llm.parallel_generation import prefetch_requests
 from src.behavior_pattern_mining.llm.client import BedrockRequestError
 from src.behavior_pattern_mining.llm.provenance import request_payload
+from src.behavior_pattern_mining.llm.provenance import formal_send_gate
 
 
 class ParallelGenerationTests(unittest.TestCase):
@@ -113,6 +114,42 @@ class ParallelGenerationTests(unittest.TestCase):
                 self.run_prefetch(call, workers=2)
         self.assertEqual(calls.count("prompt Morning"), 2)
         self.assertTrue(all(calls.count(f"prompt {band}") <= 1 for band in ("Daytime", "Night", "Midnight")))
+
+    def test_stop_preserves_inflight_responses_and_resume_does_not_resend(self):
+        from concurrent.futures import ThreadPoolExecutor
+        stop = threading.Event()
+        entered = threading.Event()
+        release_calls = threading.Event()
+        lock = threading.Lock()
+        calls = []
+        def gate():
+            if stop.is_set():
+                raise RuntimeError("stop requested")
+        def call(config, prompt):
+            with lock:
+                calls.append(prompt)
+                if len(calls) == 2:
+                    entered.set()
+            release_calls.wait(timeout=5)
+            return "[]", "mock", {}, 0.1
+        def run():
+            token = formal_send_gate.set(gate)
+            try:
+                self.run_prefetch(call, workers=2)
+            finally:
+                formal_send_gate.reset(token)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(run)
+            self.assertTrue(entered.wait(timeout=5))
+            stop.set()
+            release_calls.set()
+            with self.assertRaisesRegex(RuntimeError, "stop requested"):
+                future.result(timeout=10)
+        self.assertEqual(len(list((self.directory / "requests").glob("*_response.json"))), 2)
+        stop.clear()
+        run()
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(set(calls)), 4)
 
 
 if __name__ == "__main__":
