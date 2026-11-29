@@ -15,6 +15,14 @@ from datetime import datetime
 from pathlib import Path
 
 
+def generation_prompt(path: Path) -> str:
+    """Use the shared sensor-only prompt without inventing resident attributes."""
+    prompt = path.read_text(encoding="utf-8")
+    if "単身高齢者宅" in prompt:
+        raise ValueError("obsolete resident assumption in research prompt")
+    return prompt
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["prepare", "extract"])
@@ -96,14 +104,7 @@ def main() -> None:
                     }
                 )
         # 保存するプロンプトは外部ファイル必須。埋込の旧版へのフォールバックは禁止。
-        prompt = (args.research_root / "prompts/pattern_extraction_prompt.md").read_text(
-            encoding="utf-8"
-        )
-        if prompt.count("単身高齢者宅") != 1:
-            raise ValueError("research prompt changed; review the household-assumption adapter")
-        prompt = prompt.replace(
-            "単身高齢者宅", f"住人{settings['condition']['residents']}人の模擬住宅"
-        )
+        prompt = generation_prompt(args.research_root / "prompts/pattern_extraction_prompt.md")
         (analysis / "prompt.md").write_text(prompt, encoding="utf-8")
         from src.behavior_pattern_mining.llm import pattern_extractor  # type: ignore
 
