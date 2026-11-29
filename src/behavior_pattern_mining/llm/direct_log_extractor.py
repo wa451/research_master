@@ -771,6 +771,8 @@ def main(
     identity = model_identity(llm_config.provider, llm_config.model_name)
     from src.behavior_pattern_mining.generation_release import active_release, sha256
     formal_release = active_release(llm_config)
+    source_log = INPUT_LOG_PATH
+    selected_table = None
     if formal_release:
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import selected_14_preparation
         if best_condition_manifest is None:
@@ -784,9 +786,13 @@ def main(
                 or smoothing_window_sec != protocol["aruba"]["smoothing_window_sec"]
                 or effective_runs != len(protocol["run_ids"])):
             raise ValueError("formal direct generation condition or run count mismatch")
-        selected_table = find_state_file(dataset_name, effective_n_states, effective_hamming_threshold, selection["generation_days"])
+        if protocol.get("release_scope") == "downstream_generation":
+            selected_table = Path(prepared["state_table"])
+            source_log = Path(prepared["source"])
+        else:
+            selected_table = find_state_file(dataset_name, effective_n_states, effective_hamming_threshold, selection["generation_days"])
         if (sha256(selected_table) != sha256(prepared["state_table"])
-                or sha256(INPUT_LOG_PATH) != sha256(prepared["source"])
+                or sha256(source_log) != sha256(prepared["source"])
                 or sha256(sensor_map_path) != sha256(prepared["sensor_map"])):
             raise ValueError("formal direct generation source or state definition mismatch")
 
@@ -794,7 +800,7 @@ def main(
     # ラベル付きCASAS txtを指定した場合は activity begin/end を捨て、
     # センサーイベントだけを一時CSVへ変換してから既存処理に渡す。
     csv_path, input_tmpdir, converted_event_count = prepare_input_csv(
-        INPUT_LOG_PATH, sensor_map_path, dataset_name
+        source_log, sensor_map_path, dataset_name
     )
     if output_dir is not None:
         effective_output_dir = output_dir
@@ -844,7 +850,7 @@ def main(
         # state フォルダから対応する状態定義ファイルを読み込む
         effective_days = visualizer.effective_data_duration_days
         state_file_days = state_days if state_days is not None else effective_days
-        state_file = find_state_file(
+        state_file = selected_table or find_state_file(
             dataset_name,
             effective_n_states,
             effective_hamming_threshold,
@@ -902,7 +908,7 @@ def main(
                     "K": effective_n_states, "days": effective_log_days,
                     "state_days": state_file_days,
                     "state_table": str(state_file.resolve()), "state_table_sha256": sha256(state_file),
-                    "source_log": str(INPUT_LOG_PATH.resolve()), "source_log_sha256": sha256(INPUT_LOG_PATH),
+                    "source_log": str(source_log.resolve()), "source_log_sha256": sha256(source_log),
                     "sensor_map": str(sensor_map_path.resolve()), "sensor_map_sha256": sha256(sensor_map_path),
                     "selection_manifest": str(best_condition_manifest.resolve()),
                     "selection_manifest_sha256": sha256(best_condition_manifest),
@@ -1246,7 +1252,7 @@ def main(
             print("=" * 80)
             print("LLM系列抽出（状態定義ファイル利用）")
             print("=" * 80)
-            print(f"入力ファイル          : {INPUT_LOG_PATH}")
+            print(f"入力ファイル          : {source_log}")
             if converted_event_count is not None:
                 print(f"一時イベントCSV       : {csv_path}")
             print(f"対象日数              : {effective_log_days}")

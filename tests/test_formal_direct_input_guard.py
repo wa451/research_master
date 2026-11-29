@@ -73,6 +73,17 @@ class FormalDirectInputGuardTests(unittest.TestCase):
             self.assertIn("数字nは状態n", request["payload"]["messages"][0]["content"])
             self.assertEqual(saved["raw_response"], response)
 
+    def test_downstream_generation_uses_verified_parent_inputs(self):
+        self.release["payload"]["protocol"]["release_scope"] = "downstream_generation"
+        with (patch.object(direct, "INPUT_LOG_PATH", self.root / "missing-default.txt"),
+              patch.object(direct, "find_state_file", side_effect=AssertionError("default state table used")),
+              patch.object(direct, "call_llm", return_value=("[]", "mock", {}, 0.0)) as call):
+            direct.main(**self.args)
+        self.assertEqual(call.call_count, 4)
+        contract = json.loads((self.args["output_dir"] / "generation_contract.json").read_text())
+        self.assertEqual(contract["payload"]["context"]["source_log"], str(self.raw.resolve()))
+        self.assertEqual(contract["payload"]["context"]["state_table"], str(self.table.resolve()))
+
     def test_rejects_missing_selection_and_inconsistent_generation_before_input_processing(self):
         cases = [dict(best_condition_manifest=None), dict(n_states=3), dict(hamming_threshold=1),
                  dict(log_days=15), dict(state_days=15), dict(runs=2), dict(smoothing_window_sec=6),
