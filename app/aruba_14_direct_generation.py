@@ -41,6 +41,8 @@ def render(repo: Path, settings: dict):
     results = release / "downstream_gpt62_sol_v1/results/aruba_14_direct_15_0"
     lock = results.parent / "generation.lock"
     running = _running(lock)
+    if running:
+        st.info("同じreleaseの生成または検証が進行中です。進捗とログを確認してください。")
     command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/run_aruba_14_direct_generation.py"),
                "--selection", str(repo / MANIFEST_PATH), "--results", str(results)]
     if st.button("LLM単独の生成契約と20要求を準備", disabled=running, key="direct14_prepare"):

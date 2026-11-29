@@ -39,7 +39,10 @@ def _run_offline(command, repo, release):
     result = subprocess.run(command, cwd=release / "source", env=_environment(repo, release),
                             capture_output=True, text=True, timeout=180, check=False)
     if result.returncode:
-        raise RuntimeError(redact_text((result.stderr or result.stdout).strip()))
+        details = redact_text((result.stderr or result.stdout).strip())
+        if "同じreleaseの操作がすでに進行中です。" in details:
+            raise RuntimeError("同じreleaseの処理が実行中です。進捗とログを確認し、終了後に操作してください。")
+        raise RuntimeError(details)
     return result.stdout
 
 
