@@ -11,6 +11,14 @@ results/<model>/10_real_home_temporal_generalization/<期間>/
 
 既存成果物がある出力先への準備と評価は停止する。抽出では、同じ前処理fingerprint・モデルmetadataに紐付く完了済みrun JSONを上書きせず、未完了runだけを再開する。Bedrock接続の読取・接続タイムアウトだけは、保存済みの時間帯checkpointを再利用して1回だけ再試行する。共有Bedrock clientの標準リトライと合わせ、未完了の同一時間帯への送信は最大4回に抑える。パース・入力検証などの研究上のエラーは再試行せず停止する。通常、過去の実行を消去・上書きしてはならない。既存のLLM runを同一の検証済み前処理で再集計する必要がある場合だけ、evaluate段階に `--overwrite-results` を明示指定できる。この操作は集計CSV/JSONだけを置換し、前処理・LLM JSON・checkpointを変更せず、APIも呼ばない。
 
+## 2026-11-29: 新しい14日版の正式評価条件（未実行）
+
+次回の正式評価では `data/switchbot/2026-08-19_2026-09-02/` を使う。期間はAsia/Tokyoで2026-08-19 00:00以上、2026-09-02 00:00未満の14日。既存の暦日単位の70%切捨て規則により、学習は8月19日〜27日の9日、テストは8月28日〜9月1日の5日である。評価7のGPT-6.2 Sol検証済みmanifestから選んだ `K=15, h=0` を使い、従来どおり個別センサ、5秒平滑化、1秒格子、5 runとする。既存の31日版の評価結果は別条件の過去結果として保存し、14日版の結果として扱わない。
+
+新snapshotは既存31日版の変換済み全センサ行から半開区間を切り出したもので、元snapshotの各ファイルと新CSVのSHA-256をmanifestに記録する。新CSVのSHA-256は `81c9b6b4de06c342d0ec207387e008e86a3556e5dadf7e6d83ae5eb65277089d`、センサ別行数は A001 18、L001 28、M001 122、M002 64、M003 936、合計1,168。元変換で除いたエアコン温度設定操作は含まれず、期間ごとのFirestore原文書数は特定できない。
+
+エアコン電源の操作は学習側16件、テスト側2件で、9月2日以降にも9月4日まで3件ある。家電記録は操作コマンドであり連続的な実稼働状態ではなく、両期間の使用条件が同一とは確認できない。期間選択はその制約を伴う。新snapshotの前処理、パターン生成、評価は未実施。Webの生成画面は選択されたsnapshotに対応する前処理が必要で、旧31日版入力や結果を自動流用しない。
+
 ## 入力と固定条件
 
 入力snapshotは `data/switchbot/YYYY-MM-DD_YYYY-MM-DD/` の `events.csv` と `manifest.json` である。CSVはヘッダーなしの `date,time,sensor,value` 4列、manifestはSwitchBot Logger schema version 1でなければならない。source期間、出力行数、タイムゾーン、入力SHA-256を検証する。
@@ -22,7 +30,7 @@ results/gpt-5.6-sol/7_param_search_14d_5runs_individual_holdout/
   evaluation7_best_condition_manifest.json
 ```
 
-現在の正式条件は個別センサ表現、`K=10`、`h=2` である。LLM抽出は固定で5 runであり、run数を変更する正式実行は受け付けない。
+以下のコマンド例と `K=10`、`h=2` は過去のGPT-5.6 Sol・31日版の条件であり、新14日版には上記のGPT-6.2 Sol選定manifestを使う。LLM抽出は固定で5 runであり、run数を変更する正式実行は受け付けない。
 
 ## 時間分割と漏洩防止
 

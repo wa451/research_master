@@ -1,5 +1,6 @@
 """Dashboard controls for verified SwitchBot generation."""
 from pathlib import Path
+from hashlib import sha256 as hash_bytes
 import os
 import subprocess
 import sys
@@ -7,7 +8,6 @@ import sys
 import streamlit as st
 
 from app.aruba_154_generation import _launch, _run_offline, _running
-from app.evaluation7_selection import RELEASE_PATH
 from app.downstream_progress import render_plan_status, render_progress
 from app.utils import redact_text
 from scripts.prepare_downstream_release import prepare
@@ -40,20 +40,34 @@ def render(repo: Path, settings: dict):
     if not choices:
         return
     release = st.selectbox("SwitchBotの下流release", choices, format_func=lambda path: path.name, key="switchbot_id")
-    inputs = repo / RELEASE_PATH / "evaluation7_gpt62_sol_v1/prepared_switchbot_15_0"
-    if (inputs / "preparation.json").is_file():
-        preparation = read_json(inputs / "preparation.json")
+    inputs = (repo / settings["output_dir"]).resolve()
+    snapshot = (repo / settings["snapshot"]).resolve()
+    preparation_file = inputs / "preparation.json"
+    if not preparation_file.is_file():
+        st.warning("選択したsnapshotの前処理は未作成です。下のステップ1で前処理を準備してください。")
+        return
+    try:
+        preparation = read_json(preparation_file)
+        prepared_snapshot = Path(preparation["snapshot"]["directory"]).resolve()
+        if prepared_snapshot != snapshot:
+            st.error("前処理のsnapshotが選択中のsnapshotと一致しません。別の中間成果物ディレクトリを指定してください。")
+            return
         split = preparation["split"]
-        st.caption(f"入力  {inputs} · 学習 {split['train_start']} 〜 {split['train_end_exclusive']}")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        st.error(f"前処理を確認できません: {redact_text(str(exc))}")
+        return
+    st.caption(f"入力  {inputs} · 学習 {split['train_start']} 〜 {split['train_end_exclusive']}")
+    # Isolate generation records by both snapshot and prepared-input directory.
+    token = hash_bytes((str(snapshot) + "\0" + str(inputs)).encode()).hexdigest()[:16]
     root = release / "downstream_gpt62_sol_v1"
-    verification = root / "inputs/switchbot_input_verification.json"
-    results = root / "results/switchbot_15_0"
+    verification = root / "inputs" / f"switchbot_{token}_verification.json"
+    results = root / "results" / f"switchbot_{token}" / "patterns"
     plans = render_plan_status(release, [("提案手法", results, True)])
     lock = results.parent / "generation.lock"
     running = _running(lock)
     command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/run_switchbot_generation.py"),
                "--inputs", str(inputs), "--verification", str(verification), "--results", str(results)]
-    candidates = [path for path in workspace.glob("*/downstream_gpt62_sol_v1/inputs/switchbot_input_verification.json")
+    candidates = [path for path in workspace.glob(f"*/downstream_gpt62_sol_v1/inputs/switchbot_{token}_verification.json")
                   if path.parents[2] != release]
     if candidates and not verification.exists():
         origin = st.selectbox("再利用するSwitchBot入力検証", candidates,

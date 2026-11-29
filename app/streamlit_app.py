@@ -1642,7 +1642,7 @@ def render_eval10_settings(common: dict) -> dict:
     st.caption("時系列の前半だけで状態表・STN・LLM入力を固定し、後半で同じ時間帯の完全一致再出現を評価します。正解ADL精度ではありません。")
     snapshot = st.text_input(
         "SwitchBotスナップショット",
-        "data/switchbot/2026-08-19_2026-09-19",
+        "data/switchbot/2026-08-19_2026-09-02",
     )
     snapshot_name = Path(snapshot.rstrip("/")).name or "snapshot"
     output_default, results_default = evaluation10_directory_defaults(
@@ -2382,7 +2382,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
 
     else:  # 評価10
         frame, missing = load_comparison(
-            ("10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary.csv",)
+            ("10_real_home_temporal_generalization/2026-08-19_2026-09-02/evaluation10_summary.csv",)
         )
         columns = [
             "モデル",
@@ -2773,8 +2773,6 @@ def main() -> None:
         elif common["evaluation"] == "評価6":
             render_aruba_14_direct_generation(PROJECT_ROOT, common)
             render_aruba_14_strict_generation(PROJECT_ROOT, common)
-        elif common["evaluation"] == "評価10":
-            render_switchbot_generation(PROJECT_ROOT, common)
         render_background_batch_monitor()
         if common["evaluation"] == "APIテスト":
             settings = render_api_smoke_test_settings(common)
@@ -2804,6 +2802,7 @@ def main() -> None:
             steps = build_evaluation9_steps(settings)
         else:
             settings = render_eval10_settings(common)
+            render_switchbot_generation(PROJECT_ROOT, settings)
             steps = build_evaluation10_steps(settings)
 
         st.info(

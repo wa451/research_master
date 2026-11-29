@@ -30,4 +30,6 @@ Hestiaは `master-research/Hestia/` に配置する。Webアプリの「評価9�
 
 ## 評価10: SwitchBot実宅ログ
 
-Webアプリの「評価10」から、固定スナップショットの入力検証、train側パターン生成、test側再出現評価を段階実行できます。LLM抽出は画面で明示許可した場合だけ実行します。指標と分割契約は [評価10のガイド](../docs/evaluations/evaluation_10_switchbot_holdout.md) を参照。
+Webアプリの「評価10」から、既定の14日snapshot（2026-08-19以上2026-09-02未満）の入力検証、train側パターン生成、test側再出現評価を段階実行できます。LLM抽出は画面で明示許可した場合だけ実行します。指標と分割契約は [評価10のガイド](../docs/evaluations/evaluation_10_switchbot_holdout.md) を参照。
+
+評価10の生成画面は選択中のsnapshotと中間成果物ディレクトリを参照し、別snapshotの前処理は拒否する。14日版は旧31日版と別の前処理・生成・評価先を使用する。
