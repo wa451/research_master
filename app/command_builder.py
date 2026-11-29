@@ -1377,7 +1377,8 @@ def build_evaluation10_steps(settings: dict[str, Any]) -> list[EvaluationStep]:
             "1. 入力検証・学習側パターン生成",
             "manifestとCSVを検証し、前半だけで代表状態、ネットワーク、頻出系列を生成します。",
             command("prepare"),
-            [snapshot / "events.csv", snapshot / "manifest.json"],
+            [path for path in (snapshot / "events.csv", snapshot / "manifest.json",
+                               as_path(settings["eval7_best_condition_manifest"])) if path is not None],
             [
                 output_dir / "preparation.json",
                 output_dir / "state_table.tsv",

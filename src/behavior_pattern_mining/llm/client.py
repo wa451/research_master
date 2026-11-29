@@ -65,13 +65,16 @@ class BedrockRequestError(RuntimeError):
 
 
 def bedrock_supports_temperature(model_name: str) -> bool:
-    """Return whether a Bedrock Converse model accepts ``temperature``."""
+    """Return whether this application includes an optional temperature value."""
     normalized_model_name = model_name.strip().lower()
     if normalized_model_name.startswith(
-        ("us.openai.gpt-5.6-", "global.openai.gpt-5.6-")
+        ("us.openai.gpt-5.6-", "global.openai.gpt-5.6-", "us.openai.gpt-6.2-", "global.openai.gpt-6.2-")
     ):
         return False
     return normalized_model_name not in {
+        "anthropic.claude-opus-5-5",
+        "global.anthropic.claude-opus-5-5",
+        "us.anthropic.claude-opus-5-5",
         "anthropic.claude-fable-5",
         "global.anthropic.claude-fable-5",
         "us.anthropic.claude-fable-5",
@@ -833,9 +836,7 @@ def call_bedrock(
         client = create_bedrock_runtime_client(region_name)
         messages = build_bedrock_messages(user_message)
         inference_config: dict[str, int | float] = {"maxTokens": max_tokens}
-        # GPT-5.6 profiles and Claude Fable 5 reject arbitrary ``temperature``.
-        # Leave it to the service default for those models while retaining the
-        # common Converse parameter for models that support it.
+        # Use service defaults for profiles configured without a temperature.
         if temperature is not None and bedrock_supports_temperature(model_name):
             inference_config["temperature"] = temperature
         start_time = time.monotonic()

@@ -24,9 +24,12 @@ from app.streamlit_app import (
     batch_target_steps,
     evaluation10_artifact_status,
     evaluation10_directory_defaults,
+    evaluation8_comparison_default_paths,
     evaluation9_directory_defaults,
     eval5_condition_widget_key,
     load_cross_model_csv,
+    NEW_MODEL_COMPARISON_MODELS,
+    model_metric_delta,
 )
 from app.model_selection import (
     DASHBOARD_MODELS,
@@ -38,9 +41,24 @@ from src.behavior_pattern_mining.evaluation.evaluation6_manifest import (
     formal_artifact_paths,
     load_evaluation7_best_condition_manifest,
 )
+from src.behavior_pattern_mining.llm.client import bedrock_supports_temperature, resolve_llm_runtime_config
 
 
 class DashboardModelSelectionTests(unittest.TestCase):
+    def test_new_model_ids_use_isolated_paths_and_no_temperature_override(self):
+        for model_id, name in (("us.openai.gpt-6.2-sol", "gpt-6.2-sol"),
+                               ("us.anthropic.claude-opus-5-5", "claude-opus-5.5")):
+            model = dashboard_model(model_id)
+            self.assertEqual(model.results_root(PROJECT_ROOT), PROJECT_ROOT / "results" / name)
+            self.assertEqual(model.environment_overrides()["BEDROCK_MODEL_ID"], model_id)
+            self.assertFalse(bedrock_supports_temperature(model_id))
+            with patch.dict(os.environ, {"LLM_PROVIDER": "bedrock", "BEDROCK_MODEL_ID": model_id}, clear=True):
+                config = resolve_llm_runtime_config(default_provider="bedrock", gemini_model_name="unused",
+                    temperature=0.2, bedrock_region="us-east-2", bedrock_model_id=model_id,
+                    bedrock_max_tokens=8192, bedrock_estimated_output_tokens=None)
+            self.assertEqual(config.model_name, model_id)
+            self.assertIsNone(config.temperature)
+
     def test_eval5_reviewer_output_precedes_legacy_and_preserves_null(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -123,6 +141,24 @@ class DashboardModelSelectionTests(unittest.TestCase):
         self.assertEqual(list(frame["モデル"]), ["GPT-5.6 Sol", "Claude Fable 5"])
         self.assertEqual(list(frame["score"]), [0.4, 0.7])
 
+    def test_new_model_comparison_uses_only_new_namespaces(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for namespace, value in (("gpt-6.2-sol", 0.4), ("claude-opus-5.5", 0.7),
+                                     ("gpt-5.6-sol", 0.99)):
+                path = root / "results" / namespace / "summary.csv"
+                path.parent.mkdir(parents=True)
+                path.write_text(f"score\n{value}\n", encoding="utf-8")
+            with patch("app.streamlit_app.PROJECT_ROOT", root):
+                frame, missing = load_cross_model_csv(("summary.csv",), models=NEW_MODEL_COMPARISON_MODELS)
+        self.assertEqual(missing, [])
+        self.assertEqual(list(frame["モデル"]), ["GPT-6.2 Sol", "Claude Opus 5.5"])
+        self.assertAlmostEqual(model_metric_delta(frame, "score", models=NEW_MODEL_COMPARISON_MODELS), 0.3)
+
+    def test_new_models_do_not_default_to_old_evaluation8_selection(self):
+        for model_id in ("us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"):
+            self.assertEqual(evaluation8_comparison_default_paths({"model_id": model_id}, 10, 2, 14), ("", ""))
+
     def test_evaluation10_defaults_keep_current_snapshot_namespace(self) -> None:
         common = {
             "model_output_root": PROJECT_ROOT / "output/claude-fable-5",
@@ -151,10 +187,10 @@ class DashboardModelSelectionTests(unittest.TestCase):
             (llm_dir / "llm_sequences_modes_10_2_21days_1.json").touch()
             self.assertEqual(evaluation10_artifact_status(output, results), (True, 1, 1))
 
-    def test_fable_is_default_and_all_model_roots_are_distinct(self) -> None:
+    def test_sol_is_default_and_all_model_roots_are_distinct(self) -> None:
         self.assertEqual(
             DEFAULT_DASHBOARD_MODEL_ID,
-            "us.anthropic.claude-fable-5",
+            "us.openai.gpt-6.2-sol",
         )
         roots = {model.results_root(PROJECT_ROOT) for model in DASHBOARD_MODELS}
         output_roots = {model.output_root(PROJECT_ROOT) for model in DASHBOARD_MODELS}
@@ -162,11 +198,11 @@ class DashboardModelSelectionTests(unittest.TestCase):
         self.assertEqual(len(output_roots), len(DASHBOARD_MODELS))
         self.assertEqual(
             dashboard_model(DEFAULT_DASHBOARD_MODEL_ID).results_root(PROJECT_ROOT),
-            PROJECT_ROOT / "results/claude-fable-5",
+            PROJECT_ROOT / "results/gpt-6.2-sol",
         )
         self.assertEqual(
             dashboard_model(DEFAULT_DASHBOARD_MODEL_ID).output_root(PROJECT_ROOT),
-            PROJECT_ROOT / "output/claude-fable-5",
+            PROJECT_ROOT / "output/gpt-6.2-sol",
         )
 
     def test_selected_root_is_used_for_default_llm_artifacts(self) -> None:
@@ -397,7 +433,7 @@ class DashboardModelSelectionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(
             result.output.splitlines(),
-            ["bedrock", "us.anthropic.claude-fable-5"],
+            ["bedrock", "us.openai.gpt-6.2-sol"],
         )
         self.assertEqual(os.environ.get("BEDROCK_MODEL_ID"), before)
 

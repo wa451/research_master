@@ -66,6 +66,7 @@ from app.model_selection import (  # noqa: E402
     DEFAULT_DASHBOARD_MODEL_ID,
     dashboard_model,
 )
+from app.preparation_cache import is_reusable_preparation  # noqa: E402
 from app.utils import (  # noqa: E402
     append_history,
     discover_result_dirs,
@@ -103,6 +104,7 @@ from src.behavior_pattern_mining.data.sensor_representation import (  # noqa: E4
 DEFAULT_N_STATES = 10
 DEFAULT_HAMMING_THRESHOLD = 2
 FABLE5_MODEL_ID = "us.anthropic.claude-fable-5"
+NEW_MODEL_IDS = {"us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"}
 
 # These paths hold the compatible artifacts produced in the current Fable 5
 # dashboard session. Keep their plan/provenance suffixes so Hestia can resume.
@@ -116,6 +118,10 @@ EVALUATION10_DIRECTORY_DEFAULT_VERSION = "2026-09-30-current-snapshot"
 MODEL_COMPARISON_MODELS = (
     ("GPT-5.6 Sol", "gpt-5.6-sol"),
     ("Claude Fable 5", "claude-fable-5"),
+)
+NEW_MODEL_COMPARISON_MODELS = (
+    ("GPT-6.2 Sol", "gpt-6.2-sol"),
+    ("Claude Opus 5.5", "claude-opus-5.5"),
 )
 
 
@@ -459,7 +465,9 @@ def common_sidebar() -> dict:
     st.sidebar.caption(
         f"保存先: `{display_path(model_output)}`, `{display_path(model_root)}` / provider: `{model.provider}`"
     )
-    runner = st.sidebar.selectbox("Python実行方法", ["uv run python", "python"], index=0)
+    if model.model_id in NEW_MODEL_IDS:
+        st.sidebar.info("新モデルの正式実験には、モデルIDと生成条件を含む新しいrelease・生成契約が必要です。画面の既定K/hは正式な選定結果ではありません。旧モデルのLLM応答は使用しません。")
+    runner = st.sidebar.selectbox("Python実行方法", ["uv run python", "python", ".venv/bin/python"], index=0)
     run_name = st.sidebar.text_input("run名（ログ用）", "manual")
     smoothing_window_sec = st.sidebar.number_input(
         "チャタリング除去時間（秒）",
@@ -890,9 +898,10 @@ def render_eval6_settings(common: dict) -> dict:
         / "7_param_search_14d_5runs_individual_holdout"
         / "evaluation7_best_condition_manifest.json"
     )
+    selection_model_root = "gpt-6.2-sol" if common["model_id"] in NEW_MODEL_IDS else "gpt-5.6-sol"
     sol_manifest = (
         PROJECT_ROOT
-        / "results/gpt-5.6-sol/7_param_search_14d_5runs_individual_holdout"
+        / f"results/{selection_model_root}/7_param_search_14d_5runs_individual_holdout"
         / "evaluation7_best_condition_manifest.json"
     )
     strict_manifest_default = selected_manifest
@@ -917,7 +926,7 @@ def render_eval6_settings(common: dict) -> dict:
             st.stop()
         if manifest_candidate.resolve() != selected_manifest.resolve():
             st.info(
-                "評価7で選定した条件はGPT-5.6 Solのmanifestから読み、"
+                f"評価7で選定した条件は{selection_model_root}のmanifestから読み、"
                 f"今回のStrict出力は{common['model_label']}の名前空間へ保存します。"
             )
 
@@ -1175,6 +1184,8 @@ def evaluation8_comparison_default_paths(
     days: int,
 ) -> tuple[str, str]:
     """Return canonical Full-pipeline inputs for the formal Evaluation 8 comparison."""
+    if common.get("model_id") in NEW_MODEL_IDS:
+        return "", ""
     if (n_states, hamming_threshold, days) != (
         DEFAULT_N_STATES,
         DEFAULT_HAMMING_THRESHOLD,
@@ -1250,10 +1261,7 @@ def render_eval8_settings(common: dict) -> dict:
             f"{model_results_relative(common)}/8_vs_llm_own_id_fixed",
             key=f"eval8_output_comparison_{common['model_id']}",
         )
-        st.caption(
-            "正式な14日比較は、K=10・h=2・個別センサのFull-pipeline評価6成果物を既定にします。"
-            "他の条件では、対応する評価6詳細CSVとstate-seriesを明示指定してください。"
-        )
+        st.caption("選定されたK/hと一致する評価6詳細CSVとstate-seriesを指定してください。新モデルでは正式選定前の既定パスを使用しません。")
         patterns_proposed_template = ""
         runs = 5
     else:
@@ -1263,14 +1271,9 @@ def render_eval8_settings(common: dict) -> dict:
             f"{model_results_relative(common)}/aruba_{suffix}/llm_sequences_modes_{suffix}_1.json",
             key=f"eval8_patterns_proposed_{common['model_id']}",
         )
-        state_series_default = (
-            f"{model_output_relative(common)}/5_adl_evaluation_15_0_154days_fixed/state_series_220days.csv"
-            if (int(n_states), int(hamming)) == (DEFAULT_N_STATES, DEFAULT_HAMMING_THRESHOLD)
-            else ""
-        )
+        state_series_default = f"{model_output_relative(common)}/5_adl_evaluation_{suffix}_fixed/state_series_220days.csv"
         state_series = st.text_input("state-series (154日)", state_series_default)
-        if not state_series_default:
-            st.caption("Kまたはハミング距離を変更した場合は、その条件で作成した154日state-series CSVを指定してください。")
+        st.caption("表示された状態系列が指定したK/hと同じ生成条件に由来することを確認してください。")
         labeled_casas = st.text_input("ラベル付きCASAS", "new_labeled_data/aruba.txt")
         adl_intervals = st.text_input("adl-intervals（任意）", f"{model_output_relative(common)}/adl_label_intervals.csv")
         patterns_proposed_template = st.text_input(
@@ -1609,7 +1612,9 @@ def render_eval10_settings(common: dict) -> dict:
     eval10_directory_token = (
         f"{common['model_id']}:{snapshot_name}:{EVALUATION10_DIRECTORY_DEFAULT_VERSION}"
     )
-    if st.session_state.get("eval10_loaded_snapshot") != eval10_directory_token:
+    if (st.session_state.get("eval10_loaded_snapshot") != eval10_directory_token
+            or "eval10_output_dir" not in st.session_state
+            or "eval10_results_dir" not in st.session_state):
         st.session_state["eval10_loaded_snapshot"] = eval10_directory_token
         st.session_state["eval10_output_dir"] = output_default
         st.session_state["eval10_results_dir"] = results_default
@@ -1642,15 +1647,14 @@ def render_eval10_settings(common: dict) -> dict:
         "評価10の正式集計先",
         key="eval10_results_dir",
     )
-    eval7_best_condition_manifest = FORMAL_EVALUATION7_BEST_CONDITION_MANIFEST.as_posix()
-    st.caption(
-        "評価7の最適条件manifest（K/h固定）: "
-        f"`{eval7_best_condition_manifest}`"
-    )
+    eval7_default = ("results/gpt-6.2-sol/7_param_search_14d_5runs_individual_holdout/"
+                     "evaluation7_best_condition_manifest.json") if common["model_id"] in NEW_MODEL_IDS else FORMAL_EVALUATION7_BEST_CONDITION_MANIFEST.as_posix()
+    eval7_best_condition_manifest = st.text_input("評価7の選定manifest", eval7_default,
+        key=f"eval10_selection_manifest_{common['model_id']}")
     train_ratio = st.number_input(
         "学習期間比率", min_value=0.1, max_value=0.9, value=0.7, step=0.1
     )
-    st.info("K=10、h=2 は評価7のmanifestからのみ読込みます。LLM抽出は固定で5 runです。")
+    st.info("Kとhは指定した評価7 manifestから読み込みます。LLM抽出は固定で5 runです。")
     split_at = st.text_input("テスト開始（任意・現地時刻の0時）", "")
     sampling_seconds = st.number_input("サンプリング間隔（秒）", min_value=1, value=1, step=1)
     min_sequence_length = st.number_input("最小系列長", min_value=2, value=2, step=1)
@@ -1831,6 +1835,12 @@ def is_final_evaluation_step(step: EvaluationStep) -> bool:
 def batch_target_steps(steps: list[EvaluationStep], mode: str) -> list[EvaluationStep]:
     if mode == "全ステップを再実行":
         return steps
+    if mode == "前処理を検証して再利用 + 評価本体":
+        return [step for step in steps if is_reusable_preparation(step.command)
+                or any(script in step.command for script in ("scripts/run_llm_extraction.py",
+                    "scripts/run_direct_log_baseline.py", "scripts/run_evaluation6_strict_ablation.py"))
+                or (is_batch_generation_step(step) and (step.verify_on_batch or missing_expected_outputs(step)))
+                or is_final_evaluation_step(step)]
     if mode == "不足ファイル生成 + 評価本体":
         return [
             step
@@ -1850,6 +1860,8 @@ def batch_mode_description(mode: str) -> str:
         return "表示中の全ステップを上から順に実行します。既存出力があっても各コマンドを再実行します。"
     if mode == "不足ファイル生成 + 評価本体":
         return "前段ステップは期待出力が不足しているものだけ実行し、その後に評価本体/比較本体を実行します。"
+    if mode == "前処理を検証して再利用 + 評価本体":
+        return "状態表・STNと状態系列単独の作成は検証記録が一致するとき再利用します。LLM生成は契約確認のためCLIを呼び、ほかの成果物は従来の不足判定を使います。"
     return "評価本体は実行せず、前段ステップのうち期待出力が不足しているコマンドだけを上から順に実行します。"
 
 
@@ -1942,6 +1954,8 @@ def render_background_batch_monitor() -> None:
             if returncode is not None:
                 detail += f"（終了コード {returncode}）"
             st.error(f"失敗: {summary} / 停止: {detail}")
+            if reason := stopped_step.get("error") or status.get("error"):
+                st.caption(f"理由: {reason}")
             if log_path := stopped_step.get("log_path"):
                 st.caption(f"失敗ログ: {display_path(Path(str(log_path)))}")
         st.caption(f"管理ファイル: {display_path(status_path)}")
@@ -1951,10 +1965,14 @@ def render_batch_runner(steps: list[EvaluationStep], settings: dict) -> None:
     st.markdown("### 一括実行")
     mode = st.radio(
         "一括実行モード",
-        ["不足ファイル生成のみ", "不足ファイル生成 + 評価本体", "全ステップを再実行"],
+        ["不足ファイル生成のみ", "不足ファイル生成 + 評価本体", "前処理を検証して再利用 + 評価本体", "全ステップを再実行"],
         horizontal=True,
     )
     st.caption(batch_mode_description(mode))
+    if mode == "前処理を検証して再利用 + 評価本体":
+        st.caption("状態表・STNと状態系列単独の初回作成後に検証記録を保存します。既存ファイルに記録がない場合は停止します。Python実行方法に .venv/bin/python が必要です。LLM生成CLIは既存契約を確認します。不足する場合のAPI使用は別途許可が必要です。")
+    elif mode in {"不足ファイル生成のみ", "不足ファイル生成 + 評価本体"}:
+        st.caption("従来モードはファイルの存在でスキップします。入力・条件の一致はこの判定では確認されません。")
 
     targets = batch_target_steps(steps, mode)
     if not targets:
@@ -1987,6 +2005,7 @@ def render_batch_runner(steps: list[EvaluationStep], settings: dict) -> None:
             "title": step.title,
             "command": step.command,
             "required_inputs": [str(path) for path in step.required_inputs],
+            "expected_outputs": [str(path) for path in step.expected_outputs],
             "log_path": str(log_dir / f"{index:02d}_{step.step_id}.log"),
         }
         for index, step in enumerate(targets, start=1)
@@ -2086,11 +2105,12 @@ def render_csv_result_table(df: pd.DataFrame, *, key_prefix: str) -> pd.DataFram
 
 def load_cross_model_csv(
     relative_candidates: tuple[str, ...],
+    models: tuple[tuple[str, str], ...] = MODEL_COMPARISON_MODELS,
 ) -> tuple[pd.DataFrame, list[str]]:
     """Load the first compatible result CSV for each dashboard comparison model."""
     frames: list[pd.DataFrame] = []
     missing: list[str] = []
-    for label, namespace in MODEL_COMPARISON_MODELS:
+    for label, namespace in models:
         path = next(
             (
                 PROJECT_ROOT / "results" / namespace / relative
@@ -2119,6 +2139,7 @@ def model_metric_delta(
     metric: str,
     *,
     method: str | None = None,
+    models: tuple[tuple[str, str], ...] = MODEL_COMPARISON_MODELS,
 ) -> float | None:
     """Return Claude minus GPT for one metric when one comparable row exists each."""
     if metric not in frame.columns:
@@ -2130,7 +2151,7 @@ def model_metric_delta(
         selected = selected[selected["method"] == method]
     values = selected.groupby("モデル", dropna=False)[metric].mean()
     try:
-        return float(values["Claude Fable 5"] - values["GPT-5.6 Sol"])
+        return float(values[models[1][0]] - values[models[0][0]])
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -2146,14 +2167,21 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
     if current_evaluation not in supported:
         return
 
-    st.subheader("GPT-5.6 Sol と Claude Fable 5 の比較")
+    st.subheader("モデル別の結果")
+    pair = st.radio("比較するモデル", ["GPT-6.2 Sol / Claude Opus 5.5", "GPT-5.6 Sol / Claude Fable 5（旧）"],
+                    horizontal=True, key="comparison_model_pair")
+    models = NEW_MODEL_COMPARISON_MODELS if pair.startswith("GPT-6.2") else MODEL_COMPARISON_MODELS
+    from functools import partial
+    load_comparison = partial(load_cross_model_csv, models=models)
+    comparison_delta = partial(model_metric_delta, models=models)
     st.caption(
         "同じ評価内の同一指標だけを比較します。評価間で分母・期間・正解の有無が異なるため、"
         "数値を横断して総合順位にはしません。平均±標準偏差は各CSVに記録されたrun集計です。"
+        "この表示はCSVの探索のみでreleaseや入力条件の一致を検証しないため、比較前に成果物の出所を確認してください。"
     )
 
     if current_evaluation == "評価5":
-        frame, missing = load_cross_model_csv(
+        frame, missing = load_comparison(
             ("5_pattern_quality_reviewer_fixed/evaluation5_summary_by_method.csv",
              "5_pattern_quality_individual_fixed/evaluation5_summary_by_method.csv")
         )
@@ -2175,20 +2203,20 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         ]
         if not frame.empty:
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            useful_delta = model_metric_delta(frame, "useful_non_redundant_pattern_rate")
-            contextless_delta = model_metric_delta(frame, "contextless_useless_rate")
+            useful_delta = comparison_delta(frame, "useful_non_redundant_pattern_rate")
+            contextless_delta = comparison_delta(frame, "contextless_useless_rate")
             st.markdown(
                 "**考察**\n"
                 f"- Claude−GPT の有用・非冗長率差は {format_model_delta(useful_delta)}、"
                 f"文脈なし無用率差は {format_model_delta(contextless_delta)} です。"
-                "Claudeは平均出力数が多い一方、率で見ると両モデルの有用性は近く、文脈なし系列はClaudeの方が少ない結果です。\n"
+                "出力数と率を併せて確認してください。\n"
                 "- 修正版のペアなしrunはN/Aで、平均から除外します。旧結果の0とは区別し、有効/N/A run数を確認してください。断片化抑制の優劣を結論づける根拠にはしません。"
             )
         else:
             st.info("評価5の両モデル結果がまだ揃っていません。")
 
     elif current_evaluation == "評価6":
-        frame, missing = load_cross_model_csv(
+        frame, missing = load_comparison(
             ("6_adl_match_individual_holdout_test_direct_time_split/evaluation6_method_comparison.csv",)
         )
         columns = [
@@ -2204,8 +2232,8 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         if not frame.empty:
             st.markdown("**Full-pipeline（Day 155–220 holdout）**")
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            proposed_delta = model_metric_delta(frame, "end_to_end_mean_multilabel_f1", method="proposed")
-            direct_delta = model_metric_delta(frame, "end_to_end_mean_multilabel_f1", method="direct_log_baseline")
+            proposed_delta = comparison_delta(frame, "end_to_end_mean_multilabel_f1", method="proposed")
+            direct_delta = comparison_delta(frame, "end_to_end_mean_multilabel_f1", method="direct_log_baseline")
             st.markdown(
                 "**考察**\n"
                 f"- end-to-end F1のClaude−GPT差は、提案法 {format_model_delta(proposed_delta)}、"
@@ -2214,12 +2242,12 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
                 "- この比較はFull-pipelineです。STN表現だけの寄与はStrict Ablationを別途確認してください。"
             )
 
-        strict, strict_missing = load_cross_model_csv(
+        strict, strict_missing = load_comparison(
             (
                 "6_strict_ablation/aruba_individual_10_2_14days_holdout_test/"
                 "evaluation/evaluation6_strict_ablation_summary.csv",
             )
-        )
+        ) if models == MODEL_COMPARISON_MODELS else (pd.DataFrame(), [])
         if not strict.empty:
             strict_columns = [
                 "モデル",
@@ -2230,7 +2258,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ]
             st.markdown("**Strict Ablation**")
             st.dataframe(strict[[column for column in strict_columns if column in strict]], hide_index=True, use_container_width=True)
-            strict_delta = model_metric_delta(strict, "mean_multilabel_f1", method="proposed_strict")
+            strict_delta = comparison_delta(strict, "mean_multilabel_f1", method="proposed_strict")
             st.caption(
                 f"提案法StrictのClaude−GPT F1差は {format_model_delta(strict_delta)} です。"
                 " 同一モデル内の proposed_strict と llm_only_strict の差を、STN表現の検証として解釈します。"
@@ -2238,14 +2266,11 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         missing.extend(strict_missing)
 
     elif current_evaluation == "評価7":
-        st.info(
-            "GPT-5.6 Solの正式な28条件・各5 runの結果はありますが、Claude Fable 5側には同条件の"
-            "集計がありません。条件選択の結果をモデル比較へ混ぜず、Claude側の評価7完了後に表示します。"
-        )
-        missing = ["Claude Fable 5"]
+        st.info("評価7の条件選定結果は、選定元モデルとvalidation条件を確認して個別に参照してください。")
+        missing = []
 
     elif current_evaluation == "評価8":
-        frame, missing = load_cross_model_csv(
+        frame, missing = load_comparison(
             ("8_vs_llm_own_id_fixed/fixed/evaluation8_occurrence_weighted_summary.csv",)
         )
         columns = [
@@ -2262,8 +2287,8 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         if not frame.empty:
             st.markdown("**14日比較・出現数重み付き集計**")
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            proposed_delta = model_metric_delta(frame, "weighted_multilabel_f1", method="proposed")
-            direct_delta = model_metric_delta(frame, "weighted_multilabel_f1", method="direct_log_baseline")
+            proposed_delta = comparison_delta(frame, "weighted_multilabel_f1", method="proposed")
+            direct_delta = comparison_delta(frame, "weighted_multilabel_f1", method="direct_log_baseline")
             st.markdown(
                 "**考察**\n"
                 f"- 重み付きF1のClaude−GPT差は、提案法 {format_model_delta(proposed_delta)}、"
@@ -2275,7 +2300,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             st.info("評価8の両モデル結果がまだ揃っていません。")
 
     elif current_evaluation == "評価9":
-        frame, missing = load_cross_model_csv(
+        frame, missing = load_comparison(
             (
                 "9_hestia/duration/evaluation9_duration_summary.csv",
                 "9_hestia/duration_54f94fee_6ae9208d/evaluation9_duration_summary.csv",
@@ -2301,20 +2326,20 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ]
             st.markdown("**期間感度・14日学習・overall（3 seed × 3 LLM run）**")
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            f1_delta = model_metric_delta(frame, "f1_mean")
-            coverage_delta = model_metric_delta(frame, "test_target_episode_coverage_mean")
+            f1_delta = comparison_delta(frame, "f1_mean")
+            coverage_delta = comparison_delta(frame, "test_target_episode_coverage_mean")
             st.markdown(
                 "**考察**\n"
                 f"- Claude−GPT差はsequence F1で {format_model_delta(f1_delta)}、"
                 f"test target episode coverageで {format_model_delta(coverage_delta)} です。"
                 "いずれも完全状態列一致を含む厳しい合成ログ診断であり、ArubaのADL F1や実宅の再出現率と同じ尺度ではありません。\n"
-                "- Claudeのみ本実験も完了しています。GPT側に同一の本実験集計がないため、本実験結果はモデル間の数値比較には用いません。"
+                "- 比較前に両モデルの実験条件と完了状態を確認してください。"
             )
         else:
             st.info("評価9の両モデルの期間感度結果がまだ揃っていません。")
 
     else:  # 評価10
-        frame, missing = load_cross_model_csv(
+        frame, missing = load_comparison(
             ("10_real_home_temporal_generalization/2026-08-19_2026-09-19/evaluation10_summary.csv",)
         )
         columns = [
@@ -2334,12 +2359,12 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         ]
         if not frame.empty:
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            recurrence_delta = model_metric_delta(frame, "test_supported_pattern_fraction_mean")
-            coverage_delta = model_metric_delta(frame, "test_transition_coverage_mean")
+            recurrence_delta = comparison_delta(frame, "test_supported_pattern_fraction_mean")
+            coverage_delta = comparison_delta(frame, "test_transition_coverage_mean")
             st.markdown(
                 "**考察**\n"
                 f"- Claude−GPT差は、将来期間に再出現した抽出パターン割合で {format_model_delta(recurrence_delta)}、"
-                f"test遷移被覆率で {format_model_delta(coverage_delta)} です。Claudeは抽出パターン数も多く、"
+                f"test遷移被覆率で {format_model_delta(coverage_delta)} です。"
                 "再出現数の比較は出力量の差にも影響されます。\n"
                 "- 実宅ログにADL正解はないため、これは時間的再出現の診断であり、ADL認識精度やモデルの正確性を示す結果ではありません。"
             )
@@ -2377,6 +2402,7 @@ def render_reviewer_response_results(current_evaluation: str | None) -> None:
     selected_evaluation = current_evaluation if current_evaluation in {"評価5", "評価6", "評価7", "評価8", "評価9", "評価10"} else None
     heading = f"{selected_evaluation}の査読対応結果" if selected_evaluation else "査読対応版の統合結果"
     st.subheader(heading)
+    st.caption("この結果セットは旧GPT-5.6 Solの保存結果です。新モデルの結果ではありません。")
     labels = [display_path(path) for path in bundles]
     selected_label = st.selectbox("査読対応版の結果セット", labels, index=len(labels) - 1)
     bundle = bundles[labels.index(selected_label)]
@@ -2742,10 +2768,7 @@ def main() -> None:
             render_step(step, settings)
 
     with result_tab:
-        try:
-            render_results(default_result_dirs(settings), common["evaluation"])
-        except NameError:
-            render_results([])
+        render_results(default_result_dirs(settings), common["evaluation"])
 
     with studio_tab:
         render_hestia_studio(common)

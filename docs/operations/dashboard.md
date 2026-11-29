@@ -40,9 +40,12 @@ macOSでは、リポジトリ直下の `start_dashboard.command` をダブルク
 |---|---|
 | 不足ファイル生成のみ | 評価本体や比較本体を実行せず、前段ステップのうち期待出力が不足しているコマンドだけを上から順に実行する。 |
 | 不足ファイル生成 + 評価本体 | 前段ステップは不足分だけ生成し、その後に評価本体または比較本体を実行する。通常はこのモードで最初から最後まで実行できる。 |
+| 前処理を検証して再利用 + 評価本体 | 状態表・STN作成の入力、引数、コード、依存環境、全出力のハッシュが記録と一致する場合に再利用する。LLM生成CLIは契約検証のため起動し、その他の前段には従来の不足判定を適用する。 |
 | 全ステップを再実行 | 表示中の全ステップを上から順に実行する。既存出力があっても再実行するため、LLM抽出や結果上書きに注意する。 |
 
 評価本体だけを再実行したい場合は、各ステップの個別ボタンも引き続き使えます。
+
+検証付き再利用には、ダッシュボード自体をプロジェクトの `.venv` で起動し、Python実行方法に `.venv/bin/python` を選ぶ。対応範囲は `run_build_network_from_labeled_casas.py` による状態表・STN作成と、`evaluate_adl_labels.py --state-series-only` による状態系列単独作成で、入力ログ・センサmap・生成条件をすべて明示する。記録は `output/.evaluation_dashboard_cache/` に保存し、状態表、全時間帯STN、全体STN、図、状態系列の各出力も照合する。モデルIDは状態表・STNを変えないため、入力と条件が一致する場合は異なるモデル間でこの前処理を共有できる。初回実行より前に作られたファイルは、検証記録がないため自動的には再利用せず、上書きもせず停止する。処理中断時は同じ入力・条件の作業記録を確認して再開する。LLM応答や評価結果はこの前処理キャッシュで共有しない。従来の「不足ファイル」モードはファイルの存在による判定であり、入力・条件の一致を保証しない。
 
 評価5の査読修正版は既定出力が `5_pattern_quality_reviewer_fixed`（room表現は `_room` 付き）で、既存結果への上書きを拒否する。モデル比較は新出力を優先して、有効/N/A run数と理由を表示し、新出力がなければlegacy結果を読む。比較可能pair=0の新率は空欄/N/A、旧率0はlegacyとして区別する。LLM再生成なしの再集計には[評価5の専用入口](../evaluations/evaluation_5_adl_correspondence.md)を使い、一括生成ステップは実行しない。
 
@@ -53,13 +56,13 @@ macOSでは、リポジトリ直下の `start_dashboard.command` をダブルク
 | 項目 | 説明 |
 |---|---|
 | 評価・テストを選択 | 評価4〜10に加え、実APIを1回だけ呼ぶ独立した `APIテスト` を選べます。 |
-| 実行LLMモデル | 評価4〜10のLLM生成・評価で使うモデルを選ぶ。既定は **Claude Fable 5**（`us.anthropic.claude-fable-5`）。前処理・baseline・state series・ログは `output/<model>/`、LLM JSON、checkpoint、metrics、評価結果は `results/<model>/` に分離する。 |
+| 実行LLMモデル | GPT-6.2 Sol（`us.openai.gpt-6.2-sol`）を既定とし、Claude Opus 5.5（`us.anthropic.claude-opus-5-5`）も選択できる。モデルIDはユーザー提供値で、利用権限・モデル仕様・料金は未確認。生成・評価のモデル別成果物は `output/<model>/` と `results/<model>/` に分離する。旧モデル向け正式releaseや旧LLM応答を新モデルの正式成果物として使用しない。 |
 | Python実行方法 | READMEの既定に合わせて `uv run python` を既定にしています。`.app` / `start_dashboard.command` 起動時は `uv` の絶対パスを子プロセスにも引き継ぐため、テスト実行でも `uv` を見失いません。 |
 | run名 | ログディレクトリ名に使います。CLI引数には渡しません。 |
 | チャタリング除去時間（秒） | 代表状態・状態遷移ネットワーク作成時の遅延OFF窓幅。既定は `5` 秒で、`0` は無効。評価4〜7と評価10の前段CLIへ渡す。 |
 | dry-run | 実行せず、コマンドとログファイルだけを保存します。 |
 
-モデル選択は、画面が起動する子プロセスにだけ `LLM_PROVIDER` とモデルIDを渡します。リポジトリ直下の `.env` は変更しません。Bedrockモデルでは `.env` または通常のAWS認証チェーンに有効なAWS認証情報とリージョンを、Geminiでは `GEMINI_API_KEY` をあらかじめ設定してください。GPT-5.6 Sol/Terra/LunaおよびClaude Fable 5のBedrock Converse呼出しは任意の `temperature` を送らず、Bedrock既定値を使い、成果物メタデータでは `temperature: null` と記録します。Claude Fable 5の料金はこのリポジトリの固定価格表に未登録のため、公式価格を確認するまでコスト見積もりは停止します。画面上の入力JSON・中間出力・ログの既定値は `output/<model>/`、LLM出力と評価結果の既定値は `results/<model>/` へ切り替わります。
+モデル選択は、画面が起動する子プロセスにだけ `LLM_PROVIDER` とモデルIDを渡します。リポジトリ直下の `.env` は変更しません。Bedrockモデルでは `.env` または通常のAWS認証チェーンに有効なAWS認証情報とリージョンを、Geminiでは `GEMINI_API_KEY` をあらかじめ設定してください。GPT-6.2 SolとClaude Opus 5.5では従来の正式生成条件に合わせて任意の `temperature` を送らず、サービス既定値を使います。両モデルの設定・対応可否、料金、アカウント利用権限は実APIでは検証していません。料金が未登録のモデルのコスト見積もりは停止します。画面上の入力JSON・中間出力・ログの既定値は `output/<model>/`、LLM出力と評価結果の既定値は `results/<model>/` へ切り替わります。
 
 評価4・5・6・8の代表状態数とハミング距離閾値は、評価7の選定結果に合わせて `K=10`、`hamming=2` を既定値にしています。評価7は感度分析のため、複数条件を指定する探索範囲を維持します。
 
@@ -153,7 +156,7 @@ Streamlit画面は正式条件（14日・全28条件・各5 run）を固定で�
 
 参照ドキュメント: `docs/evaluations/evaluation_8_frequency_stratified_adl_consistency.md`
 
-評価8ではラジオボタンで「154日: 提案手法のみ」（既定）または「14日: 提案手法 vs LLM単独ベースライン」を選択して実行する。代表状態数K（既定10）、ハミング距離閾値（既定2）、runs（既定5）を変更できる。14日比較をK=10、h=2、14日で選ぶと、個別センサの正式Full-pipeline評価6詳細CSV `results/<model>/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv` と対応する `output/<model>/6_adl_evaluation_aruba_individual_10_2_14days/state_series.csv` を既定として入力する。他条件では誤った成果物を選ばないよう入力欄を空にし、対応する評価6詳細CSVとstate-seriesを明示指定する。頻度帯方式は選択式ではなく、三分位と固定回数帯を一度のコマンドで両方実行する。各pattern ID自身の出現だけを取得し、同じ物理区間を一意化した後の件数からrunごとに帯を再割当てする。比較scopeでも評価6詳細CSVの旧出現数をそのまま使わず、画面で指定した同条件のstate-series CSVからown-ID出現数を再構築する。入力評価は重複実行せず、同じ評価レコードから2方式を集計し、指定したoutput directoryの `tertile/` と `fixed/` に分けて保存する。固定帯の下限（既定`0,1,10,100,1000,10000`）は変更できる。154日・提案手法のみの`fixed/`には、帯別の平均パターン数分布とPrecision / Recall / F1図も保存できる。修正版の標準出力先は `results/<model>/8_proposed_own_id_fixed/` と `results/<model>/8_vs_llm_own_id_fixed/` で、run別CSV、修正前後件数、重複監査、重み総和検証を保存する。
+評価8ではラジオボタンで「154日: 提案手法のみ」（既定）または「14日: 提案手法 vs LLM単独ベースライン」を選択して実行する。代表状態数K（既定10）、ハミング距離閾値（既定2）、runs（既定5）を変更できる。旧モデルの14日比較をK=10、h=2、14日で選ぶと、個別センサの既存Full-pipeline評価6詳細CSV `results/<model>/6_adl_match_individual_holdout_test_direct_time_split/evaluation6_pattern_set_details_by_method.csv` と対応する `output/<model>/6_adl_evaluation_aruba_individual_10_2_14days/state_series.csv` を既定として入力する。新モデルまたは他条件では入力欄を空にし、選定条件に対応する評価6詳細CSVとstate-seriesを明示指定する。154日scopeのstate-series既定パスには画面のK/hを反映する。頻度帯方式は選択式ではなく、三分位と固定回数帯を一度のコマンドで両方実行する。各pattern ID自身の出現だけを取得し、同じ物理区間を一意化した後の件数からrunごとに帯を再割当てする。比較scopeでも評価6詳細CSVの旧出現数をそのまま使わず、画面で指定した同条件のstate-series CSVからown-ID出現数を再構築する。入力評価は重複実行せず、同じ評価レコードから2方式を集計し、指定したoutput directoryの `tertile/` と `fixed/` に分けて保存する。固定帯の下限（既定`0,1,10,100,1000,10000`）は変更できる。154日・提案手法のみの`fixed/`には、帯別の平均パターン数分布とPrecision / Recall / F1図も保存できる。修正版の標準出力先は `results/<model>/8_proposed_own_id_fixed/` と `results/<model>/8_vs_llm_own_id_fixed/` で、run別CSV、修正前後件数、重複監査、重み総和検証を保存する。
 
 ## 評価10のステップ
 
@@ -191,7 +194,7 @@ output/logs/evaluation_dashboard/
 - 評価4、評価5、評価6、評価7、評価8の各READMEにある「結果の読み方」に合わせて、見るべきファイル順と読み方を結果タブ内に表示します。
 - 表示ファイルのプルダウンは、READMEで推奨している確認順を優先して並べます。
 - `results/gpt-5.6-sol/reviewer_response/<run>/` に査読対応版の統合summaryがある場合は、結果比較の先頭に現在選択中の評価だけの表、生成済み図、数値に紐づく箇条書き考察を表示する。ここは既存成果物の読み取り専用であり、LLM APIやパターン生成は実行しない。
-- 評価5、6、8、9、10では、GPT-5.6 SolとClaude Fable 5の両方の集計CSVがある場合、結果比較の先頭に同一評価内の主指標だけを並べた表と考察を表示する。評価7はClaude側の正式な全28条件・各5 runの集計がない間は、比較不能として表示する。評価間で分母・期間・正解の有無が異なるため、アプリはモデルの総合順位を出さない。
+- 評価5、6、8、9、10では、新モデルまたは旧モデルの組を選んで集計CSVを表示できる。CSVの出所・release・実験条件の一致はこの表示では検証しないため、比較前に確認する。評価7の条件選定結果は選定元とvalidation条件を確認して個別に参照する。評価間で分母・期間・正解の有無が異なるため、アプリはモデルの総合順位を出さない。
 
 ## トラブルシューティング
 
@@ -199,7 +202,7 @@ output/logs/evaluation_dashboard/
 |---|---|
 | `streamlit` が見つからない | `uv sync` 後に `uv run streamlit run app/streamlit_app.py` を使う。 |
 | 入力ファイルがmissingになる | 前段ステップが未実行か、K / hamming / days の条件が入力ファイル名とずれていないか確認する。評価7では `skip-missing-conditions` で未生成条件をスキップできる。 |
-| LLM抽出で失敗する | 選択したモデルに必要な認証を確認する。Geminiは `.env` の `GEMINI_API_KEY`、BedrockはAWS認証チェーン・リージョン・model accessが必要。Claude Fable 5は、US推論プロファイルの全宛先リージョン（`us-east-1`、`us-east-2`、`us-west-2`）でBedrockデータ保持モードを `aws_review` に設定する。設定反映中のFable 5だけは保持モード拒否を最大6回再試行し、ほかの一時的なBedrockエラーは最大3回まで再試行する。既に完了したモードのcheckpointは次回実行で再利用する。ログには秘密値を出さないよう簡易redactionしています。 |
+| LLM抽出で失敗する | 正式releaseの試行管理では初回を含め最大2回で、SDK内部の自動再送は無効。配送状態が不明な場合はpendingを残して停止し、自動再送しない。形式違反は保存し、自動再生成しない。[送信回数管理](../research/bedrock_attempt_management.md)を参照。外部APIは明示的に許可されるまで使用しない。 |
 | 評価5/6でrunが足りない | `--runs` と実在するJSON数を揃えるか、`skip-missing-runs` を有効化する。 |
 | CLIでは動くが画面では動かない | コマンドプレビューをコピーし、同じworking directoryで実行して差分を見る。 |
 

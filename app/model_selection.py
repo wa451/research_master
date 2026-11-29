@@ -54,7 +54,9 @@ class DashboardModel:
 
 # Keep the default first: Streamlit uses this order for the initial selection.
 DASHBOARD_MODELS: tuple[DashboardModel, ...] = (
-    DashboardModel("Claude Fable 5（既定）", "bedrock", "us.anthropic.claude-fable-5"),
+    DashboardModel("GPT-6.2 Sol（既定）", "bedrock", "us.openai.gpt-6.2-sol"),
+    DashboardModel("Claude Opus 5.5", "bedrock", "us.anthropic.claude-opus-5-5"),
+    DashboardModel("Claude Fable 5", "bedrock", "us.anthropic.claude-fable-5"),
     DashboardModel("GPT-5.6 Sol", "bedrock", "us.openai.gpt-5.6-sol"),
     DashboardModel("GPT-5.6 Terra", "bedrock", "us.openai.gpt-5.6-terra"),
     DashboardModel("GPT-5.6 Luna", "bedrock", "us.openai.gpt-5.6-luna"),

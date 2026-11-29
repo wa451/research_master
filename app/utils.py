@@ -13,7 +13,7 @@ import time
 from typing import Callable, Iterable, Mapping
 
 from app.command_builder import PROJECT_ROOT, command_preview, display_path
-from experiment_config import current_model_results_root
+from experiment_config import current_model_output_root, current_model_results_root
 
 
 SECRET_RE = re.compile(r"(?i)(api[_-]?key|token|secret|password)(=|:)\s*([^\s]+)")

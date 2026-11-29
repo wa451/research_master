@@ -18,6 +18,8 @@ import sys
 from typing import Any, Mapping
 
 from app.command_builder import PROJECT_ROOT, command_preview, display_path
+from app.preparation_cache import (check_preparation_cache, is_reusable_preparation, locked_preparation_cache,
+                                   mark_preparation_started, save_preparation_cache)
 from app.utils import append_history, redact_text, run_command
 
 
@@ -306,16 +308,27 @@ def run_batch_plan(plan_path: Path) -> dict[str, Any]:
                 result_status = "dry_run"
                 elapsed_seconds = 0.0
                 returncode = 0
+            elif (plan["batch_mode"] == "前処理を検証して再利用 + 評価本体"
+                  and is_reusable_preparation(raw_step["command"])):
+                with locked_preparation_cache(raw_step, project_root) as cache_path:
+                    cache_state, fingerprint = check_preparation_cache(raw_step, project_root, cache_path)
+                    if cache_state == "reused":
+                        log_path.parent.mkdir(parents=True, exist_ok=True)
+                        log_path.write_text(command_header + "\n検証済みの前処理結果を再利用しました。\n", encoding="utf-8")
+                        result_status, elapsed_seconds, returncode = "reused", 0.0, 0
+                    else:
+                        mark_preparation_started(cache_path, fingerprint)
+                        result = run_command(raw_step["command"], cwd=project_root,
+                                             log_path=log_path, environment_overrides=environment)
+                        result_status = "succeeded" if result.returncode == 0 else "failed"
+                        elapsed_seconds, returncode = result.elapsed_seconds, result.returncode
+                        if returncode == 0:
+                            save_preparation_cache(raw_step, project_root, cache_path, fingerprint)
             else:
-                result = run_command(
-                    raw_step["command"],
-                    cwd=project_root,
-                    log_path=log_path,
-                    environment_overrides=environment,
-                )
+                result = run_command(raw_step["command"], cwd=project_root, log_path=log_path,
+                                     environment_overrides=environment)
                 result_status = "succeeded" if result.returncode == 0 else "failed"
-                elapsed_seconds = result.elapsed_seconds
-                returncode = result.returncode
+                elapsed_seconds, returncode = result.elapsed_seconds, result.returncode
 
             if _cancellation_requested(status_path):
                 raise BatchCancelled()
@@ -348,11 +361,17 @@ def run_batch_plan(plan_path: Path) -> dict[str, Any]:
     except BatchCancelled:
         _mark_cancelled(status_path, status)
     except Exception as exc:  # pragma: no cover - defensive worker boundary
+        message = redact_text(f"{type(exc).__name__}: {exc}")
+        current_index = status.get("current_step_index")
+        if isinstance(current_index, int) and 1 <= current_index <= len(status.get("steps", [])):
+            step_status = _step_status(status, current_index)
+            if step_status.get("status") == "running":
+                step_status.update({"status": "failed", "error": message, "finished_at": timestamp()})
         _update_status(
             status_path,
             status,
             status="failed",
-            error=redact_text(f"{type(exc).__name__}: {exc}"),
+            error=message,
             finished_at=timestamp(),
         )
     finally:
