@@ -608,6 +608,10 @@ def output_path_for_run(
     )
 
 
+class GenerationIncomplete(RuntimeError):
+    """The requested generation cells were processed but some were rejected."""
+
+
 def main(
     days: int | None = None,
     input_modes_dir: Path | None = None,
@@ -896,7 +900,7 @@ def main(
     if release:
         status_path = effective_output_dir / "generation_status.json"
         if status_path.exists() and json.loads(status_path.read_text(encoding="utf-8")).get("failures"):
-            raise RuntimeError(f"generation requests were processed but some failed: {status_path}")
+            raise GenerationIncomplete(f"generation requests were processed but some failed: {status_path}")
     # print(json.dumps(output_records, ensure_ascii=False, indent=2))
 
 
