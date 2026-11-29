@@ -759,6 +759,8 @@ def main(
     estimate_cost: bool = False,
     llm_only_time_mode: str = "split",
     best_condition_manifest: Path | None = None,
+    prepare_only: bool = False,
+    verify_only: bool = False,
 ) -> None:
     from src.behavior_pattern_mining.llm.provenance import (
         ensure_generation_contract, generation_contract, recorded_call,
@@ -804,6 +806,11 @@ def main(
     identity = model_identity(llm_config.provider, llm_config.model_name)
     from src.behavior_pattern_mining.generation_release import active_release, sha256
     formal_release = active_release(llm_config)
+    if (prepare_only or verify_only) and (
+        not formal_release or formal_release["payload"]["protocol"].get("release_scope") != "downstream_generation"
+        or llm_only_time_mode != "split" or estimate_cost or (prepare_only and verify_only)
+    ):
+        raise ValueError("direct preparation requires one downstream split-generation operation")
     source_log = INPUT_LOG_PATH
     selected_table = None
     if formal_release:
@@ -947,8 +954,45 @@ def main(
                     "selection_manifest_sha256": sha256(best_condition_manifest),
                 })
             contract = generation_contract(llm_config, prompts, contract_context)
-            ensure_generation_contract(effective_output_dir, contract,
-                list(effective_output_dir.glob("[0-9]*.json")), read_only=estimate_cost)
+            downstream = formal_release and formal_release["payload"]["protocol"].get("release_scope") == "downstream_generation"
+            if downstream:
+                from src.behavior_pattern_mining.generation_release import digest
+                from src.behavior_pattern_mining.llm.provenance import request_payload
+                cells = [{"run": run, "time_band": band,
+                          "request_sha256": digest(request_payload(llm_config, prompts[band]))}
+                         for run in range(1, effective_runs + 1) for band in formal_release["payload"]["protocol"]["time_bands"]]
+                plan = {"release": formal_release["sha256"], "contract": contract["sha256"], "cells": cells}
+                plan_path = effective_output_dir / "generation_plan.json"
+                if plan_path.exists():
+                    if json.loads(plan_path.read_text(encoding="utf-8")) != plan:
+                        raise ValueError("formal direct request plan differs")
+                elif not prepare_only:
+                    raise ValueError("formal direct request plan has not been prepared")
+                elif (list((effective_output_dir / "requests").glob("*"))
+                      or list(effective_output_dir.glob("[0-9]*.json"))):
+                    raise ValueError("formal direct outputs exist without a verified plan")
+            existing_outputs = list(effective_output_dir.glob("[0-9]*.json"))
+            if downstream:
+                existing_outputs.extend((effective_output_dir / "requests").glob("*"))
+            ensure_generation_contract(effective_output_dir, contract, existing_outputs,
+                read_only=estimate_cost or verify_only or (downstream and not prepare_only))
+            if downstream and not (effective_output_dir / "generation_contract.json").is_file():
+                raise ValueError("formal direct generation contract has not been prepared")
+            if downstream and (prepare_only or verify_only):
+                if prepare_only and not plan_path.exists():
+                    ensure_model_artifact_directory(
+                        effective_output_dir, identity, temperature=llm_config.temperature,
+                        region=llm_config.region_name, max_tokens=llm_config.max_tokens,
+                        extra={"artifact_kind": "direct_log_llm_extraction", "llm_only_time_mode": "split",
+                               "time_periods": list(TIME_MODES)},
+                    )
+                    from src.behavior_pattern_mining.evaluation.evaluation7_formal import write_json
+                    write_json(plan_path, plan)
+                if not (effective_output_dir / "generation_contract.json").is_file():
+                    raise ValueError("formal direct generation contract has not been prepared")
+                print(json.dumps({"release": formal_release["sha256"], "requests": len(cells),
+                                  "contract": contract["sha256"]}, ensure_ascii=False))
+                return
             metrics_path = effective_output_dir / f"llm_direct_metrics_{effective_log_days}days.csv"
             metrics_by_key = load_direct_metrics_by_run_and_period(metrics_path)
             mismatched_metrics = [

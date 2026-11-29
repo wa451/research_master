@@ -78,6 +78,10 @@ class FormalDirectInputGuardTests(unittest.TestCase):
         with (patch.object(direct, "INPUT_LOG_PATH", self.root / "missing-default.txt"),
               patch.object(direct, "find_state_file", side_effect=AssertionError("default state table used")),
               patch.object(direct, "call_llm", return_value=("[]", "mock", {}, 0.0)) as call):
+            direct.main(**self.args, prepare_only=True)
+            call.assert_not_called()
+            direct.main(**self.args, verify_only=True)
+            call.assert_not_called()
             direct.main(**self.args)
         self.assertEqual(call.call_count, 4)
         contract = json.loads((self.args["output_dir"] / "generation_contract.json").read_text())
