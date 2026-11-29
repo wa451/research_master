@@ -218,6 +218,7 @@ class Evaluation6StrictAblationTests(unittest.TestCase):
         self.assertEqual(provenance["hamming_threshold"], 2)
         self.assertEqual(provenance["prompt_sha256"], provenance["state_table_sha256"])
         self.assertEqual(provenance["test_start"], "2020-06-03 00:00:00")
+        self.assertEqual(provenance, json.loads(json.dumps(provenance)))
 
 
 if __name__ == "__main__":

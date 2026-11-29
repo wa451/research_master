@@ -158,7 +158,7 @@ def _provenance(
             "sampling_interval": "1s",
             "smoothing_window_sec": SMOOTHING_WINDOW_SEC,
             "state_mapping": "exact_then_nearest_hamming_with_state_table_tiebreak",
-            "time_bands": TIME_MODES,
+            "time_bands": {band: list(bounds) for band, bounds in TIME_MODES.items()},
         },
         "generation_days": condition.generation_days,
         "generation_start": str(generation_start),
