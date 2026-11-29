@@ -144,3 +144,10 @@ run独立性、direct-logの写像、公平なK/h伝播、ADL状態系列の前�
 ## 2026-10-29: 再実験前の確認
 
 Full proposal・LLM-only・Strictの再開には生成時の入力契約が必要。入力・prompt・設定・コードが変わった場合、または旧成果物に契約がない場合は新しい出力先を使う。旧runを移行して同一性を推測しない。[修正範囲・検証・残る研究判断](../research/implementation_readiness_2026-10-29.md)を参照。
+
+## 下流生成での評価7選定の参照
+
+下流生成用protocolの `selection_parent_sha256` は評価7の凍結releaseを固定する。
+`BPM_SELECTION_RELEASE` に親の `freeze_manifest.json` を指定すると、その隣の `source` のコード・設定と実行環境を再照合する。
+モデル、実行設定、run、時間帯、Aruba条件が下流releaseと異なる場合や、親のハッシュが一致しない場合は停止する。
+選定結果とその生成記録は親releaseのものとして検証し、下流の新規生成物は下流releaseに属する。

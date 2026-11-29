@@ -9,7 +9,9 @@ from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
-from src.behavior_pattern_mining.generation_release import check_release, freeze, validate_run_grid
+from src.behavior_pattern_mining.generation_release import (
+    check_release, freeze, selection_release, snapshot_manifest, validate_run_grid,
+)
 from src.behavior_pattern_mining.llm.formal_generation import (
     InvalidGenerationResponse, completion_rows, validate_evaluation_args, validate_response,
     validate_selection_manifest,
@@ -18,6 +20,40 @@ from src.behavior_pattern_mining.llm.provenance import digest, recorded_call, ge
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_downstream_selection_parent_is_frozen_and_compatible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source"
+            (source / "configs").mkdir(parents=True)
+            (source / "src").mkdir()
+            (source / "src/code.py").write_text("value = 1\n")
+            protocol = {"release_scope": "evaluation7_generation", "models": ["model"],
+                        "runtime": {}, "transport": {}, "run_ids": [1],
+                        "time_bands": ["Morning"], "aruba": {"selection_model": "model"}}
+            (source / "configs/protocol.json").write_text(json.dumps(protocol))
+            parent = snapshot_manifest(source, "configs/protocol.json", "parent-commit")
+            path = root / "freeze_manifest.json"
+            path.write_text(json.dumps(parent))
+            downstream_protocol = {**protocol, "release_scope": "downstream_generation",
+                                   "selection_parent_sha256": parent["sha256"]}
+            child = {"payload": {"protocol": downstream_protocol}}
+            with patch.dict(os.environ, {"BPM_SELECTION_RELEASE": str(path)}):
+                self.assertEqual(selection_release(child), parent)
+                downstream_protocol["run_ids"] = [1, 2]
+                with self.assertRaisesRegex(ValueError, "conditions differ"):
+                    selection_release(child)
+                downstream_protocol["run_ids"] = [1]
+                downstream_protocol["selection_parent_sha256"] = "wrong"
+                with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                    selection_release(child)
+                downstream_protocol["selection_parent_sha256"] = parent["sha256"]
+                (source / "src/code.py").write_text("value = 2\n")
+                with self.assertRaisesRegex(ValueError, "changed after freeze"):
+                    selection_release(child)
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(ValueError, "BPM_SELECTION_RELEASE"):
+                    selection_release(child)
+
     def repository(self, root):
         (root / "configs").mkdir()
         (root / "src").mkdir()

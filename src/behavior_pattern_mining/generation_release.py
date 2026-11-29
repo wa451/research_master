@@ -53,7 +53,7 @@ def source_paths(root, *, scope=None):
     root = Path(root)
     found = set()
     roots, files = SOURCE_ROOTS, SOURCE_FILES
-    if scope == "evaluation7_generation":
+    if scope in {"evaluation7_generation", "downstream_generation"}:
         roots = tuple(folder for folder in roots if not folder.startswith("Hestia/")) + ("app",)
         files = tuple(name for name in files if not name.startswith("Hestia/")) + (
             "master-research-dashboard.app/Contents/MacOS/master-research-dashboard",
@@ -165,6 +165,30 @@ def active_release(config=None):
         if actual != protocol["transport"]:
             raise ValueError("transport configuration differs from formal protocol")
     return record
+
+
+def selection_release(release):
+    """Resolve a frozen Evaluation 7 parent for a downstream release."""
+    protocol = release["payload"]["protocol"]
+    parent_digest = protocol.get("selection_parent_sha256")
+    if parent_digest is None:
+        return release
+    if protocol.get("release_scope") != "downstream_generation":
+        raise ValueError("selection parent is only valid for a downstream release")
+    parent_path = os.environ.get("BPM_SELECTION_RELEASE")
+    if not parent_path:
+        raise ValueError("BPM_SELECTION_RELEASE is required for the selected Evaluation 7 parent")
+    parent_path = Path(parent_path).resolve()
+    parent = check_release(parent_path, parent_path.parent / "source")
+    if parent["sha256"] != parent_digest:
+        raise ValueError("Evaluation 7 parent release checksum mismatch")
+    parent_protocol = parent["payload"]["protocol"]
+    if parent_protocol.get("release_scope") != "evaluation7_generation":
+        raise ValueError("selection parent is not an Evaluation 7 generation release")
+    for key in ("models", "runtime", "transport", "run_ids", "time_bands", "aruba"):
+        if protocol.get(key) != parent_protocol.get(key):
+            raise ValueError(f"downstream and selection release conditions differ: {key}")
+    return parent
 
 
 def validate_run_grid(actual, expected_runs, bands):

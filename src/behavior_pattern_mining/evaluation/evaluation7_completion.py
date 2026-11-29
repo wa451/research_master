@@ -119,6 +119,8 @@ def write_completion(output_dir, rows, release, adl_source):
 
 
 def validate_completion(manifest_path, release):
+    from src.behavior_pattern_mining.generation_release import selection_release
+    release = selection_release(release)
     manifest_path = Path(manifest_path).resolve()
     directory = manifest_path.parent
     record = json.loads((directory / RECORD_NAME).read_text(encoding="utf-8"))

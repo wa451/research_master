@@ -244,6 +244,8 @@ def validate_evaluation_args(args, release, *, selection=False):
 
 
 def validate_selection_manifest(path, release):
+    from src.behavior_pattern_mining.generation_release import selection_release
+    release = selection_release(release)
     manifest = read_json(path)
     protocol = release["payload"]["protocol"]
     expected = {"formal_release_sha256": release["sha256"],
