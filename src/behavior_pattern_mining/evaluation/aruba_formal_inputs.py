@@ -16,6 +16,18 @@ NAME = "input_preparation_154.json"
 BANDS = ("Morning", "Daytime", "Night", "Midnight")
 
 
+def coalesce_adjacent_states(intervals):
+    """Normalize interval boundaries that do not change the mapped state."""
+    result = []
+    for start, end, state in intervals:
+        if result and result[-1][1] == start and result[-1][2] == state:
+            previous_start, _, _ = result[-1]
+            result[-1] = (previous_start, end, state)
+        else:
+            result.append((start, end, state))
+    return result
+
+
 def prepare_154_inputs(source, sensor_map, directory, selection_path, release):
     """Produce all inputs from the same raw events and representative-state table."""
     from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
@@ -53,7 +65,7 @@ def prepare_154_inputs(source, sensor_map, directory, selection_path, release):
         generated = [(item.start, item.end, visual._state_to_label(item.state)) for item in visual._state_intervals()]
         mapped = [(item.start_time, min(item.end_time, cutoff), item.state_id)
                   for item in spans if item.start_time < cutoff]
-        if generated != mapped:
+        if coalesce_adjacent_states(generated) != mapped:
             raise ValueError("154-day network and state-series mapping disagree")
         series = directory / "state_series.csv"
         write_state_series_csv(spans, series)

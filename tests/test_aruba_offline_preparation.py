@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import unittest
@@ -6,6 +7,16 @@ from src.behavior_pattern_mining.evaluation.adl import build_network_equivalent_
 
 
 class ArubaOfflinePreparationTests(unittest.TestCase):
+    def test_mapped_state_boundaries_are_coalesced_without_crossing_gaps(self):
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import coalesce_adjacent_states
+        start = datetime(2020, 1, 1)
+        t = lambda seconds: start + timedelta(seconds=seconds)
+        intervals = [(t(0), t(2), "その他"), (t(2), t(5), "その他"),
+                     (t(5), t(6), "状態1"), (t(7), t(8), "状態1")]
+        self.assertEqual(coalesce_adjacent_states(intervals), [
+            (t(0), t(5), "その他"), (t(5), t(6), "状態1"), (t(7), t(8), "状態1")
+        ])
+
     def test_shared_sensor_cache_matches_the_normal_native_builder(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);source=root/'source.txt';table=root/'states.txt';mapping=root/'map.json'

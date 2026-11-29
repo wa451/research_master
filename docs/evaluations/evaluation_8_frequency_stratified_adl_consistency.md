@@ -10,6 +10,8 @@
 
 正式release指定時の14日比較は、同じディレクトリの評価6 Full完了記録・評価7選定と入出力ハッシュを検証する。154日scopeは評価6を要求せず、`--best-condition-manifest`、154日準備記録、生成契約・全runを検証する。`scripts/prepare_aruba_154_formal.py` は同じセンサログと選定条件から状態表・STN・state seriesを生成し、状態区間の一致を検査する。生成契約は準備記録を固定し、採点は同じ元ログの正解を使う。正式出力先にはreleaseのnamespaceを含める。30日scopeは旧結果向けで、正式releaseでは使用できない。release未指定の互換分析は従来どおり利用できる。
 
+154日入力の区間照合は、STN側の連続する同一状態を結合してから行う。空隙を越えた結合は行わず、STNや系列の生成方法は変更しない。
+
 ADL Ground Truthは[評価6の集合定義](evaluation_6_adl_interpretation_set.md#正解adl集合)を共用する。2026-10-29の主解析はWake-upなし9カテゴリ。旧detailsを読んでも新定義にはならないため、保存済みJSONから別出力へ再採点した評価6detailsを入力する。[時点Wake-up](../research/wakeup_event_definition.md)は独立指標であり本評価の秒数割合へ混ぜない。own-ID所有権・頻度bin・全期間照合は維持する。
 
 正式分析は次の2条件を別々に実行・保存する。加えて、過去の30日詳細CSVを読むためのCLI互換scopeがある。各条件を同じCSVや出力ディレクトリへ混在させない。
