@@ -59,6 +59,14 @@ class ParallelGenerationTests(unittest.TestCase):
         self.assertEqual(state["calls"], 4)
         self.assertEqual(len(list((self.directory / "requests").glob("*_response.json"))), 4)
 
+    def test_four_workers_can_be_in_flight_together(self):
+        barrier = threading.Barrier(4, timeout=5)
+        def call(config, prompt):
+            barrier.wait()
+            return "[]", "mock", {}, 0.1
+        self.run_prefetch(call, workers=4)
+        self.assertEqual(len(list((self.directory / "requests").glob("*_response.json"))), 4)
+
     def test_unknown_delivery_stops_before_any_new_request(self):
         requests = self.directory / "requests"
         requests.mkdir()
