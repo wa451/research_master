@@ -78,6 +78,70 @@ def launch_from_web(directory, release_id, workers, rates, budget):
                              pass_fds=(descriptor, workspace_lock), start_new_session=True)
 
 
+def scoring_running(directory):
+    try:
+        with exclusive_lock(directory / "scoring.lock"):
+            return False
+    except RuntimeError:
+        return True
+
+
+def launch_scoring(directory):
+    command = [sys.executable, "-B", "-u", str(Path(__file__).resolve().parents[1] /
+               "scripts/run_evaluation7_formal_scoring.py"), "--release", str(directory), "--execute"]
+    with exclusive_lock(directory / "scoring.lock") as descriptor:
+        command += ["--lock-fd", str(descriptor)]
+        with (directory / "scoring.log").open("a", encoding="utf-8") as log:
+            log.write("\n$ " + command_preview(command) + "\n")
+            log.flush()
+            subprocess.Popen(command, cwd=Path(__file__).resolve().parents[1],
+                             env=child_environment(directory), stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=subprocess.STDOUT, pass_fds=(descriptor,),
+                             start_new_session=True)
+
+
+@st.fragment(run_every=3)
+def render_formal_scoring(directory, release, dry_run):
+    st.markdown("### 評価7本体とK・h選定")
+    st.caption("Day 15–154のvalidationを使い、28条件×5 runを9カテゴリ集合F1で比較します。"
+               " Day 155–220は選定に使用しません。")
+    status_path = directory / "batch_status.json"
+    status = read_json(status_path) if status_path.exists() else {}
+    active = scoring_running(directory)
+    ready = status.get("generation_complete") is True and status.get("release") == release["sha256"]
+    namespace = protocol_of(release)["protocol_id"]
+    output = (directory / "source/results/gpt-6.2-sol" / namespace /
+              "7_param_search_14d_5runs_individual_holdout")
+    completion = output / "evaluation7_completion.json"
+    st.caption(f"選定結果の保存先  {output}")
+    if active:
+        st.info("評価7本体を実行中です。ブラウザを閉じても処理は継続します。")
+    elif completion.exists():
+        st.success("評価7の完了記録が保存されています。")
+        manifest = output / "evaluation7_best_condition_manifest.json"
+        if manifest.exists():
+            selected = read_json(manifest)
+            st.write(f"選定結果  K={selected['K']}、h={selected['h']}")
+            st.caption(f"選定manifest  {manifest}")
+    elif output.exists() and any(output.iterdir()):
+        st.error("評価出力が途中まで保存されています。再実行前にログと出力を確認してください。")
+    elif not ready:
+        st.warning("正式生成560件の正常完了が必要です。")
+    elif dry_run:
+        st.info("dry-run中です。評価7本体は実行されません。")
+    if st.button("評価7本体を実行してK・hを選定", key=f"eval7_score_{directory.name}",
+                 disabled=active or not ready or dry_run or (output.exists() and any(output.iterdir()))):
+        try:
+            launch_scoring(directory)
+            st.rerun(scope="fragment")
+        except (OSError, ValueError, RuntimeError) as exc:
+            st.error(redact_text(str(exc)))
+    log = directory / "scoring.log"
+    if log.exists():
+        with st.expander("評価7本体の実行ログ"):
+            st.code(_tail_log(log), language="text")
+
+
 def _tail_log(path):
     with path.open("rb") as stream:
         stream.seek(max(0, path.stat().st_size - 12_000))
@@ -233,6 +297,7 @@ def render_formal_generation(repo: Path, settings: dict):
                     st.rerun()
                 except (OSError, ValueError, RuntimeError) as exc:
                     st.error(redact_text(str(exc)))
+    render_formal_scoring(directory, release, settings["dry_run"])
     try:
         _render_progress(directory, release, plan, rates, is_running)
     except (OSError, KeyError, ValueError) as exc:

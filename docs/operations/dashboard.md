@@ -154,6 +154,16 @@ AWS側のキャンセルを保証する操作ではない。再開時は元応�
 任意の概算停止額は次の送信を止める判断に使う。並列の処理中要求、usage欠損、キャッシュを含む請求額との差がある。
 初期値は [AWSのGPT-6.2 Solモデルカード](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-2-sol.html) を参照。
 
+### 正式生成後の評価7本体
+
+正式生成の560要求が正常完了したreleaseを選び、「評価7本体とK・h選定」の実行ボタンを押す。
+評価は凍結済み評価CLIと生成時の状態系列・run成果物を使用し、全28条件×5 runをDay 15–154のvalidationで比較する。
+release、保存済み応答、全時間帯の完了、および入力hashを開始前に検証する。LLM APIは呼び出さない。
+dry-run中は評価を開始しない。評価はバックグラウンドで動作し、終了時に選定manifestと正式完了記録を保存する。
+結果とログは画面に表示する。部分出力が残っている場合は再実行を停止し、ログを確認する。
+評価7の選定manifestはreleaseの凍結ソース内の `results/gpt-6.2-sol/evaluation7_gpt62_sol_v1/7_param_search_14d_5runs_individual_holdout/` に保存される。
+後続評価に渡すmanifestとその正式releaseは画面に表示されるものを使用する。後続の正式生成・評価環境は別途準備する。
+
 ### 従来の評価7ステップ
 
 
