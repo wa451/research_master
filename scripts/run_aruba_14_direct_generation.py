@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--stage", choices=("prepare", "dry-run", "run"), required=True)
     parser.add_argument("--confirm-release")
     parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--workers", type=int, default=1, choices=range(1, 5))
     args = parser.parse_args()
     release = active_release()
     if not release or release["payload"]["protocol"].get("release_scope") != "downstream_generation":
@@ -60,6 +61,7 @@ def main():
                 sensor_map_path=ROOT / "configs/aruba_sensor_map_individual.json",
                 output_dir=results, llm_only_time_mode="split", best_condition_manifest=args.selection.resolve(),
                 prepare_only=args.stage == "prepare", verify_only=args.stage == "dry-run",
+                parallel_workers=args.workers if args.stage == "run" else 1,
             )
         finally:
             formal_send_gate.reset(token)

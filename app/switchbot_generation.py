@@ -15,7 +15,7 @@ from src.behavior_pattern_mining.generation_release import read_json, sha256
 
 def render(repo: Path, settings: dict):
     st.markdown("### SwitchBotのパターン生成")
-    st.caption("評価7の選定条件と学習側入力を検証し、5 run × 4時間帯を順次生成します。")
+    st.caption("評価7の選定条件と学習側入力を検証し、5 run × 4時間帯を生成します。")
     if settings["model_id"] != "us.openai.gpt-6.2-sol":
         st.info("GPT-6.2 Solを選択してください。")
         return
@@ -81,9 +81,10 @@ def render(repo: Path, settings: dict):
     if running and st.button("SwitchBotの新規送信を停止", key="switchbot_stop"):
         (results.parent / "stop.request").touch()
         st.info("送信中の要求の保存を待ちます。")
-    st.write(f"GPT-6.2 Sol · release {release.name} · 20要求 · 1並列")
+    st.write(f"GPT-6.2 Sol · release {release.name} · 20要求")
     st.write(f"保存先  {results}")
     with st.form("switchbot_start"):
+        workers = st.number_input("同時並列実行数", min_value=1, max_value=4, value=1, step=1)
         confirmed = st.checkbox("この生成プロセスでの有料API送信を許可する")
         code = st.text_input(f"release IDの末尾8文字  {release.name[-8:]}")
         submitted = st.form_submit_button("SwitchBotの生成のみを開始・再開", disabled=running or settings["dry_run"])
@@ -93,7 +94,7 @@ def render(repo: Path, settings: dict):
         else:
             try:
                 _run_offline(command + ["--stage", "dry-run"], repo, release)
-                _launch(command + ["--stage", "run", "--confirm-release", release.name], repo, release,
+                _launch(command + ["--stage", "run", "--confirm-release", release.name, "--workers", str(workers)], repo, release,
                         lock, release / "switchbot_generation.log", send=True)
                 st.rerun()
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:

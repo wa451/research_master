@@ -74,6 +74,7 @@ def parse_args() -> argparse.Namespace:
                         help="Isolated downstream generation root; requires a downstream release.")
     parser.add_argument("--formal-stage", choices=("prepare", "verify", "run"), default=None)
     parser.add_argument("--confirm-release", default=None)
+    parser.add_argument("--workers", type=int, default=1, choices=range(1, 5))
     return parser.parse_args()
 
 
@@ -540,6 +541,44 @@ def main() -> None:
         if args.formal_stage in ("prepare", "verify"):
             print(json.dumps({"release": formal_release["sha256"], "requests": 40}, ensure_ascii=False))
             return
+        if args.workers > 1:
+            from src.behavior_pattern_mining.llm.parallel_generation import prefetch_requests
+            parallel_methods = []
+            for method, inputs, directory in (("proposed", stn_inputs, paths.proposed_dir),
+                                              ("llm_only", direct_inputs, paths.llm_only_dir)):
+                contract = _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config)
+                for run_id in formal_release["payload"]["protocol"]["run_ids"]:
+                    metadata = _read_json(directory / f"run_{run_id}_metadata.json", {})
+                    for entry in metadata.get("time_bands", []):
+                        if _valid_completed_band(entry):
+                            band = entry["time_band"]
+                            _verify_formal_band(directory, run_id, band, contract["payload"]["requests"][band],
+                                                llm_config, formal_release, contract, entry)
+                        elif entry.get("status") == "success":
+                            raise ValueError("formal Strict checkpoint is missing or malformed")
+                    if metadata.get("status") == "complete":
+                        entries = metadata.get("time_bands", [])
+                        if (metadata.get("run_id") != run_id or metadata.get("method") != method
+                                or len(entries) != len(inputs) or {row.get("time_band") for row in entries} != set(inputs)):
+                            raise ValueError("formal Strict completed run has missing or duplicate time bands")
+                        merged = postprocess_strict_records([record for entry in entries
+                            for record in _read_json(Path(entry["normalized_output_path"]), [])])
+                        output = directory / f"run_{run_id}.json"
+                        if output.exists() and _read_json(output, None) != merged:
+                            raise ValueError("formal Strict run output differs from saved responses")
+                        interpretations = [{"model_id": llm_config.model_name, "pipeline": "strict", "method": method,
+                                            "run": run_id, "time_band": entry["time_band"], "record": record}
+                                           for entry in entries for record in _read_json(Path(entry["parsed_output_path"]), [])]
+                        detail = directory / f"all_interpretations_run{run_id}.json"
+                        if detail.exists() and _read_json(detail, None) != interpretations:
+                            raise ValueError("formal Strict interpretations differ from saved responses")
+                plan = _read_json(directory / "generation_plan.json", {})
+                prefetch_requests(directory, contract, plan, formal_release, llm_config, call_llm,
+                                  workers=args.workers, mode_names=False, preflight_only=True)
+                parallel_methods.append((directory, contract, plan))
+            for directory, contract, plan in parallel_methods:
+                prefetch_requests(directory, contract, plan, formal_release, llm_config, call_llm,
+                                  workers=args.workers, mode_names=False)
     for method, inputs, directory in (("proposed", stn_inputs, paths.proposed_dir), ("llm_only", direct_inputs, paths.llm_only_dir)):
         ensure_generation_contract(directory,
             _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config),

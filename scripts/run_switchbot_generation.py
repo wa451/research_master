@@ -32,6 +32,7 @@ def main():
     parser.add_argument("--origin-verification", type=Path)
     parser.add_argument("--confirm-release")
     parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--workers", type=int, default=1, choices=range(1, 5))
     args = parser.parse_args()
     release = active_release()
     if not release or release["payload"]["protocol"].get("release_scope") != "downstream_generation":
@@ -96,6 +97,12 @@ def main():
                 raise RuntimeError("stop requested before the next send")
         token = formal_send_gate.set(before_send)
         try:
+            if args.workers > 1:
+                from src.behavior_pattern_mining.llm.parallel_generation import prefetch_requests, verify_proposed_outputs
+                verify_proposed_outputs(results, inputs / "network", release, config, days=days,
+                                        n_states=params["n_states"], h=params["hamming_threshold"])
+                prefetch_requests(results, contract, plan, release, config, pattern_extractor.call_llm,
+                                  workers=args.workers, mode_names=True)
             pattern_extractor.main(days=days, input_modes_dir=inputs / "network", output_dir=results,
                                    run_ids=protocol["run_ids"], n_states=params["n_states"],
                                    hamming_threshold=params["hamming_threshold"], dataset_name="switchbot",

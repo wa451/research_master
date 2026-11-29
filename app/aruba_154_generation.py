@@ -57,7 +57,7 @@ def _launch(command, repo, release, lock, log, *, send=False, pass_lock=False):
 
 def render(repo: Path, settings: dict):
     st.markdown("### 154日・提案手法のパターン生成")
-    st.caption("評価5と評価8で共用。評価7で選定したK・hを使用し、5 run × 4時間帯を順次生成します。")
+    st.caption("評価5と評価8で共用。評価7で選定したK・hを使用し、5 run × 4時間帯を生成します。")
     if settings["model_id"] != "us.openai.gpt-6.2-sol":
         st.info("GPT-6.2 Solを選択してください。")
         return
@@ -132,9 +132,10 @@ def render(repo: Path, settings: dict):
     if running and st.button("新規送信を停止", key="aruba154_stop"):
         (results.parent / "stop.request").touch()
         st.info("送信中の要求の保存を待ちます。")
-    st.write(f"モデル GPT-6.2 Sol · release {release.name} · Aruba 154日 · 20要求 · 1並列")
+    st.write(f"モデル GPT-6.2 Sol · release {release.name} · Aruba 154日 · 20要求")
     st.write(f"保存先  {results}")
     with st.form("aruba154_start"):
+        workers = st.number_input("同時並列実行数", min_value=1, max_value=4, value=1, step=1)
         confirmed = st.checkbox("この生成プロセスでの有料API送信を許可する")
         code = st.text_input(f"release IDの末尾8文字  {release.name[-8:]}")
         submitted = st.form_submit_button("生成のみを開始・再開", disabled=running or settings["dry_run"])
@@ -144,7 +145,7 @@ def render(repo: Path, settings: dict):
         else:
             try:
                 _run_offline(command + ["--stage", "dry-run"], repo, release)
-                _launch(command + ["--stage", "run", "--confirm-release", release.name], repo, release,
+                _launch(command + ["--stage", "run", "--confirm-release", release.name, "--workers", str(workers)], repo, release,
                         gen_lock, release / "generation_154.log", send=True)
                 st.rerun()
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:

@@ -100,7 +100,9 @@ def reuse_verification(input_dir, record_path, release, origin_release_path, ori
     current_module = Path(__file__).read_text(encoding="utf-8").split("\n\ndef reuse_verification(", 1)[0].rstrip()
     if old_module != current_module:
         raise ValueError("SwitchBot verification implementation changed between releases")
-    unrelated = {"src/behavior_pattern_mining/llm/pattern_extractor.py", module_name}
+    unrelated = {"src/behavior_pattern_mining/llm/pattern_extractor.py",
+                 "src/behavior_pattern_mining/llm/direct_log_extractor.py",
+                 "src/behavior_pattern_mining/llm/parallel_generation.py", module_name}
     old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
     names = {name for name in old_files.keys() | new_files.keys() if name.startswith("src/") and name not in unrelated}
     if any(old_files.get(name) != new_files.get(name) for name in names):

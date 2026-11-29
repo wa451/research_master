@@ -34,6 +34,7 @@ def reuse(origin_release_path, origin_inputs, destination, release):
     old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
     unrelated = {"src/behavior_pattern_mining/llm/direct_log_extractor.py",
                  "src/behavior_pattern_mining/llm/pattern_extractor.py",
+                 "src/behavior_pattern_mining/llm/parallel_generation.py",
                  "src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py"}
     names = {name for name in old_files.keys() | new_files.keys()
              if (name.startswith("src/") or name in relevant_scripts) and name not in unrelated}

@@ -15,7 +15,7 @@ from src.behavior_pattern_mining.generation_release import read_json, sha256
 
 def render(repo: Path, settings: dict):
     st.markdown("### 14日・Strictのパターン生成")
-    st.caption("検証済みの状態表・STNを使い、提案手法とLLM単独を各5 run × 4時間帯で順次生成します。")
+    st.caption("検証済みの状態表・STNを使い、提案手法とLLM単独を各5 run × 4時間帯で生成します。")
     if settings["model_id"] != "us.openai.gpt-6.2-sol":
         st.info("GPT-6.2 Solを選択してください。")
         return
@@ -55,9 +55,10 @@ def render(repo: Path, settings: dict):
     if running and st.button("Strictの新規送信を停止", key="strict14_stop"):
         (results.parent / "stop.request").touch()
         st.info("送信中の要求の保存を待ちます。")
-    st.write(f"GPT-6.2 Sol · release {release.name} · 14日 · 40要求 · 1並列")
+    st.write(f"GPT-6.2 Sol · release {release.name} · 14日 · 40要求")
     st.write(f"保存先  {results}")
     with st.form("strict14_start"):
+        workers = st.number_input("同時並列実行数", min_value=1, max_value=4, value=1, step=1)
         confirmed = st.checkbox("この生成プロセスでの有料API送信を許可する")
         code = st.text_input(f"release IDの末尾8文字  {release.name[-8:]}")
         submitted = st.form_submit_button("Strictの生成のみを開始・再開", disabled=running or settings["dry_run"])
@@ -67,7 +68,7 @@ def render(repo: Path, settings: dict):
         else:
             try:
                 _run_offline(command + ["--stage", "dry-run"], repo, release)
-                _launch(command + ["--stage", "run", "--confirm-release", release.name], repo, release,
+                _launch(command + ["--stage", "run", "--confirm-release", release.name, "--workers", str(workers)], repo, release,
                         lock, release / "generation_14_strict.log", send=True)
                 st.rerun()
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:

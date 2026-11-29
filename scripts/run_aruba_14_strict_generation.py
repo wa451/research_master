@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--stage", choices=("prepare", "dry-run", "run"), required=True)
     parser.add_argument("--confirm-release")
     parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--workers", type=int, default=1, choices=range(1, 5))
     args = parser.parse_args()
     release = active_release()
     if not release or release["payload"]["protocol"].get("release_scope") != "downstream_generation":
@@ -53,7 +54,7 @@ def main():
             sys.argv = [str(ROOT / "scripts/run_evaluation6_strict_ablation.py"),
                         "--best-condition-manifest", str(args.selection.resolve()), "--runs", "5",
                         "--formal-output-dir", str(results), "--formal-stage",
-                        "verify" if args.stage == "dry-run" else args.stage]
+                        "verify" if args.stage == "dry-run" else args.stage, "--workers", str(args.workers)]
             if args.confirm_release:
                 sys.argv += ["--confirm-release", args.confirm_release]
             run_evaluation6_strict_ablation.main()

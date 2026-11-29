@@ -761,6 +761,7 @@ def main(
     best_condition_manifest: Path | None = None,
     prepare_only: bool = False,
     verify_only: bool = False,
+    parallel_workers: int = 1,
 ) -> None:
     from src.behavior_pattern_mining.llm.provenance import (
         ensure_generation_contract, generation_contract, recorded_call,
@@ -1049,6 +1050,14 @@ def main(
                     "time_periods": list(TIME_MODES),
                 },
             )
+            if downstream and parallel_workers > 1:
+                from src.behavior_pattern_mining.llm.parallel_generation import prefetch_requests
+                for run_idx in range(1, effective_runs + 1):
+                    if (effective_output_dir / f"{run_idx}.json").exists():
+                        verify_formal_direct_run(effective_output_dir, run_idx, prompts, llm_config, formal_release,
+                                                 contract_context["allowed_state_ids"])
+                prefetch_requests(effective_output_dir, contract, plan, formal_release, llm_config, call_llm,
+                                  workers=parallel_workers, mode_names=False)
             for run_idx in range(1, effective_runs + 1):
                 output_path = effective_output_dir / f"{run_idx}.json"
                 if formal_release and output_path.exists():

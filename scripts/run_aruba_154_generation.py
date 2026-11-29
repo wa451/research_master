@@ -90,6 +90,7 @@ def main():
     parser.add_argument("--stage", choices=("prepare", "dry-run", "run"), required=True)
     parser.add_argument("--confirm-release")
     parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--workers", type=int, default=1, choices=range(1, 5))
     args = parser.parse_args()
     release = active_release()
     if not release:
@@ -123,6 +124,13 @@ def main():
                 raise StopRequested("stop requested before the next send")
         token = formal_send_gate.set(before_send)
         try:
+            if args.workers > 1:
+                from src.behavior_pattern_mining.llm.parallel_generation import prefetch_requests, verify_proposed_outputs
+                config = runtime_config(release["payload"]["protocol"])
+                verify_proposed_outputs(results, inputs, release, config, days=154,
+                                        n_states=preparation["n_states"], h=preparation["hamming_threshold"])
+                prefetch_requests(results, contract, plan, release, config,
+                                  pattern_extractor.call_llm, workers=args.workers, mode_names=True)
             pattern_extractor.main(days=154, input_modes_dir=inputs, output_dir=results,
                                    run_ids=release["payload"]["protocol"]["run_ids"],
                                    n_states=preparation["n_states"],
