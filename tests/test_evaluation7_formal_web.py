@@ -68,6 +68,14 @@ class FormalWebTests(unittest.TestCase):
             process.assert_not_called()
         self.assertFalse(running(self.root))
 
+    def test_parallel_release_jobs_are_blocked_at_the_workspace_level(self):
+        (self.root / "ready.json").write_text('{"release":"fixture"}')
+        with exclusive_lock(self.root.parent / "generation.lock"), patch("subprocess.Popen") as process:
+            self.assertTrue(running(self.root, workspace=True))
+            with self.assertRaisesRegex(RuntimeError, "すでに"):
+                launch_from_web(self.root, "fixture", 2, Rates(), None)
+            process.assert_not_called()
+
     def test_two_workers_enter_separate_condition_directories(self):
         barrier = Barrier(2)
         destinations = []

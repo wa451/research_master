@@ -2725,6 +2725,8 @@ def main() -> None:
     )
 
     with run_tab:
+        if common["evaluation"] == "評価7":
+            render_formal_generation(PROJECT_ROOT, common)
         render_background_batch_monitor()
         if common["evaluation"] == "APIテスト":
             settings = render_api_smoke_test_settings(common)
@@ -2743,7 +2745,8 @@ def main() -> None:
                 else build_evaluation6_steps(settings)
             )
         elif common["evaluation"] == "評価7":
-            settings = render_eval7_settings(common)
+            with st.expander("従来の評価7の設定"):
+                settings = render_eval7_settings(common)
             steps = build_evaluation7_steps(settings)
         elif common["evaluation"] == "評価8":
             settings = render_eval8_settings(common)
@@ -2764,7 +2767,6 @@ def main() -> None:
         if common["evaluation"] == "APIテスト":
             render_llm_response_smoke_test(settings)
         elif common["evaluation"] == "評価7":
-            render_formal_generation(PROJECT_ROOT, settings)
             with st.expander("従来の評価7のステップ・評価本体"):
                 render_batch_runner(steps, settings)
                 for step in steps:

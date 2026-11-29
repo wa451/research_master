@@ -36,9 +36,10 @@ def child_environment(directory, *, send=False):
     return env
 
 
-def running(directory):
+def running(directory, *, workspace=False):
+    lock = directory.parent / "generation.lock" if workspace else directory / "run.lock"
     try:
-        with exclusive_lock(directory / "run.lock"):
+        with exclusive_lock(lock):
             return False
     except RuntimeError:
         return True
@@ -61,9 +62,11 @@ def launch_from_web(directory, release_id, workers, rates, budget):
     ready = read_json(directory / "ready.json")
     if ready["release"] != release_id or directory.name != release_id:
         raise ValueError("正式開始の確認が保存先のreleaseと一致しません。")
-    with exclusive_lock(directory / "run.lock") as descriptor:
+    with exclusive_lock(directory.parent / "generation.lock") as workspace_lock, \
+            exclusive_lock(directory / "run.lock") as descriptor:
         (directory / "stop.request").unlink(missing_ok=True)
-        command = child_command(directory) + ["--lock-fd", str(descriptor), "--confirm-release", release_id,
+        command = child_command(directory) + ["--lock-fd", str(descriptor), "--workspace-lock-fd", str(workspace_lock),
+                                              "--confirm-release", release_id,
                                               "--workers", str(workers), "--rates", *(str(v) for v in vars(rates).values())]
         if budget is not None:
             command += ["--budget", str(budget)]
@@ -72,7 +75,7 @@ def launch_from_web(directory, release_id, workers, rates, budget):
             log.flush()
             subprocess.Popen(command, cwd=directory / "source", env=child_environment(directory, send=True),
                              stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                             pass_fds=(descriptor,), start_new_session=True)
+                             pass_fds=(descriptor, workspace_lock), start_new_session=True)
 
 
 def _tail_log(path):
@@ -82,8 +85,10 @@ def _tail_log(path):
 
 
 @st.fragment(run_every=2)
-def _render_progress(directory, release, plan, rates):
+def _render_progress(directory, release, plan, rates, previous_running):
     is_running = running(directory)
+    if is_running != previous_running:
+        st.rerun()
     status_path = directory / "batch_status.json"
     status = read_json(status_path) if status_path.is_file() else {}
     rates_path = directory / "rates.json"
@@ -207,6 +212,9 @@ def render_formal_generation(repo: Path, settings: dict):
             st.code(_tail_log(verification_log), language="text")
     offline = os.environ.get("BPM_EVALUATION7_OFFLINE") == "1"
     sending_disabled = settings["dry_run"] or offline
+    another_release_running = not is_running and running(directory, workspace=True)
+    if another_release_running:
+        st.info("評価7の別のreleaseを生成中です。")
     if sending_disabled:
         st.info("外部APIへの送信は無効です。準備と検証を実施できます。")
     with st.form(f"eval7_formal_confirm_{selected}", clear_on_submit=True):
@@ -215,7 +223,7 @@ def render_formal_generation(repo: Path, settings: dict):
         confirmation = st.checkbox("上の条件・保存先・費用を確認し、このreleaseの有料Bedrock送信を許可する",
                                    disabled=sending_disabled)
         code = st.text_input(f"確認のためrelease ID末尾8文字を入力  {selected[-8:]}", disabled=sending_disabled)
-        submitted = st.form_submit_button("生成のみを開始・再開", disabled=is_running or sending_disabled)
+        submitted = st.form_submit_button("生成のみを開始・再開", disabled=is_running or another_release_running or sending_disabled)
         if submitted:
             if sending_disabled or not confirmation or code.strip() != selected[-8:]:
                 st.error("送信許可を選択し、表示されたrelease IDの末尾を入力してください。")
@@ -226,6 +234,6 @@ def render_formal_generation(repo: Path, settings: dict):
                 except (OSError, ValueError, RuntimeError) as exc:
                     st.error(redact_text(str(exc)))
     try:
-        _render_progress(directory, release, plan, rates)
+        _render_progress(directory, release, plan, rates, is_running)
     except (OSError, KeyError, ValueError) as exc:
         st.error(f"進捗台帳を読めません: {redact_text(str(exc))}")

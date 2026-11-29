@@ -189,16 +189,22 @@ def run_grid(release, config, inputs, results, status_path=None, *, workers=1, c
     return save_status(stop_reason or "cancelled")
 
 
+def _lock_context(path, descriptor):
+    if descriptor is None:
+        return exclusive_lock(path)
+    if not os.path.samestat(os.fstat(descriptor), path.stat()):
+        raise ValueError("正式実行ロックがreleaseと一致しません。")
+    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return nullcontext()
+
+
 def run_web_release(args):
     directory = args.web_release.resolve()
     if ROOT != directory / "source":
         raise ValueError("Web正式バッチは指定releaseの凍結ソースから実行してください。")
-    lock = directory / "run.lock"
-    if args.lock_fd is not None:
-        if not os.path.samestat(os.fstat(args.lock_fd), lock.stat()):
-            raise ValueError("正式実行ロックがreleaseと一致しません。")
-        fcntl.flock(args.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    with (nullcontext() if args.lock_fd is not None else exclusive_lock(lock)):
+    workspace_lock = (nullcontext() if args.verify else
+                      _lock_context(directory.parent / "generation.lock", args.workspace_lock_fd))
+    with workspace_lock, _lock_context(directory / "run.lock", args.lock_fd):
         status_path = directory / "batch_status.json"
         if not args.verify:
             if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1" or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
@@ -270,6 +276,7 @@ def main():
     parser.add_argument("--web-release", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--workspace-lock-fd", type=int)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--confirm-release")
     parser.add_argument("--rates", type=float, nargs=4)
@@ -279,7 +286,8 @@ def main():
         return run_web_release(args)
     if not all((args.inputs_root, args.results_root, args.batch_status)):
         parser.error("legacy mode requires --inputs-root, --results-root and --batch-status")
-    if args.verify or args.lock_fd is not None or args.workers != 1 or args.confirm_release or args.rates or args.budget:
+    if (args.verify or args.lock_fd is not None or args.workspace_lock_fd is not None
+            or args.workers != 1 or args.confirm_release or args.rates or args.budget):
         parser.error("Web controls require --web-release")
     config = runtime_config_from_environment()
     release = active_release(config)
