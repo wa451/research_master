@@ -84,6 +84,14 @@ class FormalDirectInputGuardTests(unittest.TestCase):
         self.assertEqual(contract["payload"]["context"]["source_log"], str(self.raw.resolve()))
         self.assertEqual(contract["payload"]["context"]["state_table"], str(self.table.resolve()))
 
+    def test_formal_checkpoint_tampering_does_not_trigger_a_resend(self):
+        with patch.object(direct, "call_llm", return_value=("[]", "mock", {}, 0.0)) as call:
+            direct.main(**self.args)
+            (self.args["output_dir"] / "1.json").write_text('[{"time_period":"Morning"}]')
+            with self.assertRaisesRegex(ValueError, "differs from saved responses"):
+                direct.main(**self.args)
+        self.assertEqual(call.call_count, 4)
+
     def test_rejects_missing_selection_and_inconsistent_generation_before_input_processing(self):
         cases = [dict(best_condition_manifest=None), dict(n_states=3), dict(hamming_threshold=1),
                  dict(log_days=15), dict(state_days=15), dict(runs=2), dict(smoothing_window_sec=6),

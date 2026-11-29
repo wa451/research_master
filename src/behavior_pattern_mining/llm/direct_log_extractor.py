@@ -351,6 +351,39 @@ def split_direct_output_is_reusable(path: Path) -> bool:
     )
 
 
+def verify_formal_direct_run(directory, run, prompts, config, release, allowed_state_ids):
+    """Verify a completed run against its durable responses before skipping it."""
+    from src.behavior_pattern_mining.generation_release import digest
+    from src.behavior_pattern_mining.llm.formal_generation import prepare_call
+    from src.behavior_pattern_mining.llm.provenance import request_payload
+
+    directory = Path(directory)
+    metadata = json.loads((directory / f"llm_direct_run{run}_metadata.json").read_text(encoding="utf-8"))
+    if (metadata.get("run"), metadata.get("model_id"), metadata.get("llm_only_time_mode"), metadata.get("status")) != (
+        run, config.model_name, "split", "complete"
+    ):
+        raise ValueError("formal direct checkpoint metadata mismatch")
+    periods = metadata.get("time_periods", [])
+    if len(periods) != len(prompts) or {item.get("time_period") for item in periods} != set(prompts):
+        raise ValueError("formal direct checkpoint time bands mismatch")
+    expected = []
+    for band, prompt in prompts.items():
+        group = f"run{run}_{band}"
+        if (directory / "requests" / f"{group}.pending").exists():
+            raise RuntimeError("formal direct checkpoint has an unresolved pending request")
+        saved = prepare_call(directory, f"{group}_attempt1", release, digest(request_payload(config, prompt)),
+                             allowed_state_ids)
+        if saved is None:
+            raise ValueError("formal direct checkpoint lacks a saved response")
+        records = parse_pattern_records(saved["processed_response"])
+        expected.extend(attach_time_period_to_records(records, band, len(expected) + 1))
+        row = next(item for item in periods if item["time_period"] == band)
+        if row.get("status") != ("success" if records else "empty_prediction"):
+            raise ValueError("formal direct checkpoint status mismatch")
+    if json.loads((directory / f"{run}.json").read_text(encoding="utf-8")) != expected:
+        raise ValueError("formal direct checkpoint differs from saved responses")
+
+
 def prepare_input_csv(
     input_path: Path,
     sensor_map_path: Path = SENSOR_MAP_PATH,
@@ -974,6 +1007,11 @@ def main(
             )
             for run_idx in range(1, effective_runs + 1):
                 output_path = effective_output_dir / f"{run_idx}.json"
+                if formal_release and output_path.exists():
+                    verify_formal_direct_run(effective_output_dir, run_idx, prompts, llm_config, formal_release,
+                                             contract_context["allowed_state_ids"])
+                    print(f"Run {run_idx}: 保存済み応答と出力を照合しました -> {output_path}")
+                    continue
                 if split_direct_output_is_reusable(output_path):
                     print(f"Run {run_idx}: 時間帯別出力が既に存在するためスキップします -> {output_path}")
                     continue
