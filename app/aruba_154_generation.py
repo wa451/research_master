@@ -67,9 +67,11 @@ def render(repo: Path, settings: dict):
             st.error(redact_text(str(exc)))
     workspace = repo / "artifacts/downstream_gpt62_sol"
     current_runner = repo / "scripts/run_aruba_154_generation.py"
-    choices = sorted(path.parent for path in workspace.glob("*/freeze_manifest.json")
-                     if (path.parent / "source/scripts/run_aruba_154_generation.py").is_file()
-                     and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner))
+    choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
+                      if (path.parent / "source/scripts/run_aruba_154_generation.py").is_file()
+                      and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner)),
+                     key=lambda path: ((path / "downstream_gpt62_sol_v1/inputs/aruba_154_15_0/input_preparation_154.json").is_file(),
+                                       path.stat().st_mtime), reverse=True)
     if not choices:
         return
     release = st.selectbox("下流生成用release", choices, format_func=lambda path: path.name, key="aruba154_id")
