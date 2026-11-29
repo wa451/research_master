@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,6 +14,7 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.evaluation7_formal import render_formal_generation  # noqa: E402
+from app.evaluation7_selection import verified_selection  # noqa: E402
 from app.command_builder import (  # noqa: E402
     PROJECT_ROOT,
     EvaluationStep,
@@ -105,6 +107,28 @@ from src.behavior_pattern_mining.data.sensor_representation import (  # noqa: E4
 DEFAULT_N_STATES = 10
 DEFAULT_HAMMING_THRESHOLD = 2
 FABLE5_MODEL_ID = "us.anthropic.claude-fable-5"
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def cached_formal_selection(root: str, manifest_mtime: int, completion_mtime: int):
+    return verified_selection(Path(root))
+
+
+def selected_aruba_condition(common: dict) -> tuple[Path | None, int, int]:
+    if common["model_id"] not in NEW_MODEL_IDS:
+        return None, DEFAULT_N_STATES, DEFAULT_HAMMING_THRESHOLD
+    from app.evaluation7_selection import MANIFEST_PATH
+    manifest = PROJECT_ROOT / MANIFEST_PATH
+    completion = manifest.parent / "evaluation7_completion.json"
+    try:
+        selection = cached_formal_selection(str(PROJECT_ROOT), manifest.stat().st_mtime_ns, completion.stat().st_mtime_ns)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        st.error(f"評価7の正式選定を検証できません: {exc}")
+        st.stop()
+    st.caption(f"評価7の正式選定  K={selection[1]}、h={selection[2]}（GPT-6.2 Sol、validation）")
+    st.warning("正式な下流生成には、この選定を引き継いだ別のreleaseと生成契約の準備が必要です。")
+    return selection
+
 NEW_MODEL_IDS = {"us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"}
 
 # These paths hold the compatible artifacts produced in the current Fable 5
@@ -596,13 +620,14 @@ def render_eval4_settings(common: dict) -> dict:
 
 def render_eval5_settings(common: dict) -> dict:
     st.subheader("評価5: ADLラベルを用いたパターン単位評価")
+    selected_manifest_path, selected_k, selected_h = selected_aruba_condition(common)
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         days = st.number_input("使用日数", min_value=1, value=154, step=1)
     with col2:
-        n_states = st.number_input("代表状態数 K", min_value=1, value=DEFAULT_N_STATES, step=1)
+        n_states = st.number_input("代表状態数 K", min_value=1, value=selected_k, step=1)
     with col3:
-        hamming = st.number_input("ハミング距離閾値", min_value=0, value=DEFAULT_HAMMING_THRESHOLD, step=1)
+        hamming = st.number_input("ハミング距離閾値", min_value=0, value=selected_h, step=1)
     with col4:
         runs = st.number_input("runs", min_value=1, value=5, step=1)
 
@@ -824,6 +849,7 @@ def render_eval5_settings(common: dict) -> dict:
 
 def render_eval6_settings(common: dict) -> dict:
     st.subheader("評価6: ADL解釈ラベルSet一致評価")
+    selected_manifest_path, selected_k, selected_h = selected_aruba_condition(common)
     comparison_track = st.radio(
         "比較トラック",
         ["full_pipeline", "strict_ablation"],
@@ -837,9 +863,9 @@ def render_eval6_settings(common: dict) -> dict:
     with col1:
         days = st.number_input("使用日数", min_value=1, value=14, step=1)
     with col2:
-        n_states = st.number_input("代表状態数 K", min_value=1, value=DEFAULT_N_STATES, step=1)
+        n_states = st.number_input("代表状態数 K", min_value=1, value=selected_k, step=1)
     with col3:
-        hamming = st.number_input("ハミング距離閾値", min_value=0, value=DEFAULT_HAMMING_THRESHOLD, step=1)
+        hamming = st.number_input("ハミング距離閾値", min_value=0, value=selected_h, step=1)
     with col4:
         runs = st.number_input("runs", min_value=1, value=5, step=1)
 
@@ -905,6 +931,9 @@ def render_eval6_settings(common: dict) -> dict:
         / f"results/{selection_model_root}/7_param_search_14d_5runs_individual_holdout"
         / "evaluation7_best_condition_manifest.json"
     )
+    if selected_manifest_path is not None:
+        selected_manifest = selected_manifest_path
+        sol_manifest = selected_manifest_path
     strict_manifest_default = selected_manifest
     if comparison_track == "strict_ablation" and not selected_manifest.is_file() and sol_manifest.is_file():
         strict_manifest_default = sol_manifest
@@ -914,7 +943,8 @@ def render_eval6_settings(common: dict) -> dict:
         direct_template = st.text_input("patterns-direct-template", "")
         best_condition_manifest = st.text_input(
             "evaluation7 best-condition manifest" + ("（必須）" if comparison_track == "strict_ablation" else "（任意）"),
-            rel_default(strict_manifest_default) if comparison_track == "strict_ablation" else "",
+            rel_default(strict_manifest_default) if comparison_track == "strict_ablation" else
+            (rel_default(selected_manifest_path) if selected_manifest_path else ""),
             help="Strict Ablationでは唯一の条件源です。選定元モデルと生成モデルが異なる場合も、manifestのK/hを固定して記録します。",
         )
 
@@ -1208,6 +1238,7 @@ def evaluation8_comparison_default_paths(
 
 def render_eval8_settings(common: dict) -> dict:
     st.subheader("評価8: 頻度帯別ADL整合性評価")
+    selected_manifest_path, selected_k, selected_h = selected_aruba_condition(common)
     st.caption("評価6の指標を置き換えず、出現頻度の三分位または固定回数帯で後段分析します。")
     st.info(
         "チャタリング除去時間は評価8が読む提案手法JSON・state-series・評価6詳細CSVを作成したときの条件です。"
@@ -1227,9 +1258,9 @@ def render_eval8_settings(common: dict) -> dict:
 
     col1, col2, col3 = st.columns(3)
     with col1:
-        n_states = st.number_input("代表状態数 K", min_value=1, value=DEFAULT_N_STATES, step=1)
+        n_states = st.number_input("代表状態数 K", min_value=1, value=selected_k, step=1)
     with col2:
-        hamming = st.number_input("ハミング距離閾値", min_value=0, value=DEFAULT_HAMMING_THRESHOLD, step=1)
+        hamming = st.number_input("ハミング距離閾値", min_value=0, value=selected_h, step=1)
     with col3:
         runs = st.number_input("runs", min_value=1, value=5, step=1)
     suffix = short_suffix(int(n_states), int(hamming), days)
@@ -1650,6 +1681,9 @@ def render_eval10_settings(common: dict) -> dict:
     )
     eval7_default = ("results/gpt-6.2-sol/7_param_search_14d_5runs_individual_holdout/"
                      "evaluation7_best_condition_manifest.json") if common["model_id"] in NEW_MODEL_IDS else FORMAL_EVALUATION7_BEST_CONDITION_MANIFEST.as_posix()
+    selected_manifest_path, _, _ = selected_aruba_condition(common)
+    if selected_manifest_path is not None:
+        eval7_default = rel_default(selected_manifest_path)
     eval7_best_condition_manifest = st.text_input("評価7の選定manifest", eval7_default,
         key=f"eval10_selection_manifest_{common['model_id']}")
     train_ratio = st.number_input(

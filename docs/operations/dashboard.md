@@ -128,6 +128,13 @@ Evaluation 7のbest-condition manifestを指定した場合、DashboardはK/h・
 
 アプリの標準条件は、評価7の選定結果に合わせて代表状態数 `K=10`、ハミング距離閾値 `2` です。個別センサ既定の中間出力には `output/<model>/6_adl_evaluation_aruba_individual_10_2_14days/` を使い、Kやハミング距離を変えた場合も `output/<model>/6_adl_evaluation_aruba_individual_{K}_{hamming}_{days}days/` を使います。部屋統合を選んだ場合だけ既存互換の `aruba_` 名を使います。
 
+## GPT-6.2 Solの評価7選定の引き継ぎ
+
+GPT-6.2 SolまたはClaude Opus 5.5の評価5・6・8・10画面では、GPT-6.2 Solの正式評価7の選定manifestと完了記録を凍結ソースから検証する。
+選定済みK/hを評価5・6・8の初期値にし、評価6・10には検証済みmanifestのパスを初期表示する。検証できない場合は旧値にフォールバックせず停止する。
+評価9のHestiaは独立した事前固定条件を使用する。
+この設定は画面の条件引き継ぎであり、下流の正式生成releaseや生成契約を作成するものではない。各経路の正式release・入力・保存先を用意してから実行する。
+
 ## 評価7のステップ
 
 ### GPT-6.2 Solの正式パターン生成
