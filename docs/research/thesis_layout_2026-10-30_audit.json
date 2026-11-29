@@ -1,0 +1,304 @@
+{
+  "date": "2026-10-30",
+  "source_checks": {
+    "intro.tex": {
+      "existing_objects_unchanged": 0,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 0
+    },
+    "main_bullets.tex": {
+      "existing_objects_unchanged": 18,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 0
+    },
+    "research.tex": {
+      "existing_objects_unchanged": 1,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 0
+    },
+    "main.tex": {
+      "existing_objects_unchanged": 0,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 0
+    },
+    "main_bullets_review.tex": {
+      "existing_objects_unchanged": 18,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 365
+    },
+    "experiment.tex": {
+      "existing_objects_unchanged": 12,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 0
+    },
+    "proposal.tex": {
+      "existing_objects_unchanged": 5,
+      "numerals_unchanged": true,
+      "citation_order_unchanged": true,
+      "review_notes_unchanged": 0
+    }
+  },
+  "bullet_chapter_bodies_match": true,
+  "added_figure": "fig:motivation",
+  "figures_per_version": 5,
+  "tables_per_version": 14,
+  "bibliography_entries": 22,
+  "pdf_checks": {
+    "main": {
+      "pages": 70,
+      "objects": {
+        "図1.1": {
+          "first_mention_pdf_page": 7,
+          "caption_pdf_page": 7
+        },
+        "表2.1": {
+          "first_mention_pdf_page": 15,
+          "caption_pdf_page": 16
+        },
+        "図3.1": {
+          "first_mention_pdf_page": 18,
+          "caption_pdf_page": 19
+        },
+        "図3.2": {
+          "first_mention_pdf_page": 19,
+          "caption_pdf_page": 20
+        },
+        "表3.1": {
+          "first_mention_pdf_page": 25,
+          "caption_pdf_page": 25
+        },
+        "図3.3": {
+          "first_mention_pdf_page": 26,
+          "caption_pdf_page": 27
+        },
+        "表3.2": {
+          "first_mention_pdf_page": 28,
+          "caption_pdf_page": 28
+        },
+        "表4.1": {
+          "first_mention_pdf_page": 30,
+          "caption_pdf_page": 30
+        },
+        "表4.2": {
+          "first_mention_pdf_page": 31,
+          "caption_pdf_page": 32
+        },
+        "図4.1": {
+          "first_mention_pdf_page": 33,
+          "caption_pdf_page": 34
+        },
+        "表4.3": {
+          "first_mention_pdf_page": 36,
+          "caption_pdf_page": 37
+        },
+        "表4.4": {
+          "first_mention_pdf_page": 38,
+          "caption_pdf_page": 38
+        },
+        "表4.5": {
+          "first_mention_pdf_page": 44,
+          "caption_pdf_page": 44
+        },
+        "表4.6": {
+          "first_mention_pdf_page": 45,
+          "caption_pdf_page": 45
+        },
+        "表4.7": {
+          "first_mention_pdf_page": 45,
+          "caption_pdf_page": 46
+        },
+        "表4.8": {
+          "first_mention_pdf_page": 47,
+          "caption_pdf_page": 48
+        },
+        "表4.9": {
+          "first_mention_pdf_page": 48,
+          "caption_pdf_page": 49
+        },
+        "表4.10": {
+          "first_mention_pdf_page": 50,
+          "caption_pdf_page": 50
+        },
+        "表4.11": {
+          "first_mention_pdf_page": 54,
+          "caption_pdf_page": 55
+        }
+      },
+      "no_overfull_boxes_or_unresolved_references": true,
+      "pdf_sha256": "ef4f7c5cadf9f7151fdb52c9b2e26c7ec564b3ca9e3fcfd5471ec8ea3680bc63"
+    },
+    "main_bullets": {
+      "pages": 68,
+      "objects": {
+        "図1.1": {
+          "first_mention_pdf_page": 7,
+          "caption_pdf_page": 7
+        },
+        "表2.1": {
+          "first_mention_pdf_page": 15,
+          "caption_pdf_page": 16
+        },
+        "図3.1": {
+          "first_mention_pdf_page": 18,
+          "caption_pdf_page": 18
+        },
+        "図3.2": {
+          "first_mention_pdf_page": 19,
+          "caption_pdf_page": 20
+        },
+        "表3.1": {
+          "first_mention_pdf_page": 24,
+          "caption_pdf_page": 24
+        },
+        "図3.3": {
+          "first_mention_pdf_page": 25,
+          "caption_pdf_page": 26
+        },
+        "表3.2": {
+          "first_mention_pdf_page": 27,
+          "caption_pdf_page": 27
+        },
+        "表4.1": {
+          "first_mention_pdf_page": 29,
+          "caption_pdf_page": 29
+        },
+        "表4.2": {
+          "first_mention_pdf_page": 30,
+          "caption_pdf_page": 30
+        },
+        "図4.1": {
+          "first_mention_pdf_page": 32,
+          "caption_pdf_page": 32
+        },
+        "表4.3": {
+          "first_mention_pdf_page": 34,
+          "caption_pdf_page": 34
+        },
+        "表4.4": {
+          "first_mention_pdf_page": 35,
+          "caption_pdf_page": 36
+        },
+        "表4.5": {
+          "first_mention_pdf_page": 41,
+          "caption_pdf_page": 42
+        },
+        "表4.6": {
+          "first_mention_pdf_page": 42,
+          "caption_pdf_page": 43
+        },
+        "表4.7": {
+          "first_mention_pdf_page": 43,
+          "caption_pdf_page": 43
+        },
+        "表4.8": {
+          "first_mention_pdf_page": 45,
+          "caption_pdf_page": 45
+        },
+        "表4.9": {
+          "first_mention_pdf_page": 46,
+          "caption_pdf_page": 46
+        },
+        "表4.10": {
+          "first_mention_pdf_page": 47,
+          "caption_pdf_page": 47
+        },
+        "表4.11": {
+          "first_mention_pdf_page": 51,
+          "caption_pdf_page": 51
+        }
+      },
+      "no_overfull_boxes_or_unresolved_references": true,
+      "pdf_sha256": "f6b14c9ba0357953536613c2bf422edfd2799ab1010fc2081096c3b9fe84843e"
+    },
+    "main_bullets_review": {
+      "pages": 88,
+      "objects": {
+        "図1.1": {
+          "first_mention_pdf_page": 8,
+          "caption_pdf_page": 9
+        },
+        "表2.1": {
+          "first_mention_pdf_page": 21,
+          "caption_pdf_page": 22
+        },
+        "図3.1": {
+          "first_mention_pdf_page": 24,
+          "caption_pdf_page": 25
+        },
+        "図3.2": {
+          "first_mention_pdf_page": 25,
+          "caption_pdf_page": 26
+        },
+        "表3.1": {
+          "first_mention_pdf_page": 32,
+          "caption_pdf_page": 32
+        },
+        "図3.3": {
+          "first_mention_pdf_page": 33,
+          "caption_pdf_page": 34
+        },
+        "表3.2": {
+          "first_mention_pdf_page": 35,
+          "caption_pdf_page": 36
+        },
+        "表4.1": {
+          "first_mention_pdf_page": 37,
+          "caption_pdf_page": 37
+        },
+        "表4.2": {
+          "first_mention_pdf_page": 39,
+          "caption_pdf_page": 39
+        },
+        "図4.1": {
+          "first_mention_pdf_page": 41,
+          "caption_pdf_page": 41
+        },
+        "表4.3": {
+          "first_mention_pdf_page": 44,
+          "caption_pdf_page": 44
+        },
+        "表4.4": {
+          "first_mention_pdf_page": 46,
+          "caption_pdf_page": 46
+        },
+        "表4.5": {
+          "first_mention_pdf_page": 54,
+          "caption_pdf_page": 54
+        },
+        "表4.6": {
+          "first_mention_pdf_page": 55,
+          "caption_pdf_page": 55
+        },
+        "表4.7": {
+          "first_mention_pdf_page": 55,
+          "caption_pdf_page": 56
+        },
+        "表4.8": {
+          "first_mention_pdf_page": 58,
+          "caption_pdf_page": 58
+        },
+        "表4.9": {
+          "first_mention_pdf_page": 59,
+          "caption_pdf_page": 59
+        },
+        "表4.10": {
+          "first_mention_pdf_page": 61,
+          "caption_pdf_page": 61
+        },
+        "表4.11": {
+          "first_mention_pdf_page": 67,
+          "caption_pdf_page": 67
+        }
+      },
+      "no_overfull_boxes_or_unresolved_references": true,
+      "pdf_sha256": "24a4c5dad2126d9452cfe94aa21961aa7e58ba5dd75f8db528a5816f71e5a74b"
+    }
+  },
+  "scope": "Manuscript layout and concept figure only; research code, conditions, data and saved evaluation artifacts unchanged."
+}

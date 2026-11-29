@@ -6,7 +6,7 @@
 
 \RevisionText{本章では、表\ref{tab:rq-evaluation-map}に示す評価1～6の順に結果を述べる。先にデータセットと条件、比較方法と採点規則を定める。評価6は、主要評価とは異なる生成・ラベル付与条件で候補集合を診断する補助評価である。}
 
-\begin{table}[t]
+\begin{table}[H]
   \caption{研究上の問いと論文内の評価の対応}
   \label{tab:rq-evaluation-map}
   \small\centering
@@ -24,6 +24,7 @@
     \bottomrule
   \end{tabularx}}
 \end{table}
+
 
 ArubaのLLM比較では、各条件を5回実行し、平均と標本標準偏差を示す。毎回同じ結果になる比較手法は、1回の値を示す。
 LLMやデータ生成を繰り返しても、別の住宅や別の被験者を追加したことにはならない。
@@ -46,7 +47,7 @@ run番号は反復を区別する番号であり、APIへ指定した乱数seed�
 
 Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
 
-\begin{table}[tb]
+\begin{table}[H]
   \caption{LLMの生成設定（Full・Strict共通）}
   \label{tab:llm-settings}
   \small\centering
@@ -63,6 +64,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
     \bottomrule
   \end{tabularx}}
 \end{table}
+
 
 \paragraph{実装・生成記録と参照版}
 \label{sec:reproducibility}
@@ -83,7 +85,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
 
 図\ref{fig:hestia-homes}に3住宅の構成を示す。compactは居間、corridorは廊下を移動の中心とし、branchedでは廊下から居間を経由して書斎につながる。
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
 \centering
 {\color{black}
 \begin{minipage}{\linewidth}
@@ -129,6 +131,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
 \Description{compactは居間、corridorは廊下を中心とする。branchedは廊下から居間を経由して書斎に接続する。屋内各室の人感センサと照明、各接続の開閉センサ、台所のコーヒーメーカー、居間のTV、住宅ごとに異なるPCの位置を示す。}
 \end{figure}
 
+
 3住宅それぞれにbaseとvariableを組み合わせ、計6条件を作る。baseでは対象活動の予定開始時刻に最大±10分、継続時間と活動内の滞在時間に±10\%の揺らぎを与える。variableでは、それぞれ±45分、±30\%へ広げる。
 パターン回収の主な対象活動は、Meal・Relax・Workである。主な実施場所は、Mealが台所、Relaxが居間、Workがcompact・corridorでは居間、branchedでは書斎となる。Sleep・Hygiene・Outingも日常のログに含める。
 
@@ -163,7 +166,7 @@ Fullでは、手法ごとの指示文と結果の統合処理を用い、処理�
 \RevisionText{Strictでは、モデル、入力期間、前処理、代表状態表、時間帯、候補抽出の指示、5キーのJSON形式、表記の統一と重複除去を共通にする。その上で、STNと時刻順の状態列を比較する。共通点と相違点を表\ref{tab:strict-inputs}に示す。}
 提案手法だけに、遷移確率20\%を重視する候補の指示は設けない。
 
-\begin{table}[tb]
+\begin{table}[H]
 \centering\small\color{revisiongreen}
 \caption{\RevisionText{Strictの共通条件と入力情報の違い}}
 \label{tab:strict-inputs}
@@ -181,6 +184,7 @@ Fullでは、手法ごとの指示文と結果の統合処理を用い、処理�
 \end{tabularx}
 \end{table}
 
+
 \RevisionText{入力を替えると、明示される統計量、履歴の詳しさ、入力長も一緒に変わる。したがってStrictは、センサの反応・滞在時間・遷移確率を載せたSTNの入力方法の比較であり、グラフ構造だけの効果を切り分ける実験ではない。}
 
 \paragraph{指示文と出力形式}
@@ -194,6 +198,28 @@ Fullでは、手法ごとの指示文と結果の統合処理を用い、処理�
 
 ADL語彙は、第\ref{sec:llm-extraction}節でLLMへ指定した10カテゴリを使う。
 \RevisionText{CASAS形式の正解ラベルを、表\ref{tab:adl-mapping}の規則で評価用集合へ変換する。この表は変換器が扱う全対応を示し、各元ラベルがArubaの採用期間に存在することを意味しない。Wash\_DishesはMealとHouseworkの両方へ対応し、その重複時間を各カテゴリに加算する。}
+
+\begin{table}[H]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{CASAS形式の元ラベルから評価用ADL集合への変換規則}}
+\label{tab:adl-mapping}
+\begin{tabularx}{\linewidth}{@{}XX@{}}
+\toprule
+元ラベル & 基本となるADL集合\\
+\midrule
+\texttt{Sleeping} & Sleep\\
+\texttt{Bed\_to\_Toilet}, \texttt{Toileting} & Toileting\\
+\texttt{Bathroom}, \texttt{Personal\_Hygiene}, \texttt{Bathing} & Hygiene\\
+\texttt{Meal\_Preparation}, \texttt{Eating} & Meal\\
+\texttt{Wash\_Dishes} & Meal, Housework\\
+\texttt{Leave\_Home}, \texttt{Enter\_Home} & Outing\\
+\texttt{Relax} & Relax\\
+\texttt{Housekeeping} & Housework\\
+\texttt{Work} & Work\\
+上記に対応しない元ラベル & Other\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \RevisionText{Wake-upは、Bed\_to\_Toilet、Bathroom、Personal\_Hygiene、Bathing、Toileting、Meal\_Preparationの区間が、直前のSleeping終了から30分以内に始まった場合に追加する。このとき基本ラベルは残す。睡眠終了と活動開始の差が0分以上30分以下かを調べ、朝の時間帯であることは条件にしない。したがって夜間の覚醒後の活動も含み得る、起床後行動の代理ラベルである。}
 
@@ -216,27 +242,6 @@ T_p&=\{c\mid r_{p,c}\geq0.1\}
 
 \RevisionText{生成語彙と採点語彙は名称を共通にするが、意味を完全には同一にできない。Fullの指示では深夜・就寝前のトイレ往復を主にToiletingとし、Wake-upを朝の活動と結び付ける。一方、採点側は上記30分規則を使う。また生成時のOtherは生活文脈がある残余カテゴリ、採点側のOtherは対応表にない元注釈の割当先であり、未注釈時間の補完ではない。この対応規則の下でのADL集合の一致度としてF1を解釈する。}
 
-\begin{table}[tb]
-\centering\small\color{revisiongreen}
-\caption{\RevisionText{CASAS形式の元ラベルから評価用ADL集合への変換規則}}
-\label{tab:adl-mapping}
-\begin{tabularx}{\linewidth}{@{}XX@{}}
-\toprule
-元ラベル & 基本となるADL集合\\
-\midrule
-\texttt{Sleeping} & Sleep\\
-\texttt{Bed\_to\_Toilet}, \texttt{Toileting} & Toileting\\
-\texttt{Bathroom}, \texttt{Personal\_Hygiene}, \texttt{Bathing} & Hygiene\\
-\texttt{Meal\_Preparation}, \texttt{Eating} & Meal\\
-\texttt{Wash\_Dishes} & Meal, Housework\\
-\texttt{Leave\_Home}, \texttt{Enter\_Home} & Outing\\
-\texttt{Relax} & Relax\\
-\texttt{Housekeeping} & Housework\\
-\texttt{Work} & Work\\
-上記に対応しない元ラベル & Other\\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 \subsection{ADL集合F1と集計方法}
 \label{sec:adl-set-score}
@@ -330,10 +335,8 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 
 \label{sec:parameters}
 Solのvalidation F1の上位10条件を表\ref{tab:sensitivity}に示す。
-validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
-全条件の平均F1は、0.567--0.783の範囲だった。
 
-\begin{table}[htbp]
+\begin{table}[H]
   \caption{評価1：Solのvalidation F1上位10条件（全28条件を各5 run、平均$\pm$標本標準偏差）。}
   \label{tab:sensitivity}
   \centering
@@ -359,6 +362,10 @@ validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次
   \end{adjustbox}
 \end{table}
 
+validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
+全条件の平均F1は、0.567--0.783の範囲だった。
+
+
 以降のFull・Strict比較では、選ばれた$K=10,h=2$をSolとfable5に共通して用いる。
 
 \section{評価2：STN入力と直接入力の比較結果（RQ2）}
@@ -368,10 +375,8 @@ validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次
 \label{sec:full}
 
 Fullの結果を、表\ref{tab:adl-comparison}に示す。
-提案手法の平均F1からLLM-onlyの平均F1を引くと、Solは0.139、fable5は0.169だった。
-両モデルとも、提案手法が抽出した候補数の平均は、LLM-onlyより少なかった。
 
-\begin{table}[!tb]
+\begin{table}[H]
   % RESULT_SLOT: eval6_full; replace only with the same verified track.
   \caption{評価2 Full：testのADL集合の一致度（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
   \label{tab:adl-comparison}
@@ -392,20 +397,17 @@ Fullの結果を、表\ref{tab:adl-comparison}に示す。
   \end{adjustbox}
 \end{table}
 
+提案手法の平均F1からLLM-onlyの平均F1を引くと、Solは0.139、fable5は0.169だった。
+両モデルとも、提案手法が抽出した候補数の平均は、LLM-onlyより少なかった。
+
+
 \subsection{指示・出力処理を共通にした比較（Strict）}
 \label{sec:strict}
 
 \RevisionText{両手法が全時間帯で完了したrunを、同じ番号で組にして比較する。今回は両モデルとも5組を使う。同番号は同じ乱数条件や同じ被験者を表さず、独立に生成した反復へ付けた管理番号である。}
 Strictの結果を、表\ref{tab:adl-strict}に示す。
-同じrun番号を組にし、提案手法$-$LLM-onlyの差を求めた。その平均と標本標準偏差は、Solで$0.201\pm0.089$、fable5で$0.173\pm0.073$だった。両モデルとも、全5組で差が正だった。
 
-\RevisionText{同番号で組にした生成反復の差から、参考として95\%信頼区間を求めた。Solは[0.091, 0.312]、fable5は[0.082, 0.264]だった。}
-この区間は、平均差$\pm t_{0.975,4}s_d/\sqrt{5}$で計算するStudent-$t$区間である。$s_d$は、runごとの差の標本標準偏差を表す。
-\RevisionText{計算では、各組の差が独立で、おおむね正規分布に従うと仮定する。ただし5回のrunだけでは、その仮定を十分に確認できない。区間はrunの組み合わせ方にも依存する参考値である。同じrun集合の組合せを替えても平均差は変わらないが、差の標準偏差と区間幅は変わり得る。自然な対応を利用して個体差を取り除いた比較としては解釈しない。}
-
-Strictでも、提案手法の平均抽出数はLLM-onlyより少なかった。
-
-\begin{table}[!tb]
+\begin{table}[H]
   % RESULT_SLOT: eval6_strict; replace only with the same verified track.
   \caption{評価2 Strict：testのADL集合の一致度（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
   \label{tab:adl-strict}
@@ -426,6 +428,16 @@ Strictでも、提案手法の平均抽出数はLLM-onlyより少なかった。
   \end{adjustbox}
 \end{table}
 
+同じrun番号を組にし、提案手法$-$LLM-onlyの差を求めた。その平均と標本標準偏差は、Solで$0.201\pm0.089$、fable5で$0.173\pm0.073$だった。両モデルとも、全5組で差が正だった。
+
+
+\RevisionText{同番号で組にした生成反復の差から、参考として95\%信頼区間を求めた。Solは[0.091, 0.312]、fable5は[0.082, 0.264]だった。}
+この区間は、平均差$\pm t_{0.975,4}s_d/\sqrt{5}$で計算するStudent-$t$区間である。$s_d$は、runごとの差の標本標準偏差を表す。
+\RevisionText{計算では、各組の差が独立で、おおむね正規分布に従うと仮定する。ただし5回のrunだけでは、その仮定を十分に確認できない。区間はrunの組み合わせ方にも依存する参考値である。同じrun集合の組合せを替えても平均差は変わらないが、差の標準偏差と区間幅は変わり得る。自然な対応を利用して個体差を取り除いた比較としては解釈しない。}
+
+Strictでも、提案手法の平均抽出数はLLM-onlyより少なかった。
+
+
 本章の結果は、ここに示した入力と採点条件についての比較である。入力と照合に関する制約は第\ref{sec:input-limitations}節に述べる。
 
 \section{評価3：候補の相対頻度と一致度の関係（RQ2）}
@@ -442,10 +454,8 @@ Fullの出力候補を相対頻度で分け、どの層でtestのADL集合の一
 評価3では、その頻度帯に評価値があるrunだけでF1を平均する。候補がない空の帯を、0点として補わない。
 
 各帯のF1、抽出数、実際の出現回数の範囲を、表\ref{tab:frequency}に示す。
-各モデル・各手法の中では、LowからHighになるほど平均F1が高かった。また提案手法は、各帯でLLM-onlyを上回った。
-ただし、例えばSolのLowの出現回数は、LLM-onlyで1--40回、提案手法で0--544回だった。同じ出現回数にそろえても提案法が優れる、と示した結果ではない。
 
-\begin{table}[!tb]
+\begin{table}[H]
   \caption{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run、平均$\pm$標本標準偏差）。出現数範囲は全runの最小--最大で、全220日を対象とする。同数の分割とrunごとの帯境界の違いにより範囲は重なり得る。}
   \label{tab:frequency}
   \centering\small
@@ -475,18 +485,17 @@ Fullの出力候補を相対頻度で分け、どの層でtestのADL集合の一
   \end{adjustbox}
 \end{table}
 
+各モデル・各手法の中では、LowからHighになるほど平均F1が高かった。また提案手法は、各帯でLLM-onlyを上回った。
+ただし、例えばSolのLowの出現回数は、LLM-onlyで1--40回、提案手法で0--544回だった。同じ出現回数にそろえても提案法が優れる、と示した結果ではない。
+
+
 \section{評価4：合成ログでの正解パターンの回収（RQ3(a)）}
 \label{sec:robustness}
 
 \label{sec:hestia}
 表\ref{tab:hestia}の上段には、共通の期間比較のうち、14日学習・7日testの結果を示す。
-corridor/baseでは、両モデルのパターンF1が頻度法より高かった。しかし、残る5条件では頻度法より低かった。
-compact/baseでは、fable5のパターンF1は0だったが、活動区間被覆率は0.556だった。
-\RevisionText{パターンF1は$G$との完全一致を、活動区間被覆率はtestの各活動区間に$P\cap C$のパターンがあるかを測る（第\ref{sec:synthetic-metrics}節）。評価用集合と分母が異なるため、両指標は異なる値になり得る。}
 
-14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への割り当てで表現されない時間が、条件によって異なる。
-
-\begin{table}[!tb]
+\begin{table}[H]
   \caption{評価4：パターンF1とtest活動区間被覆率。上段は14日学習の条件別、下段は期間別overall。共通testはDay 29--35。3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run、overallでは6条件も平均）。}
   \label{tab:hestia}
   \label{tab:hestia-duration}
@@ -514,6 +523,14 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
   \end{adjustbox}
 \end{table}
 
+corridor/baseでは、両モデルのパターンF1が頻度法より高かった。しかし、残る5条件では頻度法より低かった。
+compact/baseでは、fable5のパターンF1は0だったが、活動区間被覆率は0.556だった。
+\RevisionText{パターンF1は$G$との完全一致を、活動区間被覆率はtestの各活動区間に$P\cap C$のパターンがあるかを測る（第\ref{sec:synthetic-metrics}節）。評価用集合と分母が異なるため、両指標は異なる値になり得る。}
+
+
+14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への割り当てで表現されない時間が、条件によって異なる。
+
+
 表\ref{tab:hestia-duration}の下段には、6条件をまとめたoverallを、学習期間ごとに示す。
 提案手法のパターンF1は、Solでは7日、fable5では14日の学習で最も高かった。28日まで延ばしても、長いほどよくなるわけではなかった。
 比べたすべての学習期間で、頻度法のパターンF1は両モデルより高かった。
@@ -527,7 +544,7 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
 % RESULT_SLOT: eval9_duration_fragmentation (train_days=14, test_days=7, condition=overall)
 % results/gpt-5.6-sol/9_hestia/duration/evaluation9_duration_summary.csv
 % results/claude-fable-5/9_hestia/duration_54f94fee_6ae9208d/evaluation9_duration_summary.csv
-\begin{table}[!htb]
+\begin{table}[H]
   \caption{評価4：Hestiaの断片化率（14日学習・7日test、全6条件）。各seed内で条件とLLM 3 runを集約し、3 seedの平均を示す。断片化率は平均$\pm$標本標準偏差。}
   \label{tab:hestia-fragmentation}
   \centering
@@ -550,11 +567,8 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
 \label{sec:home}
 
 実宅のtest結果を、表\ref{tab:home-recurrence}に示す。
-fable5はSolより、抽出数も将来再出現率（FRR）も高かった。
-Solのrun 1は空出力だった。run 2--4は各1件を抽出したが、testでは再出現しなかった。run 5で抽出した2件のうち、1件だけが再出現した。
-SolのFRRと日単位再現率は、空出力を除く4回のrunから平均した。抽出数は5回のrunを平均しており、平均に使う件数が違う。
 
-\begin{table}[!tb]
+\begin{table}[H]
   \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）。抽出数は各5 run、$n$はFRR・日単位再現率が定義できたrun数。}
   \label{tab:home-recurrence}
   \centering
@@ -571,6 +585,11 @@ SolのFRRと日単位再現率は、空出力を除く4回のrunから平均し�
   \end{tabular}
   \end{adjustbox}
 \end{table}
+
+fable5はSolより、抽出数も将来再出現率（FRR）も高かった。
+Solのrun 1は空出力だった。run 2--4は各1件を抽出したが、testでは再出現しなかった。run 5で抽出した2件のうち、1件だけが再出現した。
+SolのFRRと日単位再現率は、空出力を除く4回のrunから平均した。抽出数は5回のrunを平均しており、平均に使う件数が違う。
+
 
 % 評価6を独立した補助診断として保持する。結果の再計算は行わない。
 \section{評価6：出力候補集合の品質比較}
@@ -687,17 +706,11 @@ ADL支持あり、かつ構造的に無意味なパターンでも断片でも�
 \RevisionText{有用・非冗長率は出力集合内の条件適合率である。断片化率の手法間比較には、正解活動区間を使うHestiaの採点を用いる（表\ref{tab:hestia-fragmentation}）。}
 
 
-
 \subsection{評価結果と考察}
 % RESULT_SLOT: eval5_quality_reviewer_fixed
 表\ref{tab:quality}に評価6を示す。
-提案手法の有用・非冗長率はSol 0.731、fable5 0.725で近いが、
-有用パターン数はそれぞれ平均11.8件、15.8件である。
-両モデルともFreq、Rule-L、FP-inspired、FP-inspired+filter、Transitionを
-率では上回る一方、Rule-M/Sの0.800を下回った。
-Transitionは有用数30件で提案手法より多く、率と絶対数の順位は異なる。
 
-\begin{table}[!tb]
+\begin{table}[H]
   \caption{評価6：出力候補集合の品質。提案手法は5 runの平均$\pm$標本標準偏差、その他は1回（両モデルで同値）。件数は出力数/評価可能数の平均。}
   \label{tab:quality}
   \centering
@@ -722,6 +735,11 @@ Transitionは有用数30件で提案手法より多く、率と絶対数の順�
   \end{adjustbox}
 \end{table}
 
+提案手法の有用・非冗長率はSol 0.731、fable5 0.725で近いが、
+有用パターン数はそれぞれ平均11.8件、15.8件である。
+両モデルともFreq、Rule-L、FP-inspired、FP-inspired+filter、Transitionを
+率では上回る一方、Rule-M/Sの0.800を下回った。
+Transitionは有用数30件で提案手法より多く、率と絶対数の順位は異なる。
 
 
 \RevisionText{評価2とは生成期間とラベル付与が異なるため、主要比較のF1差の原因はこの表から特定できない。}

@@ -1,0 +1,41 @@
+% 動機・課題・研究対象を示す概念図。3版で同じ図を使う。
+\begin{figure}[H]
+\centering\color{black}
+\begin{tikzpicture}[
+  panel/.style={draw=black,rounded corners=2pt,align=left,
+    text width=.88\linewidth,inner sep=7pt,font=\small},
+  issue/.style={panel,text width=.38\linewidth,minimum height=2.1cm},
+  flow/.style={-{Stealth[length=2mm]},thick,draw=black},
+  node distance=.55cm and .35cm]
+\node[panel] (logs) {\textbf{背景：家庭内で日々蓄積するセンサログ}\\[3pt]
+  人感センサのON/OFF、ドアの開閉、照明・家電の操作\\
+  反復する状態変化は分かるが、行動名は直接記録されない。};
+\node[issue,below=.65cm of logs.south,anchor=north east,xshift=-.175cm] (selection)
+  {\textbf{課題1：何を候補に選ぶか}\\[3pt]
+  生活行動の反復と、機器反応などによる反復が混在する。\\
+  頻出しても、生活行動の反復とは限らない。};
+\node[issue,right=of selection] (meaning)
+  {\textbf{課題2：どう意味を結び付けるか}\\[3pt]
+  同じセンサ反応でも、場所・機器・前後の変化で解釈が異なる。\\
+  状態IDだけでは活動を特定できない。};
+\node[panel,below=.6cm of selection.south east,anchor=north,xshift=.175cm] (method)
+  {\textbf{本研究：反復の構造と生活上の意味をつなぐ}\\[3pt]
+  STN：センサの特徴・累積滞在時間・隣接遷移を要約\\
+  LLM：パターン候補を選び、ADL集合と解釈根拠を付与};
+\node[panel,below=of method] (analyst)
+  {\textbf{想定する使い方：分析者が調べる候補を得る}\\[3pt]
+  状態パターン・ADL・根拠を、観測や活動注釈と照合する。\\
+  候補の正しさと、分析支援としての有用性は別に確かめる。};
+\node[panel,dashed,below=of analyst] (future)
+  {\textbf{将来の応用：生活の流れに合った支援}\\[3pt]
+  照明・空調の調整や機器操作の推薦（本研究では未評価）};
+\draw[flow] (logs.south)--++(0,-.25)--(selection.north);
+\draw[flow] (logs.south)--++(0,-.25)--(meaning.north);
+\draw[flow] (selection.south)--(method.north);
+\draw[flow] (meaning.south)--(method.north);
+\draw[flow] (method)--(analyst);
+\draw[flow,dashed] (analyst)--(future);
+\end{tikzpicture}
+\caption{研究の動機と課題。センサ上の反復から、分析者が調べる生活行動の候補へつなぐことを目指す。下段の生活支援は将来の応用であり、実現済みの機能や評価結果を表すものではない。}
+\label{fig:motivation}
+\end{figure}

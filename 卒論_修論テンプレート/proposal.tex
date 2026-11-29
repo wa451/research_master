@@ -6,7 +6,7 @@ STNは隣接する2状態の遷移を集計するため、長いパターン候�
 
 本章では、センサログの前処理、代表状態への変換、STNの構築、LLMによる候補抽出の順に説明する。全体の流れを図\ref{fig:architecture}に示す。
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering\color{black}
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
@@ -28,6 +28,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5c
 \label{fig:architecture}
 \end{figure}
 
+
 \section{データの前処理}
 
 本手法は、まず単身住宅を対象に検証する。複数人が住む家では、異なる人のセンサ反応が重なり、誰の行動による変化かを分ける必要が生じるためである。
@@ -36,7 +37,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5c
 
 図\ref{fig:preprocessing}に、時刻の不揃いな記録を、1秒ごとの状態へそろえ、同じ状態が続く区間をまとめる例を示す。以下では、それぞれの処理を説明する。
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering\color{black}
 \begin{tikzpicture}[
 panel/.style={draw=black,rounded corners=2pt,text=black,align=left,
@@ -65,6 +66,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \caption{前処理の説明用の例。初期値は全て0とする。平滑化を使う場合は(2)と(3)の間に行うが、この例にはOFFがないため値は変わらない。}
 \label{fig:preprocessing}
 \end{figure}
+
 
 Arubaでは34個の物理センサを別々の列で表す。内訳はM001--M031の31個と、D001・D002・D004の3個である。例えば寝室のM001は\texttt{Bedroom\_M001}とし、設置場所とセンサIDが分かる名前を付ける。
 
@@ -132,17 +134,7 @@ Arubaでは34個の物理センサを別々の列で表す。内訳はM001--M031
 
 \RevisionText{各候補には、表\ref{tab:adl-vocabulary}の10カテゴリから1つ以上を選んだADL集合と、候補の名前・解釈の根拠を生成させる。}
 
-\RevisionText{根拠文には、入力の代表状態の特徴、1日当たり累積滞在時間、遷移確率、時間帯のどの情報を使ったかを書かせる。}
-
-時間帯ごとに、共通の指示文とその時間帯のSTNを一組として、別々に要求を送る。別の時間帯の回答は会話履歴へ含めず、それぞれの入力から候補を生成させる。
-
-同じ状態パターンが複数の時間帯から得られた場合は、パターンを一度だけ記録し、時間帯別の名前・ADL集合・根拠をその下に並べる。例えば、朝と昼の両方で$7\rightarrow3\rightarrow9\rightarrow1$が得られれば、一つのパターンに朝と昼の解釈を別々に保持する。
-
-\RevisionText{本稿でいう解釈可能性は、LLMが生成した選択理由を代表状態の特徴や遷移確率と照らし合わせ、どの入力情報を根拠にした説明かを確認できることである。}
-
-\RevisionText{表\ref{tab:adl-vocabulary}のカテゴリは、食器洗いがMealとHouseworkに当たるように、重複を認める。候補の選択理由は、生成後に入力情報と照合する。}
-
-\begin{table}[tb]
+\begin{table}[H]
 \centering\small\color{revisiongreen}
 \caption{\RevisionText{LLMに指定する10種類のADLカテゴリの意味}}
 \label{tab:adl-vocabulary}
@@ -164,13 +156,23 @@ Other & 生活文脈はあるが、上記に明確に分類しにくい行動\\
 \end{tabularx}
 \end{table}
 
+\RevisionText{根拠文には、入力の代表状態の特徴、1日当たり累積滞在時間、遷移確率、時間帯のどの情報を使ったかを書かせる。}
+
+時間帯ごとに、共通の指示文とその時間帯のSTNを一組として、別々に要求を送る。別の時間帯の回答は会話履歴へ含めず、それぞれの入力から候補を生成させる。
+
+同じ状態パターンが複数の時間帯から得られた場合は、パターンを一度だけ記録し、時間帯別の名前・ADL集合・根拠をその下に並べる。例えば、朝と昼の両方で$7\rightarrow3\rightarrow9\rightarrow1$が得られれば、一つのパターンに朝と昼の解釈を別々に保持する。
+
+\RevisionText{本稿でいう解釈可能性は、LLMが生成した選択理由を代表状態の特徴や遷移確率と照らし合わせ、どの入力情報を根拠にした説明かを確認できることである。}
+
+\RevisionText{表\ref{tab:adl-vocabulary}のカテゴリは、食器洗いがMealとHouseworkに当たるように、重複を認める。候補の選択理由は、生成後に入力情報と照合する。}
+
+
 \section{センサの記録から解釈までの具体例}
 \label{sec:worked-example}
 
 \RevisionText{図\ref{fig:worked-flow}に、前処理の仮想例とArubaの保存情報を示す。成果物の公開範囲は第\ref{sec:reproducibility}節に示す。}
 
-\clearpage
-\begin{figure}[p]
+\begin{figure}[H]
 \centering\color{black}
 \begin{tikzpicture}[
 panel/.style={draw=black,rounded corners=2pt,text=black,align=left,
@@ -207,12 +209,10 @@ ADL：Meal\\
 \label{fig:worked-flow}
 \end{figure}
 
-\clearpage
 
 \RevisionText{Arubaの例は14日間、$K=10,h=2$の保存結果を用いる。図\ref{fig:worked-flow}(2)では、変化するM015・M019の2列を示し、残り32列を0とする。平滑化によってOFFが反映される時刻と、対応する代表状態IDを同じ欄で確認できる。}
 
 過去5サンプルの最大値を使うため、07:00:20のM019のOFFは、平滑化後には07:00:24から現れる。07:00:23までは、07:00:19のONの値が窓内に残る。同じ理由で、M015のOFFは07:00:34から現れる。
-
 
 
 最初のON以降の圧縮済み状態列は、$7\rightarrow3\rightarrow9\rightarrow1$となる。
@@ -221,7 +221,7 @@ ADL：Meal\\
 
 このパターンについて保存されたMorningの回答を表\ref{tab:llm-output-example}に示す。LLMはキッチン内の移動を伴う朝食準備と、その後の退出として解釈し、ADLにMealを付けている。
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering\small\color{black}
 \caption{CASAS Arubaの実験で保存されたLLM出力の一例（GPT-5.6 Sol、Full、run 1、P002）。各値と根拠文は保存されたLLM回答からの引用である。}
 \label{tab:llm-output-example}
@@ -237,6 +237,7 @@ ADLラベル集合 & [Meal]\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
 
 \RevisionText{ここでは、イベント記録が観測、代表状態への割り当てとSTNがその近似・集計、名前・ADL・根拠文がLLMの推測に当たる。表中の「短時間」もLLMが生成した表現であり、入力の1日当たり累積滞在時間だけで、一回の短い滞在が確認できるわけではない。朝食準備という解釈の正しさは、センサ位置と遷移だけで確定せず、活動注釈などとの照合を要する。}
 

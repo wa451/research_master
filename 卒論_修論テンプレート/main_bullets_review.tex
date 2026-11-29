@@ -22,6 +22,8 @@
 \usepackage{adjustbox}
 \usepackage{xcolor}
 \usepackage{tikz}
+% 図表を本文中の指定位置に置き、初出より前へ浮動させない。
+\usepackage{float}
 % 今回の本文修正を濃い緑で表示する（推敲コメントの赤とは区別）。
 % 提出用はコンパイル時に \FinalSubmission を定義する。
 \ifdefined\FinalSubmission
@@ -155,7 +157,6 @@
 \renewenvironment{abstract}{\clearpage\pagenumbering{roman}\section*{概要}\markboth{概要}{概要}}{\clearpage}
 
 
-
 % 赤字は著者が採否を検討するためのコメント。本文の変更・実験の実施を意味しない。
 \definecolor{reviewred}{RGB}{190,0,0}
 \newcommand{\ReviewNote}[3]{%
@@ -240,7 +241,6 @@ ADL集合の対応がよいこと、正解パターンを回収できること�
 \end{itemize}
 
 
-
 \end{abstract}
 
 \setcounter{page}{1}
@@ -289,6 +289,15 @@ ADL集合の対応がよいこと、正解パターンを回収できること�
   \ReviewNote{R015}{はっきり書く}{先に活動を分類する方法と比べて、今回の構成では何を調べられるのかを一文足してください。処理順の違いだけで終わらせない方が、採用理由が伝わります。}
   \end{minipage}
 \end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{図\ref{fig:motivation}に、センサの記録から生活行動の候補を得る際の課題と、本研究の位置付けを示す。}
+  \end{minipage}
+\end{itemize}
+
+\input{motivation_figure}
 
 \begin{itemize}
   \item
@@ -361,7 +370,6 @@ ADL集合の対応がよいこと、正解パターンを回収できること�
   \ReviewNote{R026}{このままでよい}{問いを三つの観点に整理しました。比較条件の名前よりも、何を明らかにしたいかを先に読める構成です。}
   \end{minipage}
 \end{itemize}
-
 
 
 \begin{description}
@@ -453,7 +461,6 @@ RQ2では、Fullで出力した候補を相対頻度で分け、一致度の違�
   \end{minipage}
 \end{itemize}
 
-\clearpage
 
 % SOURCE: research.tex
 
@@ -674,23 +681,7 @@ Peña-Cáceresらは、スマートホームの自律システムが、動作に
 \end{itemize}
 
 \section{本研究の課題と比較対象の位置付け}
-\begin{table}[tb]
-\centering\small\color{revisiongreen}
-\caption{\RevisionText{近接研究と本研究の入力・出力・目的の違い}}
-\label{tab:related-task}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.15\linewidth}XXX@{}}
-\toprule
-対象 & 主な入力 & 主な出力 & 目的\\
-\midrule
-ADM & センサイベントのパターン & 反復する活動パターンと認識結果 & 活動の発見・追跡\\
-TDOST／GNN-XAR & 意味情報を含むセンサ記述／時間窓のグラフ & 活動分類結果 & 認識・住宅間転用／分類と説明\\
-ADL-LLM & 時間窓内のセンサ活性区間の記述 & 定義済み活動集合から一つのADL & 窓ごとの活動認識\\
-プロセス発見 & 位置を含むセンサイベント & 活動イベントログ・プロセスモデル & 観測から活動・実行過程への抽象化\\
-LLMSEG & センサ記録と活動・文脈の情報 & 動的に分割した窓の活動認識 & 活動区間の分割・分類\\
-本研究 & センサ情報・滞在時間・遷移確率を含むSTN & 状態パターン候補・ADL集合・根拠 & ログ分析のための候補抽出と解釈\\
-\bottomrule
-\end{tabularx}
-\end{table}
+
 
 \begin{itemize}
   \item
@@ -711,6 +702,29 @@ LLMSEG & センサ記録と活動・文脈の情報 & 動的に分割した窓�
 \RevisionText{表\ref{tab:related-task}に、近接研究との入力・出力・目的の違いを整理する。窓ごとに一つの活動を分類する方法に対し、本研究は、複数の出現を持ち得る状態パターンとADL集合を候補として出す。}
   \ReviewNote{R069}{このままでよい}{比較表で、何を入力し、どの単位で何を出すかを並べました。先行研究の性能が劣るという比較ではありません。}
   \end{minipage}
+\end{itemize}
+
+
+\begin{table}[H]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{近接研究と本研究の入力・出力・目的の違い}}
+\label{tab:related-task}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.15\linewidth}XXX@{}}
+\toprule
+対象 & 主な入力 & 主な出力 & 目的\\
+\midrule
+ADM & センサイベントのパターン & 反復する活動パターンと認識結果 & 活動の発見・追跡\\
+TDOST／GNN-XAR & 意味情報を含むセンサ記述／時間窓のグラフ & 活動分類結果 & 認識・住宅間転用／分類と説明\\
+ADL-LLM & 時間窓内のセンサ活性区間の記述 & 定義済み活動集合から一つのADL & 窓ごとの活動認識\\
+プロセス発見 & 位置を含むセンサイベント & 活動イベントログ・プロセスモデル & 観測から活動・実行過程への抽象化\\
+LLMSEG & センサ記録と活動・文脈の情報 & 動的に分割した窓の活動認識 & 活動区間の分割・分類\\
+本研究 & センサ情報・滞在時間・遷移確率を含むSTN & 状態パターン候補・ADL集合・根拠 & ログ分析のための候補抽出と解釈\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 本研究は、活動分類器の出力を先に用意せず、センサ状態の反復からADLの解釈候補につなげる。そのために、LLMへ情報をどう渡すかを設計する。
@@ -757,9 +771,6 @@ LLMSEG & センサ記録と活動・文脈の情報 & 動的に分割した窓�
 \end{itemize}
 
 
-
-\clearpage
-
 % SOURCE: proposal.tex
 
 \chapter{提案手法}
@@ -788,7 +799,7 @@ STNは隣接する2状態の遷移を集計するため、長いパターン候�
   \end{minipage}
 \end{itemize}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering\color{black}
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
@@ -809,6 +820,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5c
 \caption{提案手法の全体の流れ。上段を左から右へ、下段を右から左へ読む。対象ログによってセンサ数は異なるが、一つの実験内ではセンサ列と代表状態表を全時間帯で共用する。}
 \label{fig:architecture}
 \end{figure}
+
 
 \section{データの前処理}
 
@@ -836,7 +848,7 @@ flow/.style={-{Stealth[length=2mm]},thick,draw=black},node distance=.7cm and .5c
   \end{minipage}
 \end{itemize}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering\color{black}
 \begin{tikzpicture}[
 panel/.style={draw=black,rounded corners=2pt,text=black,align=left,
@@ -865,6 +877,7 @@ ONは1、OFFは0。次の記録までは値を保つ。};
 \caption{前処理の説明用の例。初期値は全て0とする。平滑化を使う場合は(2)と(3)の間に行うが、この例にはOFFがないため値は変わらない。}
 \label{fig:preprocessing}
 \end{figure}
+
 
 \begin{itemize}
   \item
@@ -1081,6 +1094,29 @@ Arubaでは34個の物理センサを別々の列で表す。内訳はM001--M031
   \end{minipage}
 \end{itemize}
 
+\begin{table}[H]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{LLMに指定する10種類のADLカテゴリの意味}}
+\label{tab:adl-vocabulary}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+カテゴリ & 生成時に指定する意味\\
+\midrule
+Sleep & 睡眠、就寝、ベッド上の長時間休息\\
+Wake-up & 起床直後の移動、朝の身支度、睡眠から日中活動への移行\\
+Meal & 食事準備、調理、食事、食後の片付け\\
+Relax & リビング、椅子、ソファなどでの休息\\
+Outing & 外出、帰宅、玄関を中心とする移動\\
+Hygiene & 洗面、入浴、浴室利用、身支度\\
+Toileting & トイレ利用とその往復\\
+Housework & 掃除、洗濯、片付け、食器洗いなどの家事\\
+Work & 机、作業部屋、PC周辺などでの作業\\
+Other & 生活文脈はあるが、上記に明確に分類しにくい行動\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -1121,29 +1157,6 @@ Arubaでは34個の物理センサを別々の列で表す。内訳はM001--M031
   \end{minipage}
 \end{itemize}
 
-\begin{table}[tb]
-\centering\small\color{revisiongreen}
-\caption{\RevisionText{LLMに指定する10種類のADLカテゴリの意味}}
-\label{tab:adl-vocabulary}
-\begin{tabularx}{\linewidth}{@{}lX@{}}
-\toprule
-カテゴリ & 生成時に指定する意味\\
-\midrule
-Sleep & 睡眠、就寝、ベッド上の長時間休息\\
-Wake-up & 起床直後の移動、朝の身支度、睡眠から日中活動への移行\\
-Meal & 食事準備、調理、食事、食後の片付け\\
-Relax & リビング、椅子、ソファなどでの休息\\
-Outing & 外出、帰宅、玄関を中心とする移動\\
-Hygiene & 洗面、入浴、浴室利用、身支度\\
-Toileting & トイレ利用とその往復\\
-Housework & 掃除、洗濯、片付け、食器洗いなどの家事\\
-Work & 机、作業部屋、PC周辺などでの作業\\
-Other & 生活文脈はあるが、上記に明確に分類しにくい行動\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-
 
 \section{センサの記録から解釈までの具体例}
 \label{sec:worked-example}
@@ -1156,8 +1169,7 @@ Other & 生活文脈はあるが、上記に明確に分類しにくい行動\\
   \end{minipage}
 \end{itemize}
 
-\clearpage
-\begin{figure}[p]
+\begin{figure}[H]
 \centering\color{black}
 \begin{tikzpicture}[
 panel/.style={draw=black,rounded corners=2pt,text=black,align=left,
@@ -1194,7 +1206,6 @@ ADL：Meal\\
 \label{fig:worked-flow}
 \end{figure}
 
-\clearpage
 
 \begin{itemize}
   \item
@@ -1211,7 +1222,6 @@ ADL：Meal\\
   \ReviewNote{R142}{このままでよい}{OFFが表の時刻に現れる理由を、過去5サンプルに残るONの値で説明しました。}
   \end{minipage}
 \end{itemize}
-
 
 
 \begin{itemize}
@@ -1237,7 +1247,7 @@ ADL：Meal\\
   \end{minipage}
 \end{itemize}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering\small\color{black}
 \caption{CASAS Arubaの実験で保存されたLLM出力の一例（GPT-5.6 Sol、Full、run 1、P002）。各値と根拠文は保存されたLLM回答からの引用である。}
 \label{tab:llm-output-example}
@@ -1254,6 +1264,7 @@ ADLラベル集合 & [Meal]\\
 \end{tabularx}
 \end{table}
 
+
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -1268,7 +1279,6 @@ ADLラベル集合 & [Meal]\\
 
 \end{itemize}
 
-\clearpage
 
 % SOURCE: experiment.tex
 
@@ -1286,7 +1296,7 @@ ADLラベル集合 & [Meal]\\
   \end{minipage}
 \end{itemize}
 
-\begin{table}[t]
+\begin{table}[H]
   \caption{研究上の問いと論文内の評価の対応}
   \label{tab:rq-evaluation-map}
   \small\centering
@@ -1304,6 +1314,7 @@ ADLラベル集合 & [Meal]\\
     \bottomrule
   \end{tabularx}}
 \end{table}
+
 
 \begin{itemize}
   \item
@@ -1377,7 +1388,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
   \end{minipage}
 \end{itemize}
 
-\begin{table}[tb]
+\begin{table}[H]
   \caption{LLMの生成設定（Full・Strict共通）}
   \label{tab:llm-settings}
   \small\centering
@@ -1394,6 +1405,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
     \bottomrule
   \end{tabularx}}
 \end{table}
+
 
 \paragraph{実装・生成記録と参照版}
 \label{sec:reproducibility}
@@ -1456,7 +1468,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
   \end{minipage}
 \end{itemize}
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
 \centering
 {\color{black}
 \begin{minipage}{\linewidth}
@@ -1501,6 +1513,7 @@ Full・Strictに共通する生成設定を表\ref{tab:llm-settings}に示す。
 \label{fig:hestia-homes}
 \Description{compactは居間、corridorは廊下を中心とする。branchedは廊下から居間を経由して書斎に接続する。屋内各室の人感センサと照明、各接続の開閉センサ、台所のコーヒーメーカー、居間のTV、住宅ごとに異なるPCの位置を示す。}
 \end{figure}
+
 
 \begin{itemize}
   \item
@@ -1608,20 +1621,10 @@ Fullでは、手法ごとの指示文と結果の統合処理を用い、処理�
 \RevisionText{Strictでは、モデル、入力期間、前処理、代表状態表、時間帯、候補抽出の指示、5キーのJSON形式、表記の統一と重複除去を共通にする。その上で、STNと時刻順の状態列を比較する。共通点と相違点を表\ref{tab:strict-inputs}に示す。}
   \ReviewNote{R267}{このままでよい}{比較する入力の違いを表に整理しました。共通の指示で、どの情報を明示して渡すかを調べる比較です。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-提案手法だけに、遷移確率20\%を重視する候補の指示は設けない。
-  \ReviewNote{R268}{このままでよい}{Fullの重点化指示を、Strictには入れない条件を残してください。また20\%は、満たさない出力を必ず除く閾値ではありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{入力を替えると、明示される統計量、履歴の詳しさ、入力長も一緒に変わる。したがってStrictは、センサの反応・滞在時間・遷移確率を載せたSTNの入力方法の比較であり、グラフ構造だけの効果を切り分ける実験ではない。}
-  \ReviewNote{R528}{このままでよい}{統計量・履歴・入力長も変わることを示しました。結果をグラフ構造だけの効果として読まないための説明です。}
-  \end{minipage}
-
 \end{itemize}
 
-\begin{table}[tb]
+
+\begin{table}[H]
 \centering\small\color{revisiongreen}
 \caption{\RevisionText{Strictの共通条件と入力情報の違い}}
 \label{tab:strict-inputs}
@@ -1638,6 +1641,22 @@ Fullでは、手法ごとの指示文と結果の統合処理を用い、処理�
 \bottomrule
 \end{tabularx}
 \end{table}
+
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+提案手法だけに、遷移確率20\%を重視する候補の指示は設けない。
+  \ReviewNote{R268}{このままでよい}{Fullの重点化指示を、Strictには入れない条件を残してください。また20\%は、満たさない出力を必ず除く閾値ではありません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{入力を替えると、明示される統計量、履歴の詳しさ、入力長も一緒に変わる。したがってStrictは、センサの反応・滞在時間・遷移確率を載せたSTNの入力方法の比較であり、グラフ構造だけの効果を切り分ける実験ではない。}
+  \ReviewNote{R528}{このままでよい}{統計量・履歴・入力長も変わることを示しました。結果をグラフ構造だけの効果として読まないための説明です。}
+  \end{minipage}
+
+\end{itemize}
+
 
 \paragraph{指示文と出力形式}
 \label{sec:output-formats}
@@ -1675,6 +1694,29 @@ ADL語彙は、第\ref{sec:llm-extraction}節でLLMへ指定した10カテゴリ
   \ReviewNote{R219}{このままでよい}{変換規則全体を表にしました。対応表にあるラベルと、実際に出現したラベルは区別してください。}
   \end{minipage}
 \end{itemize}
+
+\begin{table}[H]
+\centering\small\color{revisiongreen}
+\caption{\RevisionText{CASAS形式の元ラベルから評価用ADL集合への変換規則}}
+\label{tab:adl-mapping}
+\begin{tabularx}{\linewidth}{@{}XX@{}}
+\toprule
+元ラベル & 基本となるADL集合\\
+\midrule
+\texttt{Sleeping} & Sleep\\
+\texttt{Bed\_to\_Toilet}, \texttt{Toileting} & Toileting\\
+\texttt{Bathroom}, \texttt{Personal\_Hygiene}, \texttt{Bathing} & Hygiene\\
+\texttt{Meal\_Preparation}, \texttt{Eating} & Meal\\
+\texttt{Wash\_Dishes} & Meal, Housework\\
+\texttt{Leave\_Home}, \texttt{Enter\_Home} & Outing\\
+\texttt{Relax} & Relax\\
+\texttt{Housekeeping} & Housework\\
+\texttt{Work} & Work\\
+上記に対応しない元ラベル & Other\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 
 \begin{itemize}
   \item
@@ -1732,27 +1774,6 @@ T_p&=\{c\mid r_{p,c}\geq0.1\}
   \end{minipage}
 \end{itemize}
 
-\begin{table}[tb]
-\centering\small\color{revisiongreen}
-\caption{\RevisionText{CASAS形式の元ラベルから評価用ADL集合への変換規則}}
-\label{tab:adl-mapping}
-\begin{tabularx}{\linewidth}{@{}XX@{}}
-\toprule
-元ラベル & 基本となるADL集合\\
-\midrule
-\texttt{Sleeping} & Sleep\\
-\texttt{Bed\_to\_Toilet}, \texttt{Toileting} & Toileting\\
-\texttt{Bathroom}, \texttt{Personal\_Hygiene}, \texttt{Bathing} & Hygiene\\
-\texttt{Meal\_Preparation}, \texttt{Eating} & Meal\\
-\texttt{Wash\_Dishes} & Meal, Housework\\
-\texttt{Leave\_Home}, \texttt{Enter\_Home} & Outing\\
-\texttt{Relax} & Relax\\
-\texttt{Housekeeping} & Housework\\
-\texttt{Work} & Work\\
-上記に対応しない元ラベル & Other\\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 \subsection{ADL集合F1と集計方法}
 \label{sec:adl-set-score}
@@ -2000,19 +2021,10 @@ $s(p)$には、集合F1を使う。候補が出現しない場合や、正解が
 Solのvalidation F1の上位10条件を表\ref{tab:sensitivity}に示す。
   \ReviewNote{R247}{このままでよい}{探索条件とモデルは実験条件で示したため、ここではvalidationで得た結果に入ります。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
-  \ReviewNote{R248}{はっきり書く}{ここでは「値が近かった」という観測までを書いてください。差が確かだと検定したわけではなく、h=2が常に最良という結論にもできません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-全条件の平均F1は、0.567--0.783の範囲だった。
-  \ReviewNote{R249}{説明を足す}{全28条件の分布やKとhの組合せ表を、補足資料として示すとよいです。最大値と最小値だけでは、値が一方向に変わるのかまでは分かりません。}
-  \end{minipage}
 \end{itemize}
 
-\begin{table}[htbp]
+
+\begin{table}[H]
   \caption{評価1：Solのvalidation F1上位10条件（全28条件を各5 run、平均$\pm$標本標準偏差）。}
   \label{tab:sensitivity}
   \centering
@@ -2038,6 +2050,21 @@ validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次
   \end{adjustbox}
 \end{table}
 
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次は$K=10,h=3$の$0.776\pm0.050$だった。
+  \ReviewNote{R248}{はっきり書く}{ここでは「値が近かった」という観測までを書いてください。差が確かだと検定したわけではなく、h=2が常に最良という結論にもできません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+全条件の平均F1は、0.567--0.783の範囲だった。
+  \ReviewNote{R249}{説明を足す}{全28条件の分布やKとhの組合せ表を、補足資料として示すとよいです。最大値と最小値だけでは、値が一方向に変わるのかまでは分かりません。}
+  \end{minipage}
+\end{itemize}
+
+
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
@@ -2058,18 +2085,10 @@ validation F1は、$K=10,h=2$のとき$0.783\pm0.068$で最も高かった。次
 Fullの結果を、表\ref{tab:adl-comparison}に示す。
   \ReviewNote{R259}{まとめる}{「表に結果を示す」という案内は、次の結果文に表参照を付ければ足ります。独立した項目を減らすと、数値の意味を追いやすくなります。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-提案手法の平均F1からLLM-onlyの平均F1を引くと、Solは0.139、fable5は0.169だった。
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-両モデルとも、提案手法が抽出した候補数の平均は、LLM-onlyより少なかった。
-  \ReviewNote{R261}{説明を足す}{候補が少ないこと自体を利点とせず、出力数・採点対象数・F1を一緒に読む、と続けてください。少数の候補だけなら、高い平均でも見逃しは分かりません。}
-  \end{minipage}
 \end{itemize}
 
-\begin{table}[!tb]
+
+\begin{table}[H]
   % RESULT_SLOT: eval6_full; replace only with the same verified track.
   \caption{評価2 Full：testのADL集合の一致度（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
   \label{tab:adl-comparison}
@@ -2090,6 +2109,20 @@ Fullの結果を、表\ref{tab:adl-comparison}に示す。
   \end{adjustbox}
 \end{table}
 
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+提案手法の平均F1からLLM-onlyの平均F1を引くと、Solは0.139、fable5は0.169だった。
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+両モデルとも、提案手法が抽出した候補数の平均は、LLM-onlyより少なかった。
+  \ReviewNote{R261}{説明を足す}{候補が少ないこと自体を利点とせず、出力数・採点対象数・F1を一緒に読む、と続けてください。少数の候補だけなら、高い平均でも見逃しは分かりません。}
+  \end{minipage}
+\end{itemize}
+
+
 \subsection{指示・出力処理を共通にした比較（Strict）}
 \label{sec:strict}
 
@@ -2104,6 +2137,32 @@ Fullの結果を、表\ref{tab:adl-comparison}に示す。
 Strictの結果を、表\ref{tab:adl-strict}に示す。
   \ReviewNote{R271}{まとめる}{次の結果文に表への参照を含めれば、この案内項目はまとめられます。Fullとは比較条件が違う点は、結果の説明に残してください。}
   \end{minipage}
+\end{itemize}
+
+
+\begin{table}[H]
+  % RESULT_SLOT: eval6_strict; replace only with the same verified track.
+  \caption{評価2 Strict：testのADL集合の一致度（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
+  \label{tab:adl-strict}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{llrrrr}
+    \toprule
+    モデル & 手法 & 件数 & Precision & Recall & F1 \\
+    \midrule
+    Sol & LLM-only & 18.2/17.2 & $0.710\pm0.067$ & $0.659\pm0.075$ & $\StrictSolDirectFOne$ \\
+    Sol & 提案手法 & 15.8/15.8 & $0.948\pm0.029$ & $0.826\pm0.033$ & $\StrictSolProposedFOne$ \\
+    fable5 & LLM-only & 33.0/28.0 & $0.566\pm0.073$ & $0.667\pm0.081$ & $\StrictFableDirectFOne$ \\
+    fable5 & 提案手法 & 28.0/28.0 & $0.798\pm0.050$ & $0.782\pm0.048$ & $\StrictFableProposedFOne$ \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+
+\begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 同じrun番号を組にし、提案手法$-$LLM-onlyの差を求めた。その平均と標本標準偏差は、Solで$0.201\pm0.089$、fable5で$0.173\pm0.073$だった。両モデルとも、全5組で差が正だった。
@@ -2137,26 +2196,6 @@ Strictでも、提案手法の平均抽出数はLLM-onlyより少なかった。
   \end{minipage}
 \end{itemize}
 
-\begin{table}[!tb]
-  % RESULT_SLOT: eval6_strict; replace only with the same verified track.
-  \caption{評価2 Strict：testのADL集合の一致度（5 run、平均$\pm$標本標準偏差）。件数は抽出数/正解未定義を除いた評価対象数の平均。}
-  \label{tab:adl-strict}
-  \centering
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{llrrrr}
-    \toprule
-    モデル & 手法 & 件数 & Precision & Recall & F1 \\
-    \midrule
-    Sol & LLM-only & 18.2/17.2 & $0.710\pm0.067$ & $0.659\pm0.075$ & $\StrictSolDirectFOne$ \\
-    Sol & 提案手法 & 15.8/15.8 & $0.948\pm0.029$ & $0.826\pm0.033$ & $\StrictSolProposedFOne$ \\
-    fable5 & LLM-only & 33.0/28.0 & $0.566\pm0.073$ & $0.667\pm0.081$ & $\StrictFableDirectFOne$ \\
-    fable5 & 提案手法 & 28.0/28.0 & $0.798\pm0.050$ & $0.782\pm0.048$ & $\StrictFableProposedFOne$ \\
-    \bottomrule
-  \end{tabular}
-  \end{adjustbox}
-\end{table}
 
 \begin{itemize}
   \item
@@ -2218,19 +2257,10 @@ Fullの出力候補を相対頻度で分け、どの層でtestのADL集合の一
 各帯のF1、抽出数、実際の出現回数の範囲を、表\ref{tab:frequency}に示す。
   \ReviewNote{R291}{説明を足す}{頻度帯ごとの採点件数・出現なしの件数・除外数も一緒に示すとよいです。F1の差が、どのような候補の違いと関係するかを確認できます。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-各モデル・各手法の中では、LowからHighになるほど平均F1が高かった。また提案手法は、各帯でLLM-onlyを上回った。
-  \ReviewNote{R292}{はっきり書く}{「頻度が高い帯でF1も高かった」という関係として書いてください。「頻度を高くするとF1が上がる」という原因と結果までは分かりません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-ただし、例えばSolのLowの出現回数は、LLM-onlyで1--40回、提案手法で0--544回だった。同じ出現回数にそろえても提案法が優れる、と示した結果ではない。
-  \ReviewNote{R293}{このままでよい}{実際の出現回数の範囲を示す説明は残してください。同じLowという名前でも、手法が違えば出現回数の条件は違います。}
-  \end{minipage}
 \end{itemize}
 
-\begin{table}[!tb]
+
+\begin{table}[H]
   \caption{評価3：手法・run内の相対頻度帯とtestのADL集合F1（各セル5 run、平均$\pm$標本標準偏差）。出現数範囲は全runの最小--最大で、全220日を対象とする。同数の分割とrunごとの帯境界の違いにより範囲は重なり得る。}
   \label{tab:frequency}
   \centering\small
@@ -2260,6 +2290,21 @@ Fullの出力候補を相対頻度で分け、どの層でtestのADL集合の一
   \end{adjustbox}
 \end{table}
 
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+各モデル・各手法の中では、LowからHighになるほど平均F1が高かった。また提案手法は、各帯でLLM-onlyを上回った。
+  \ReviewNote{R292}{はっきり書く}{「頻度が高い帯でF1も高かった」という関係として書いてください。「頻度を高くするとF1が上がる」という原因と結果までは分かりません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+ただし、例えばSolのLowの出現回数は、LLM-onlyで1--40回、提案手法で0--544回だった。同じ出現回数にそろえても提案法が優れる、と示した結果ではない。
+  \ReviewNote{R293}{このままでよい}{実際の出現回数の範囲を示す説明は残してください。同じLowという名前でも、手法が違えば出現回数の条件は違います。}
+  \end{minipage}
+\end{itemize}
+
+
 \section{評価4：合成ログでの正解パターンの回収（RQ3(a)）}
 \label{sec:robustness}
 
@@ -2270,31 +2315,10 @@ Fullの出力候補を相対頻度で分け、どの層でtestのADL集合の一
 表\ref{tab:hestia}の上段には、共通の期間比較のうち、14日学習・7日testの結果を示す。
   \ReviewNote{R297}{説明を足す}{表の14日条件は、Day 15～28を学習期間に使うと、表の説明にも書いてください。ログの先頭14日を使う別条件と取り違えないためです。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-corridor/baseでは、両モデルのパターンF1が頻度法より高かった。しかし、残る5条件では頻度法より低かった。
-  \ReviewNote{R298}{このままでよい}{提案法が良かった一条件だけでなく、残りの5条件も報告する説明は残してください。都合のよい条件だけで全体の結論を出さないことが大切です。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-compact/baseでは、fable5のパターンF1は0だったが、活動区間被覆率は0.556だった。
-  \ReviewNote{R299}{説明を足す}{正解の代表パターンに完全一致しなくても、同じ活動を別のパターンで覆える場合があると説明してください。F1が0でも被覆率が0とは限らない理由が分かります。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-\RevisionText{パターンF1は$G$との完全一致を、活動区間被覆率はtestの各活動区間に$P\cap C$のパターンがあるかを測る（第\ref{sec:synthetic-metrics}節）。評価用集合と分母が異なるため、両指標は異なる値になり得る。}
-  \ReviewNote{R300}{このままでよい}{数値は変えず、指標の違いを定義に結び付けました。差の原因や順位の解釈は再評価後に見直します。}
-  \end{minipage}
 \end{itemize}
 
-\begin{itemize}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への割り当てで表現されない時間が、条件によって異なる。
-  \end{minipage}
-\end{itemize}
 
-\begin{table}[!tb]
+\begin{table}[H]
   \caption{評価4：パターンF1とtest活動区間被覆率。上段は14日学習の条件別、下段は期間別overall。共通testはDay 29--35。3 seedの平均$\pm$標本標準偏差（seed内でLLM 3 run、overallでは6条件も平均）。}
   \label{tab:hestia}
   \label{tab:hestia-duration}
@@ -2321,6 +2345,33 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
   \end{tabular}
   \end{adjustbox}
 \end{table}
+
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+corridor/baseでは、両モデルのパターンF1が頻度法より高かった。しかし、残る5条件では頻度法より低かった。
+  \ReviewNote{R298}{このままでよい}{提案法が良かった一条件だけでなく、残りの5条件も報告する説明は残してください。都合のよい条件だけで全体の結論を出さないことが大切です。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+compact/baseでは、fable5のパターンF1は0だったが、活動区間被覆率は0.556だった。
+  \ReviewNote{R299}{説明を足す}{正解の代表パターンに完全一致しなくても、同じ活動を別のパターンで覆える場合があると説明してください。F1が0でも被覆率が0とは限らない理由が分かります。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+\RevisionText{パターンF1は$G$との完全一致を、活動区間被覆率はtestの各活動区間に$P\cap C$のパターンがあるかを測る（第\ref{sec:synthetic-metrics}節）。評価用集合と分母が異なるため、両指標は異なる値になり得る。}
+  \ReviewNote{R300}{このままでよい}{数値は変えず、指標の違いを定義に結び付けました。差の原因や順位の解釈は再評価後に見直します。}
+  \end{minipage}
+\end{itemize}
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+14日条件のtestでは、状態Otherになった時間をtest全体の時間で割った割合は、住宅・行動条件ごとの平均で0.205--0.745だった。この値は両モデルの保存集計で一致した。代表状態への割り当てで表現されない時間が、条件によって異なる。
+  \end{minipage}
+\end{itemize}
+
 
 \begin{itemize}
   \item
@@ -2369,7 +2420,7 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
 % RESULT_SLOT: eval9_duration_fragmentation (train_days=14, test_days=7, condition=overall)
 % results/gpt-5.6-sol/9_hestia/duration/evaluation9_duration_summary.csv
 % results/claude-fable-5/9_hestia/duration_54f94fee_6ae9208d/evaluation9_duration_summary.csv
-\begin{table}[!htb]
+\begin{table}[H]
   \caption{評価4：Hestiaの断片化率（14日学習・7日test、全6条件）。各seed内で条件とLLM 3 runを集約し、3 seedの平均を示す。断片化率は平均$\pm$標本標準偏差。}
   \label{tab:hestia-fragmentation}
   \centering
@@ -2403,6 +2454,29 @@ compact/baseでは、fable5のパターンF1は0だったが、活動区間被�
 実宅のtest結果を、表\ref{tab:home-recurrence}に示す。
   \ReviewNote{R310}{まとめる}{次の結果を述べる文に表への参照を付ければ、この案内項目は省けます。表があることより、そこから何が分かるかを先に伝えると読みやすくなります。}
   \end{minipage}
+\end{itemize}
+
+
+\begin{table}[H]
+  \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）。抽出数は各5 run、$n$はFRR・日単位再現率が定義できたrun数。}
+  \label{tab:home-recurrence}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tabular}{lrrrr}
+    \toprule
+    モデル & 抽出数 & $n$ & FRR & 日単位再現率 \\
+    \midrule
+    Sol & $1.000\pm0.707$ & 4 & $0.125\pm0.250$ & $0.050\pm0.100$ \\
+    fable5 & $9.400\pm0.894$ & 5 & $0.389\pm0.089$ & $0.249\pm0.063$ \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+\end{table}
+
+
+\begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 fable5はSolより、抽出数も将来再出現率（FRR）も高かった。
@@ -2420,23 +2494,6 @@ SolのFRRと日単位再現率は、空出力を除く4回のrunから平均し�
   \end{minipage}
 \end{itemize}
 
-\begin{table}[!tb]
-  \caption{評価5：実宅将来再出現（平均$\pm$標本標準偏差）。抽出数は各5 run、$n$はFRR・日単位再現率が定義できたrun数。}
-  \label{tab:home-recurrence}
-  \centering
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{adjustbox}{max width=\linewidth}
-  \begin{tabular}{lrrrr}
-    \toprule
-    モデル & 抽出数 & $n$ & FRR & 日単位再現率 \\
-    \midrule
-    Sol & $1.000\pm0.707$ & 4 & $0.125\pm0.250$ & $0.050\pm0.100$ \\
-    fable5 & $9.400\pm0.894$ & 5 & $0.389\pm0.089$ & $0.249\pm0.063$ \\
-    \bottomrule
-  \end{tabular}
-  \end{adjustbox}
-\end{table}
 
 % 評価6：旧付録の内容を第4章へ統合
 
@@ -2633,9 +2690,13 @@ ADL支持があり、構造上無意味なパターンでも、断片でもな�
   \end{minipage}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
-表\ref{tab:quality}には、この定義で計算し、保存された集計を使う。
+後の結果表には、この定義で計算し、保存された集計を使う。
   \ReviewNote{R471}{説明を足す}{有用・非冗長率の定義と保存結果を引き継いでいます。}
   \end{minipage}
+\end{itemize}
+
+
+\begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
 \RevisionText{有用・非冗長率は出力集合内の条件適合率である。断片化率の手法間比較には、正解活動区間を使うHestiaの採点を用いる（表\ref{tab:hestia-fragmentation}）。}
@@ -2650,24 +2711,10 @@ ADL支持があり、構造上無意味なパターンでも、断片でもな�
 評価6の結果を、表\ref{tab:quality}に示す。
   \ReviewNote{R476}{まとめる}{次の結果文に表参照を付ければ、この案内は省けます。表に何があるかより、その結果が何を意味するかを中心に書いてください。}
   \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-提案手法の有用・非冗長率は、Solが0.731、fable5が0.725で近かった。一方、有用な候補数は、順に平均11.8件、15.8件だった。
-  \ReviewNote{R477}{このままでよい}{有用な候補の割合と、実際の件数を分ける説明は残してください。「率が近い」は、統計的に同等だと確かめた意味ではありません。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-両モデルとも、この割合はFreq、Rule-L、FP-inspired、FP-inspired+filter、Transitionより高かった。ただし、Rule-M/Sの0.800より低かった。
-  \ReviewNote{R478}{このままでよい}{提案法が上回った手法と、下回った手法の両方を示す説明は残してください。Rule-M/Sの方が高かった結果も、削らないことが大切です。}
-  \end{minipage}
-  \item
-  \begin{minipage}[t]{\linewidth}\raggedright
-Transitionの有用な候補数は30件で、提案手法より多かった。割合の高さと、実際の有用件数の多さでは、順位が違う。
-  \ReviewNote{R479}{このままでよい}{割合では近くても、有用な候補の件数では順位が違うという結果は残してください。抽出数の上限や、採点に使えた件数も一緒に見ると理解しやすくなります。}
-  \end{minipage}
 \end{itemize}
 
-\begin{table}[!tb]
+
+\begin{table}[H]
   \caption{評価6：出力候補集合の品質。提案手法は5 runの平均$\pm$標本標準偏差、その他は1回（両モデルで同値）。件数は出力数/評価可能数の平均。}
   \label{tab:quality}
   \centering
@@ -2696,12 +2743,30 @@ Transitionの有用な候補数は30件で、提案手法より多かった。�
 \begin{itemize}
   \item
   \begin{minipage}[t]{\linewidth}\raggedright
+提案手法の有用・非冗長率は、Solが0.731、fable5が0.725で近かった。一方、有用な候補数は、順に平均11.8件、15.8件だった。
+  \ReviewNote{R477}{このままでよい}{有用な候補の割合と、実際の件数を分ける説明は残してください。「率が近い」は、統計的に同等だと確かめた意味ではありません。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+両モデルとも、この割合はFreq、Rule-L、FP-inspired、FP-inspired+filter、Transitionより高かった。ただし、Rule-M/Sの0.800より低かった。
+  \ReviewNote{R478}{このままでよい}{提案法が上回った手法と、下回った手法の両方を示す説明は残してください。Rule-M/Sの方が高かった結果も、削らないことが大切です。}
+  \end{minipage}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
+Transitionの有用な候補数は30件で、提案手法より多かった。割合の高さと、実際の有用件数の多さでは、順位が違う。
+  \ReviewNote{R479}{このままでよい}{割合では近くても、有用な候補の件数では順位が違うという結果は残してください。抽出数の上限や、採点に使えた件数も一緒に見ると理解しやすくなります。}
+  \end{minipage}
+\end{itemize}
+
+
+\begin{itemize}
+  \item
+  \begin{minipage}[t]{\linewidth}\raggedright
 \RevisionText{評価2とは生成期間とラベル付与が異なるため、主要比較のF1差の原因はこの表から特定できない。}
   \ReviewNote{R601}{このままでよい}{評価2とは生成期間とラベル付与が異なるため、F1差の原因をこの表から説明しないようにしています。}
   \end{minipage}
 \end{itemize}
 
-\clearpage
 
 % SOURCE: analysis.tex
 
@@ -3002,7 +3067,6 @@ ArubaでADL集合の対応が改善した点を認めつつ、候補の回収と
 
 結果の解釈に関わる入力・照合の制約は、第\ref{sec:input-limitations}節にまとめる。
 
-\clearpage
 
 % SOURCE: conclu.tex
 
@@ -3226,7 +3290,6 @@ ADL集合の一致度と正解パターンの回収を、別々の評価とし�
   \end{minipage}
 \end{itemize}
 
-\clearpage
 
 % SOURCE: ack.tex
 
@@ -3239,9 +3302,6 @@ ADL集合の一致度と正解パターンの回収を、別々の評価とし�
   \end{minipage}
 \end{itemize}
 
-
-
-\clearpage
 
 \bibliographystyle{sieicej}
 

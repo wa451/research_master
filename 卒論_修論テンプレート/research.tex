@@ -43,7 +43,8 @@ Peña-Cáceresらは、スマートホームにおける自律システムの説
 
 \section{本研究の課題と比較対象の位置付け}
 \RevisionText{表\ref{tab:related-task}に、本章で述べた近接研究との違いを整理する。窓単位の活動分類に対し、本研究の出力単位は、複数の出現を持ち得る状態パターン候補である。}
-\begin{table}[tb]
+
+\begin{table}[H]
 \centering\small\color{revisiongreen}
 \caption{\RevisionText{近接研究と本研究の入力・出力・目的の違い}}
 \label{tab:related-task}
@@ -60,6 +61,7 @@ LLMSEG & センサ記録と活動・文脈の情報 & 動的に分割した窓�
 \bottomrule
 \end{tabularx}
 \end{table}
+
 
 同一LLMによるFull比較とStrict Ablationを主要比較とし、頻度・支持度・遷移確率に基づく抽出は補助的な品質比較に用いる。後者は異なる候補選択基準を比較するための実装であり、上記の推薦器・活動分類器・パターン探索法全般に対する優越性を検証するものではない。
 
