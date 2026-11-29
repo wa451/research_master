@@ -10,10 +10,10 @@ from typing import Any
 
 from smart_home_sim.experiments.artifacts import (
     file_hash,
+    formal_release_sha,
     read_json,
     tree_hashes,
     verify_files,
-    formal_release_sha,
     write_json,
 )
 from smart_home_sim.experiments.metrics import parse_predictions
@@ -60,6 +60,11 @@ def _archive_invalid_llm_output(
     output: Path,
 ) -> Path:
     """Preserve an unscorable response and clear only its affected mode checkpoints."""
+    if formal_release_sha():
+        raise ValueError(
+            "invalid formal LLM output: preserve all response and checkpoint files; "
+            "automatic archival and regeneration are forbidden"
+        )
     payload = read_json(output) if output.is_file() else None
     modes = _invalid_output_modes(payload)
     prediction_dir = artifact_run / "predictions/llm"
@@ -78,8 +83,12 @@ def _archive_invalid_llm_output(
         paths.extend(
             [
                 prediction_dir / f"llm_mode_records_run{index}" / f"state_transition_{mode}.json",
-                prediction_dir / f"llm_mode_records_run{index}" / f"state_transition_{mode}_raw.txt",
-                prediction_dir / f"llm_mode_records_run{index}" / f"state_transition_{mode}_metrics.json",
+                prediction_dir
+                / f"llm_mode_records_run{index}"
+                / f"state_transition_{mode}_raw.txt",
+                prediction_dir
+                / f"llm_mode_records_run{index}"
+                / f"state_transition_{mode}_metrics.json",
             ]
         )
     for path in paths:
@@ -221,7 +230,10 @@ def verify_prepared(run: Path) -> None:
     generated = read_json(run / "generated.json")
     prepared = read_json(run / "prepared.json")
     formal_sha = formal_release_sha()
-    if formal_sha and (generated.get("formal_release_sha256") != formal_sha or prepared.get("formal_release_sha256") != formal_sha):
+    if formal_sha and (
+        generated.get("formal_release_sha256") != formal_sha
+        or prepared.get("formal_release_sha256") != formal_sha
+    ):
         raise ValueError("Hestia prepared inputs belong to a different release")
     verify_files(run, generated["files"])
     expected = prepared["files"]
