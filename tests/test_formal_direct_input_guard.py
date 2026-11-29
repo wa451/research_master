@@ -230,6 +230,22 @@ class FormalDirectInputGuardTests(unittest.TestCase):
                 strict.main()
             build.assert_not_called()
 
+    def test_strict_checkpoint_must_match_durable_response(self):
+        directory = self.root / "strict"
+        directory.mkdir()
+        parsed = directory / "parsed.json"
+        normalized = directory / "normalized.json"
+        parsed.write_text("[]")
+        normalized.write_text("[]")
+        entry = {"parsed_output_path": str(parsed), "normalized_output_path": str(normalized)}
+        contract = {"payload": {"context": {"allowed_state_ids": ["状態1"]}}}
+        with patch("src.behavior_pattern_mining.llm.formal_generation.prepare_call",
+                   return_value={"processed_response": "[]"}):
+            strict._verify_formal_band(directory, 1, "Morning", "prompt", self.config, self.release, contract, entry)
+            normalized.write_text('[{"bad": true}]')
+            with self.assertRaisesRegex(ValueError, "differs from saved response"):
+                strict._verify_formal_band(directory, 1, "Morning", "prompt", self.config, self.release, contract, entry)
+
 
 if __name__ == "__main__":
     unittest.main()

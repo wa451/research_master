@@ -70,6 +70,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--inspect-time-band", choices=list(TIME_MODES), default="Morning")
     parser.add_argument("--n-states", type=int, default=None, help="Validation-only override; must match the manifest.")
     parser.add_argument("--hamming-threshold", type=int, default=None, help="Validation-only override; must match the manifest.")
+    parser.add_argument("--formal-output-dir", type=Path, default=None,
+                        help="Isolated downstream generation root; requires a downstream release.")
+    parser.add_argument("--formal-stage", choices=("prepare", "verify", "run"), default=None)
+    parser.add_argument("--confirm-release", default=None)
     return parser.parse_args()
 
 
@@ -82,9 +86,9 @@ def _validate_overrides(args: argparse.Namespace, condition: Any) -> None:
         raise ValueError("--hamming-threshold conflicts with --best-condition-manifest")
 
 
-def _load_direct_series(condition: Any, state_table: Path) -> dict[str, str]:
+def _load_direct_series(condition: Any, state_table: Path, source_log: Path | None = None) -> dict[str, str]:
     """Build the same network-equivalent mapped series used by the current direct baseline."""
-    source_log = direct_log_extractor.INPUT_LOG_PATH
+    source_log = source_log or direct_log_extractor.INPUT_LOG_PATH
     csv_path, tmpdir, _ = direct_log_extractor.prepare_input_csv(
         source_log,
         sensor_map_path(ROOT_DIR, condition.sensor_representation),
@@ -211,6 +215,32 @@ def _method_contract(method, inputs, prompt_template, state_table_text, provenan
     })
 
 
+def _verify_formal_band(method_dir, run_id, band, prompt, config, release, contract, entry):
+    from src.behavior_pattern_mining.generation_release import digest
+    from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
+    from src.behavior_pattern_mining.llm.formal_generation import prepare_call
+    from src.behavior_pattern_mining.llm.provenance import request_payload
+    group = f"run{run_id}_{band}"
+    if (method_dir / "requests" / f"{group}.pending").exists():
+        raise RuntimeError("formal Strict checkpoint has an unresolved pending request")
+    saved = prepare_call(method_dir, f"{group}_attempt1", release, digest(request_payload(config, prompt)),
+                         contract["payload"]["context"]["allowed_state_ids"])
+    if saved is None:
+        raise ValueError("formal Strict checkpoint lacks a saved response")
+    parsed, audit = parse_pattern_records_with_audit(saved["processed_response"])
+    canonical = [record for item in parsed if (record := normalize_strict_record(item, band)) is not None]
+    if len(canonical) != len(parsed) or audit["rejected_record_count"]:
+        raise ValueError("formal Strict checkpoint response is invalid")
+    parsed_path = Path(entry["parsed_output_path"]).resolve()
+    if not parsed_path.is_relative_to(method_dir.resolve()) or _read_json(parsed_path, None) != parsed:
+        raise ValueError("formal Strict parsed checkpoint differs from saved response")
+    normalized = Path(entry["normalized_output_path"]).resolve()
+    if not normalized.is_relative_to(method_dir.resolve()):
+        raise ValueError("formal Strict checkpoint is outside the method directory")
+    if _read_json(normalized, None) != postprocess_strict_records(canonical):
+        raise ValueError("formal Strict checkpoint differs from saved response")
+
+
 def _generate_method(
     *,
     method: str,
@@ -245,7 +275,15 @@ def _generate_method(
                 confirmed_failure(method_dir, f"run{run_id}_{time_band}_attempt1", formal_release)
             time_band_metadata.append(previous_entry)
             continue
+        if formal_release and previous_entry.get("status") == "success" and not _valid_completed_band(previous_entry):
+            raise ValueError("formal Strict checkpoint is missing or malformed")
         if _valid_completed_band(previous_entry):
+            if formal_release:
+                prompt = build_strict_prompt(
+                    prompt_template, state_table=state_table_text, time_band=time_band,
+                    representation_description=REPRESENTATION_DESCRIPTIONS[method], representation_data=representation_data,
+                )
+                _verify_formal_band(method_dir, run_id, time_band, prompt, llm_config, formal_release, contract, previous_entry)
             time_band_metadata.append(previous_entry)
             continue
 
@@ -340,19 +378,26 @@ def _generate_method(
         "generation_contract_sha256": contract["sha256"],
         "time_bands": time_band_metadata,
     }
-    _write_json(metadata_path, metadata)
     if status == "complete":
         interpretations = [{"model_id": llm_config.model_name, "pipeline": "strict", "method": method, "run": run_id,
                             "time_band": entry["time_band"], "record": record}
                            for entry in time_band_metadata
                            for record in _read_json(Path(entry["parsed_output_path"]), [])]
-        _write_json(method_dir / f"all_interpretations_run{run_id}.json", interpretations)
         normalized_records = [
             record
             for entry in time_band_metadata
             for record in _read_json(Path(entry["normalized_output_path"]), [])
         ]
-        _write_json(method_dir / f"run_{run_id}.json", postprocess_strict_records(normalized_records))
+        merged = postprocess_strict_records(normalized_records)
+        interpretation_path = method_dir / f"all_interpretations_run{run_id}.json"
+        merged_path = method_dir / f"run_{run_id}.json"
+        if formal_release:
+            for path, value in ((interpretation_path, interpretations), (merged_path, merged)):
+                if path.exists() and _read_json(path, None) != value:
+                    raise ValueError("formal Strict run output differs from saved responses")
+        _write_json(interpretation_path, interpretations)
+        _write_json(merged_path, merged)
+    _write_json(metadata_path, metadata)
     if formal_release:
         from src.behavior_pattern_mining.llm.provenance import write_generation_status
         observations = [{"time_band": item["time_band"],
@@ -368,6 +413,18 @@ def main() -> None:
     args = parse_args()
     from src.behavior_pattern_mining.generation_release import active_release
     formal_release = active_release()
+    downstream = formal_release and formal_release["payload"]["protocol"].get("release_scope") == "downstream_generation"
+    if downstream:
+        if args.formal_output_dir is None or args.formal_stage is None:
+            raise ValueError("downstream Strict generation requires an isolated output and stage")
+        if formal_release["payload"]["protocol"]["protocol_id"] not in args.formal_output_dir.resolve().parts:
+            raise ValueError("Strict output must use the downstream release namespace")
+        if args.formal_stage == "run":
+            import os
+            if args.confirm_release != formal_release["sha256"] or os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
+                raise ValueError("Strict generation requires explicit release confirmation and API permission")
+    elif getattr(args, "formal_output_dir", None) is not None or getattr(args, "formal_stage", None) is not None:
+        raise ValueError("formal Strict options require a downstream release")
     if formal_release:
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import selected_14_preparation
         _, prepared = selected_14_preparation(args.best_condition_manifest, formal_release)
@@ -380,11 +437,18 @@ def main() -> None:
         project_root=ROOT_DIR, results_root=current_model_results_root(), output_root=current_model_output_root(),
         dataset=DATASET_NAME, condition=condition,
     )
+    source_log = direct_log_extractor.INPUT_LOG_PATH
+    if downstream:
+        from dataclasses import replace
+        target = args.formal_output_dir.resolve()
+        paths = replace(paths, root=target, proposed_dir=target / "proposed", llm_only_dir=target / "llm_only",
+                        state_table=Path(prepared["state_table"]), network_dir=Path(prepared["state_table"]).parent)
+        source_log = Path(prepared["source"])
     if getattr(args,"input_modes_dir",None) is not None:
         from dataclasses import replace
         paths=replace(paths,network_dir=args.input_modes_dir)
     prompt_path = strict_prompt_path(ROOT_DIR)
-    required = [prompt_path, paths.state_table, direct_log_extractor.INPUT_LOG_PATH]
+    required = [prompt_path, paths.state_table, source_log]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
         raise FileNotFoundError("Strict ablation inputs are missing:\n- " + "\n- ".join(missing))
@@ -395,7 +459,7 @@ def main() -> None:
             raise ValueError("formal Strict model or preprocessing mismatch")
         expected_network_dir = Path(prepared["state_table"]).parent
         if (sha256(paths.state_table) != sha256(prepared["state_table"])
-                or sha256(direct_log_extractor.INPUT_LOG_PATH) != sha256(prepared["source"])
+                or sha256(source_log) != sha256(prepared["source"])
                 or sha256(sensor_map_path(ROOT_DIR, condition.sensor_representation)) != sha256(prepared["sensor_map"])):
             raise ValueError("formal Strict source or state definition mismatch")
         for band in protocol["time_bands"]:
@@ -403,12 +467,12 @@ def main() -> None:
             if sha256(paths.network_dir / name) != sha256(expected_network_dir / name):
                 raise ValueError("formal Strict network differs from the selected input")
     stn_inputs = _stn_inputs(paths.network_dir)
-    direct_inputs = _load_direct_series(condition, paths.state_table)
+    direct_inputs = _load_direct_series(condition, paths.state_table, source_log) if downstream else _load_direct_series(condition, paths.state_table)
     prompt_template = prompt_path.read_text(encoding="utf-8")
     state_table_text = paths.state_table.read_text(encoding="utf-8")
     provenance = _provenance(
         condition=condition, identity=identity, prompt_path=prompt_path,
-        state_table=paths.state_table, source_log=direct_log_extractor.INPUT_LOG_PATH,
+        state_table=paths.state_table, source_log=source_log,
         manifest_path=args.best_condition_manifest,
     )
 
@@ -432,6 +496,40 @@ def main() -> None:
     if llm_config.model_name != identity.model_id:
         raise RuntimeError("active LLM runtime does not match the result namespace model")
     from src.behavior_pattern_mining.llm.provenance import ensure_generation_contract
+    if downstream:
+        from src.behavior_pattern_mining.generation_release import digest
+        from src.behavior_pattern_mining.llm.provenance import request_payload
+        for method, inputs, directory in (("proposed", stn_inputs, paths.proposed_dir),
+                                          ("llm_only", direct_inputs, paths.llm_only_dir)):
+            contract = _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config)
+            prompts = contract["payload"]["requests"]
+            cells = [{"run": run, "time_band": band,
+                      "request_sha256": digest(request_payload(llm_config, prompts[band]))}
+                     for run in formal_release["payload"]["protocol"]["run_ids"]
+                     for band in formal_release["payload"]["protocol"]["time_bands"]]
+            plan = {"release": formal_release["sha256"], "contract": contract["sha256"],
+                    "method": method, "cells": cells}
+            plan_path = directory / "generation_plan.json"
+            outputs = list(directory.glob("run_*.json")) + list((directory / "requests").glob("*"))
+            if plan_path.exists():
+                if _read_json(plan_path, None) != plan:
+                    raise ValueError("formal Strict request plan differs")
+            elif args.formal_stage != "prepare" or outputs:
+                raise ValueError("formal Strict request plan is missing or has unverified outputs")
+            ensure_generation_contract(directory, contract, outputs, read_only=args.formal_stage != "prepare")
+            if not (directory / "generation_contract.json").is_file():
+                raise ValueError("formal Strict generation contract is missing")
+            if args.formal_stage == "prepare" and not plan_path.exists():
+                ensure_model_artifact_directory(
+                    directory, identity, temperature=llm_config.temperature, region=llm_config.region_name,
+                    max_tokens=llm_config.max_tokens,
+                    extra={"comparison_type": COMPARISON_TYPE, "output_schema_version": OUTPUT_SCHEMA_VERSION},
+                )
+                from src.behavior_pattern_mining.evaluation.evaluation7_formal import write_json
+                write_json(plan_path, plan)
+        if args.formal_stage in ("prepare", "verify"):
+            print(json.dumps({"release": formal_release["sha256"], "requests": 40}, ensure_ascii=False))
+            return
     for method, inputs, directory in (("proposed", stn_inputs, paths.proposed_dir), ("llm_only", direct_inputs, paths.llm_only_dir)):
         ensure_generation_contract(directory,
             _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config),
