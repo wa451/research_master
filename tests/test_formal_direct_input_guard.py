@@ -246,6 +246,22 @@ class FormalDirectInputGuardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "differs from saved response"):
                 strict._verify_formal_band(directory, 1, "Morning", "prompt", self.config, self.release, contract, entry)
 
+    def test_strict_recovery_preserves_conflicting_raw_checkpoint(self):
+        directory = self.root / "strict"
+        raw = directory / "raw_api" / "run_1_Morning_attempt_1.txt"
+        raw.parent.mkdir(parents=True)
+        raw.write_text("different")
+        with (patch.object(strict, "_method_contract", return_value={}),
+              patch.object(strict, "build_strict_prompt", return_value="prompt"),
+              patch("src.behavior_pattern_mining.llm.provenance.ensure_generation_contract"),
+              patch("src.behavior_pattern_mining.llm.provenance.recorded_call", return_value=("[]", "mock", {}, 0.0)),
+              patch("src.behavior_pattern_mining.llm.provenance.original_response", return_value="[]")):
+            with self.assertRaisesRegex(ValueError, "raw checkpoint differs"):
+                strict._generate_method(method="proposed", inputs={"Morning": "data"}, prompt_template="prompt",
+                                        state_table_text="table", method_dir=directory, provenance={},
+                                        llm_config=self.config, run_id=1)
+        self.assertEqual(raw.read_text(), "different")
+
 
 if __name__ == "__main__":
     unittest.main()

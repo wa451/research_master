@@ -313,11 +313,17 @@ def _generate_method(
             from src.behavior_pattern_mining.llm.provenance import original_response
             original_text = (original_response(method_dir, f"run{run_id}_{time_band}_attempt{attempt_number}")
                              if active_release(llm_config) else response_text)
-            raw_response_path.write_text(original_text, encoding="utf-8")
+            if formal_release and raw_response_path.exists() and raw_response_path.read_text(encoding="utf-8") != original_text:
+                raise ValueError("formal Strict raw checkpoint differs from saved response")
+            if not formal_release or not raw_response_path.exists():
+                raw_response_path.write_text(original_text, encoding="utf-8")
             from src.behavior_pattern_mining.llm.client import parse_pattern_records_with_audit
             parsed, parsing_audit = parse_pattern_records_with_audit(response_text)
             parsed_path = method_dir / "parsed" / f"run_{run_id}_{time_band}_attempt_{attempt_number}.json"
-            _write_json(parsed_path, parsed)
+            if formal_release and parsed_path.exists() and _read_json(parsed_path, None) != parsed:
+                raise ValueError("formal Strict parsed checkpoint differs from saved response")
+            if not formal_release or not parsed_path.exists():
+                _write_json(parsed_path, parsed)
             canonical = [
                 record for item in parsed
                 if (record := normalize_strict_record(item, time_band)) is not None
@@ -327,7 +333,11 @@ def _generate_method(
                 entry["invalid_prediction"] = True
                 raise RuntimeError("strict schema rejected records; raw response retained, no partial output accepted")
             normalized_path = method_dir / "normalized" / f"run_{run_id}_{time_band}.json"
-            _write_json(normalized_path, postprocess_strict_records(canonical))
+            normalized = postprocess_strict_records(canonical)
+            if formal_release and normalized_path.exists() and _read_json(normalized_path, None) != normalized:
+                raise ValueError("formal Strict normalized checkpoint differs from saved response")
+            if not formal_release or not normalized_path.exists():
+                _write_json(normalized_path, normalized)
             attempt = {
                 "attempt": attempt_number,
                 "status": "success",
