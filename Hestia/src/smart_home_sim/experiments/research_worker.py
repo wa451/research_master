@@ -11,6 +11,7 @@ import argparse
 import csv
 import json
 import os
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,11 @@ def generation_prompt(path: Path) -> str:
     if "単身高齢者宅" in prompt:
         raise ValueError("obsolete resident assumption in research prompt")
     return prompt
+
+
+def publish_state_table(analysis: Path, networks: Path) -> None:
+    """Expose the same state table beside the STNs for the shared extractor."""
+    shutil.copyfile(analysis / "states.txt", networks / "states.txt")
 
 
 def main() -> None:
@@ -94,6 +100,7 @@ def main() -> None:
         networks.mkdir(exist_ok=True)
         visualizer.export_to_json(str(networks / "state_transition_all.json"))
         visualizer.save_state_table(str(analysis / "states.txt"))
+        publish_state_table(analysis, networks)
         visualizer.compute_transition_matrix_by_modes()
         for mode in sorted(visualizer.mode_transition_matrices):
             visualizer.export_mode_to_json(mode, str(networks / f"state_transition_{mode}.json"))

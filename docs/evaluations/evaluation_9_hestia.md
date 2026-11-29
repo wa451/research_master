@@ -4,6 +4,8 @@
 
 > **モデル別保存:** `experiment.json`、生成ログ、truth、prepared state/networkは従来どおり `output/<model>/9_hestia/` に置く。LLM JSON・mode checkpoint・usage・LLM個別採点は `results/<model>/9_hestia/<experiment>/artifacts/`、集計は同experiment直下へ保存する。Hestia CLIにはmodel-specific artifact rootが自動で渡され、別モデルのcomplete markerを参照しない。
 
+新規前処理では `analysis/states.txt` と同一の状態表を `analysis/networks/states.txt` にも保存し、正式生成の共通extractorがSTNと同じ準備済み状態表を参照できるようにする。既存のprepared成果物は書き換えず、新しい準備成果物を作成する。
+
 ## 概要
 
 Hestiaで生成したセンサーログに提案手法（代表状態 → 状態遷移ネットワーク → LLM抽出）を適用し、生成時の正解を用いて系列回収とADLの意味対応を評価する。既存のHestia `experiment` 基盤をmaster-researchのCLIとWebアプリから実行する。評価1〜8の指標・前処理・データは変更しない。
