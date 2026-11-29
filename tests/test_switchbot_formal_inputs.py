@@ -4,11 +4,34 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import FILES, verify
+from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import FILES, reuse_verification, verify
 from src.behavior_pattern_mining.generation_release import sha256
 
 
 class SwitchBotFormalInputTests(unittest.TestCase):
+    def test_verified_inputs_can_be_rebound_to_a_compatible_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root / "old/source/src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py"
+            source.parent.mkdir(parents=True)
+            import src.behavior_pattern_mining.evaluation.switchbot_formal_inputs as module
+            source.write_text(Path(module.__file__).read_text())
+            origin_record = root / "old/record.json"
+            origin_record.write_text(json.dumps({"release": "old", "files": {}}))
+            protocol = {"release_scope": "downstream_generation", "selection_parent_sha256": "parent",
+                        "protocol_id": "downstream", "aruba": {}}
+            origin = {"sha256": "old", "payload": {"protocol": protocol, "files": {"src/a.py": "hash"}}}
+            child = {"sha256": "new", "payload": {"protocol": protocol, "files": {"src/a.py": "hash"}}}
+            target = root / "downstream/verification.json"
+            with (patch("src.behavior_pattern_mining.generation_release.check_release", return_value=origin),
+                  patch.object(module, "verify", return_value={"validated": True})):
+                self.assertEqual(reuse_verification(root, target, child, root / "old/freeze.json", origin_record),
+                                 {"validated": True})
+                self.assertEqual(json.loads(target.read_text())["reused_from_release"], "old")
+                child["payload"]["files"]["src/a.py"] = "changed"
+                with self.assertRaisesRegex(ValueError, "preparation code changed"):
+                    reuse_verification(root, root / "downstream/other.json", child, root / "old/freeze.json", origin_record)
+
     def test_verification_checks_all_prepared_inputs_and_selected_condition(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

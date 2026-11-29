@@ -883,8 +883,7 @@ def main(
         interpretations = [{"model_id": llm_config.model_name, "pipeline": "standard", "method": "proposed", "run": run_idx,
                             "time_band": band, "record": record}
                            for band, records in per_mode_records for record in records]
-        atomic_write_text(effective_output_dir / f"all_interpretations_run{run_idx}.json",
-                          json.dumps(interpretations, ensure_ascii=False, indent=2) + "\n")
+        interpretations_path = effective_output_dir / f"all_interpretations_run{run_idx}.json"
 
         # 5) output へ保存（run別）
         output_path = output_path_for_run(
@@ -895,7 +894,14 @@ def main(
             effective_hamming_threshold,
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(output_path, json.dumps(output_records, ensure_ascii=False, indent=2))
+        if release:
+            for path, expected in ((interpretations_path, interpretations), (output_path, output_records)):
+                if path.exists() and json.loads(path.read_text(encoding="utf-8")) != expected:
+                    raise ValueError("formal merged output differs from saved responses")
+        if not release or not interpretations_path.exists():
+            atomic_write_text(interpretations_path, json.dumps(interpretations, ensure_ascii=False, indent=2) + "\n")
+        if not release or not output_path.exists():
+            atomic_write_text(output_path, json.dumps(output_records, ensure_ascii=False, indent=2))
         if release:
             from src.behavior_pattern_mining.llm.provenance import write_generation_status
             write_generation_status(effective_output_dir, run_idx, llm_config.model_name, "proposed",

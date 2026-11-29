@@ -26,9 +26,11 @@ def render(repo: Path, settings: dict):
             st.error(redact_text(str(exc)))
     workspace = repo / "artifacts/downstream_gpt62_sol"
     runner = repo / "scripts/run_switchbot_generation.py"
+    extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
                       if (path.parent / "source/scripts/run_switchbot_generation.py").is_file()
-                      and sha256(path.parent / "source/scripts/run_switchbot_generation.py") == sha256(runner)),
+                      and sha256(path.parent / "source/scripts/run_switchbot_generation.py") == sha256(runner)
+                      and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(extractor)),
                      key=lambda path: path.stat().st_mtime, reverse=True)
     if not choices:
         return
@@ -45,6 +47,19 @@ def render(repo: Path, settings: dict):
     running = _running(lock)
     command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/run_switchbot_generation.py"),
                "--inputs", str(inputs), "--verification", str(verification), "--results", str(results)]
+    candidates = [path for path in workspace.glob("*/downstream_gpt62_sol_v1/inputs/switchbot_input_verification.json")
+                  if path.parents[2] != release]
+    if candidates and not verification.exists():
+        origin = st.selectbox("再利用するSwitchBot入力検証", candidates,
+                              format_func=lambda path: path.parents[2].name, key="switchbot_reuse_source")
+        if st.button("検証済みSwitchBot入力を再利用", disabled=running, key="switchbot_reuse"):
+            try:
+                st.success(_run_offline(command + ["--stage", "reuse-input", "--origin-release",
+                                                    str(origin.parents[2] / "freeze_manifest.json"),
+                                                    "--origin-verification", str(origin)], repo, release))
+                st.rerun()
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                st.error(redact_text(str(exc)))
     if st.button("SwitchBot入力を再構築して検証", disabled=running, key="switchbot_verify"):
         try:
             _launch(command + ["--stage", "verify-input"], repo, release, lock,

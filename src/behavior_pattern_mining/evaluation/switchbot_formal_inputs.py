@@ -80,3 +80,39 @@ def prepare_verification(input_dir, record_path, release):
                   stream, ensure_ascii=False, indent=2)
         stream.write("\n")
     return verify(input_dir, record_path, release)
+
+
+def reuse_verification(input_dir, record_path, release, origin_release_path, origin_record_path):
+    from src.behavior_pattern_mining.generation_release import check_release
+
+    input_dir, record_path = Path(input_dir).resolve(), Path(record_path).resolve()
+    origin_release_path, origin_record_path = Path(origin_release_path).resolve(), Path(origin_record_path).resolve()
+    origin = check_release(origin_release_path, origin_release_path.parent / "source")
+    protocol, old_protocol = release["payload"]["protocol"], origin["payload"]["protocol"]
+    if (protocol.get("release_scope") != "downstream_generation"
+            or old_protocol.get("release_scope") != "downstream_generation"
+            or protocol.get("selection_parent_sha256") != old_protocol.get("selection_parent_sha256")
+            or protocol.get("aruba") != old_protocol.get("aruba")
+            or protocol["protocol_id"] not in record_path.parts):
+        raise ValueError("SwitchBot source and destination release conditions differ")
+    module_name = "src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py"
+    old_module = (origin_release_path.parent / "source" / module_name).read_text(encoding="utf-8").split("\n\ndef reuse_verification(", 1)[0].rstrip()
+    current_module = Path(__file__).read_text(encoding="utf-8").split("\n\ndef reuse_verification(", 1)[0].rstrip()
+    if old_module != current_module:
+        raise ValueError("SwitchBot verification implementation changed between releases")
+    unrelated = {"src/behavior_pattern_mining/llm/pattern_extractor.py", module_name}
+    old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
+    names = {name for name in old_files.keys() | new_files.keys() if name.startswith("src/") and name not in unrelated}
+    if any(old_files.get(name) != new_files.get(name) for name in names):
+        raise ValueError("SwitchBot preparation code changed between releases")
+    verify(input_dir, origin_record_path, origin)
+    if record_path.exists():
+        return verify(input_dir, record_path, release)
+    record = json.loads(origin_record_path.read_text(encoding="utf-8"))
+    record.update(release=release["sha256"], reused_from_release=origin["sha256"],
+                  reused_verification_sha256=sha256(origin_record_path))
+    record_path.parent.mkdir(parents=True, exist_ok=True)
+    with record_path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+    return verify(input_dir, record_path, release)

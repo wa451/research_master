@@ -61,6 +61,8 @@ uv run python scripts/evaluate_10_switchbot.py \
 
 下流生成releaseでは、親releaseの評価7選定を検証する。保存済みSwitchBot入力を同じsnapshotから再構築し、状態表・STN・状態区間等を照合してから、各ファイルのハッシュを生成契約へ結び付ける。生成専用経路は評価を呼び出さない。
 
+正式生成の再開時は、時間帯別の保存済み応答から構成した統合runと既存の統合出力を照合し、不一致なら停止する。
+
 APIなしでまずtrain側の状態表とSTNを固定する。
 
 ```bash

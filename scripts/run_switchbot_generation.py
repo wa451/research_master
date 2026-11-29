@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.run_aruba_154_generation import verify_plan
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock, runtime_config
-from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import prepare_verification, verify
+from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import prepare_verification, reuse_verification, verify
 from src.behavior_pattern_mining.generation_release import active_release, digest, sha256
 from src.behavior_pattern_mining.llm import pattern_extractor
 from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
@@ -27,7 +27,9 @@ def main():
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--verification", required=True, type=Path)
     parser.add_argument("--results", required=True, type=Path)
-    parser.add_argument("--stage", required=True, choices=("verify-input", "prepare", "dry-run", "run"))
+    parser.add_argument("--stage", required=True, choices=("verify-input", "reuse-input", "prepare", "dry-run", "run"))
+    parser.add_argument("--origin-release", type=Path)
+    parser.add_argument("--origin-verification", type=Path)
     parser.add_argument("--confirm-release")
     parser.add_argument("--lock-fd", type=int)
     args = parser.parse_args()
@@ -53,6 +55,12 @@ def main():
         if args.stage == "verify-input":
             prepare_verification(inputs, verification, release)
             print("SwitchBot inputs verified")
+            return
+        if args.stage == "reuse-input":
+            if args.origin_release is None or args.origin_verification is None:
+                raise ValueError("reuse requires an origin release and verification record")
+            reuse_verification(inputs, verification, release, args.origin_release, args.origin_verification)
+            print("SwitchBot verified inputs reused")
             return
         prepared = verify(inputs, verification, release)
         params, days = prepared["parameters"], prepared["split"]["train_days"]

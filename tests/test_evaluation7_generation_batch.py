@@ -98,6 +98,35 @@ class GenerationGridTests(unittest.TestCase):
                     batch.verify_processed_failure(target, release, config, 2, 0)
                 self.assertEqual(call.call_count, 4)
 
+    def test_formal_merged_output_is_checked_before_reuse(self):
+        bands = ["Morning", "Daytime", "Night", "Midnight"]
+        release = {"sha256": "fixture", "payload": {"protocol": {
+            "protocol_id": "fixture", "time_bands": bands, "run_ids": [1],
+            "completion": {"application_attempt_limit": 2}}}}
+        config = SimpleNamespace(provider="bedrock", model_name="us.openai.gpt-5.6-sol", temperature=None,
+                                 region_name="us-east-2", max_tokens=100)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            inputs = root / "inputs"
+            inputs.mkdir()
+            (inputs / "states.txt").write_text("状態\tA\n状態1\t0\n状態2\t1\n")
+            for band in bands:
+                (inputs / f"state_transition_{band}.json").write_text(
+                    '{"nodes":[{"state_id":"状態1"},{"state_id":"状態2"}],"edges":[]}')
+            target = root / "fixture" / "results"
+            with (patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release),
+                  patch.object(batch.pattern_extractor, "load_dotenv"),
+                  patch.object(batch.pattern_extractor, "resolve_llm_runtime_config", return_value=config),
+                  patch.object(batch.pattern_extractor, "call_llm", return_value=("[]", "mock", {}, 0.1)) as call):
+                batch.pattern_extractor.main(input_modes_dir=inputs, output_dir=target, days=14,
+                                             n_states=2, hamming_threshold=0, dataset_name="fixture")
+                output = target / "llm_sequences_modes_2_0_14days_1.json"
+                output.write_text('[{"bad": true}]')
+                with self.assertRaisesRegex(ValueError, "merged output differs"):
+                    batch.pattern_extractor.main(input_modes_dir=inputs, output_dir=target, days=14,
+                                                 n_states=2, hamming_threshold=0, dataset_name="fixture")
+                self.assertEqual(call.call_count, 4)
+
 
 if __name__ == "__main__":
     unittest.main()
