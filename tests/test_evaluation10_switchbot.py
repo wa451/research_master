@@ -155,6 +155,22 @@ class Evaluation10SwitchBotTests(unittest.TestCase):
             with (results / "evaluation10_pattern_details.csv").open(encoding="utf-8") as handle:
                 self.assertEqual(next(csv.reader(handle)), DETAIL_COLUMNS)
 
+    def test_evaluate_reads_all_five_explicit_formal_run_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "intermediate"
+            self.prepare_snapshot(self.make_snapshot(root), output)
+            runs = []
+            for run in range(1, 6):
+                path = root / f"formal_run_{run}.json"
+                path.write_text("[]", encoding="utf-8")
+                runs.append(path)
+            payload = evaluate(output_dir=output, results_dir=root / "results", method="llm", llm_run_paths=runs)
+            self.assertEqual(payload["pattern_inputs"]["llm"], [str(path) for path in runs])
+            self.assertEqual(payload["summary"][0]["complete_runs"], 5)
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                evaluate(output_dir=output, results_dir=root / "other", method="llm", llm_run_paths=runs[:4])
+
     def test_test_only_changes_do_not_change_training_state_table(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

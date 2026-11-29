@@ -981,7 +981,10 @@ def evaluate(
     method: str,
     llm_patterns: Path | None = None,
     runs: int = FORMAL_RUNS,
+    llm_run_paths: Sequence[Path] | None = None,
 ) -> dict[str, Any]:
+    if llm_run_paths is not None and (llm_patterns is not None or len(llm_run_paths) != runs):
+        raise ValueError("formal LLM run paths must contain exactly one file per run")
     if method not in METHODS:
         raise ValueError(f"unknown method: {method}")
     if runs < 1:
@@ -1013,7 +1016,8 @@ def evaluate(
             else (
                 [llm_patterns]
                 if llm_patterns is not None
-                else [llm_patterns_path(output_dir, preparation, results_dir, run) for run in range(1, runs + 1)]
+                else (list(llm_run_paths) if llm_run_paths is not None else
+                      [llm_patterns_path(output_dir, preparation, results_dir, run) for run in range(1, runs + 1)])
             )
         )
         input_paths[current] = [str(path) for path in paths]

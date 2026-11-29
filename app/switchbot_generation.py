@@ -21,15 +21,20 @@ def render(repo: Path, settings: dict):
         st.info("GPT-6.2 Solを選択してください。")
         return
     workspace = repo / "artifacts/downstream_gpt62_sol"
+    inputs = (repo / settings["output_dir"]).resolve()
+    snapshot = (repo / settings["snapshot"]).resolve()
+    token = hash_bytes((str(snapshot) + "\0" + str(inputs)).encode()).hexdigest()[:16]
     runner = repo / "scripts/run_switchbot_generation.py"
     extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
     parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
                       if (path.parent / "source/scripts/run_switchbot_generation.py").is_file()
+                      and (path.parent / "source/scripts/evaluate_10_formal_generation.py").is_file()
+                      and sha256(path.parent / "source/scripts/evaluate_10_formal_generation.py") == sha256(repo / "scripts/evaluate_10_formal_generation.py")
                       and sha256(path.parent / "source/scripts/run_switchbot_generation.py") == sha256(runner)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(extractor)),
-                     key=lambda path: path.stat().st_mtime, reverse=True)
+                     key=lambda path: ((path / "downstream_gpt62_sol_v1/results" / f"switchbot_{token}" / "patterns/generation_plan.json").is_file(), path.stat().st_mtime), reverse=True)
     if choices:
         st.info("対応するreleaseが見つかりました。選択したreleaseを下で確認します。")
     if st.button("SwitchBot用releaseを準備", key="switchbot_release"):
@@ -40,11 +45,14 @@ def render(repo: Path, settings: dict):
     if not choices:
         return
     release = st.selectbox("SwitchBotの下流release", choices, format_func=lambda path: path.name, key="switchbot_id")
-    inputs = (repo / settings["output_dir"]).resolve()
-    snapshot = (repo / settings["snapshot"]).resolve()
     preparation_file = inputs / "preparation.json"
     if not preparation_file.is_file():
         st.warning("選択したsnapshotの前処理は未作成です。下のステップ1で前処理を準備してください。")
+        st.info("未完了: 前処理 → 入力再検証 → 20要求の契約準備 → dry-run。完了後に正式生成を開始できます。")
+        st.button("SwitchBot入力を再構築して検証", disabled=True, key="switchbot_verify_missing")
+        st.button("SwitchBotの生成契約と20要求を準備", disabled=True, key="switchbot_prepare_missing")
+        st.button("SwitchBotのdry-run", disabled=True, key="switchbot_dry_missing")
+        st.button("SwitchBotの生成のみを開始・再開", disabled=True, key="switchbot_start_missing")
         return
     try:
         preparation = read_json(preparation_file)
@@ -58,7 +66,6 @@ def render(repo: Path, settings: dict):
         return
     st.caption(f"入力  {inputs} · 学習 {split['train_start']} 〜 {split['train_end_exclusive']}")
     # Isolate generation records by both snapshot and prepared-input directory.
-    token = hash_bytes((str(snapshot) + "\0" + str(inputs)).encode()).hexdigest()[:16]
     root = release / "downstream_gpt62_sol_v1"
     verification = root / "inputs" / f"switchbot_{token}_verification.json"
     results = root / "results" / f"switchbot_{token}" / "patterns"
@@ -108,7 +115,7 @@ def render(repo: Path, settings: dict):
         workers = st.number_input("同時並列実行数", min_value=1, max_value=4, value=1, step=1)
         confirmed = st.checkbox("この生成プロセスでの有料API送信を許可する")
         code = st.text_input(f"release IDの末尾8文字  {release.name[-8:]}")
-        submitted = st.form_submit_button("SwitchBotの生成のみを開始・再開", disabled=running or settings["dry_run"])
+        submitted = st.form_submit_button("SwitchBotの生成のみを開始・再開", disabled=running or settings["dry_run"] or not plans)
     if submitted:
         if not confirmed or code.strip() != release.name[-8:] or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
             st.error("有料送信の許可とrelease IDの確認が必要です。")
@@ -122,7 +129,27 @@ def render(repo: Path, settings: dict):
                 st.error(redact_text(str(exc)))
     if plans:
         render_progress(plans, lock, release / "switchbot_generation.log")
-    for name in ("switchbot_verification.log",):
+    eval_lock = results.parent / "evaluation.lock"
+    evaluating = _running(eval_lock)
+    status_file = results / "generation_status.json"
+    try:
+        status = read_json(status_file) if status_file.is_file() else {}
+        completed = status.get("generation_complete") is True and status.get("processing_complete") is True and not status.get("failures")
+    except (OSError, ValueError, TypeError):
+        completed = False
+    st.caption("評価本体は生成完了後、保存済みの5 runと要求記録を再検証してから実行します。")
+    if st.button("生成結果を検証して評価10本体を実行", disabled=not completed or running or evaluating or settings["dry_run"], key="switchbot_evaluate_formal"):
+        evaluate_command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/evaluate_10_formal_generation.py"),
+                            "--inputs", str(inputs), "--verification", str(verification), "--generated", str(results),
+                            "--results", str((repo / settings["results_dir"]).resolve()), "--method", settings["method"]]
+        try:
+            _launch(evaluate_command, repo, release, eval_lock, release / "switchbot_evaluation.log")
+            st.rerun()
+        except (OSError, RuntimeError) as exc:
+            st.error(redact_text(str(exc)))
+    if evaluating:
+        st.info("評価10本体を実行中です。")
+    for name in ("switchbot_verification.log", "switchbot_evaluation.log"):
         log = release / name
         if log.is_file():
             with st.expander(name):

@@ -16,6 +16,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
             (release / 'source/scripts').mkdir(parents=True)
             (release / 'freeze_manifest.json').touch()
             (release / 'source/scripts/run_switchbot_generation.py').touch()
+            (release / 'source/scripts/evaluate_10_formal_generation.py').touch()
             inputs = root / 'inputs'
             inputs.mkdir()
             (inputs / 'preparation.json').write_text(json.dumps({
@@ -41,6 +42,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
             (release / 'source/scripts').mkdir(parents=True)
             (release / 'freeze_manifest.json').touch()
             (release / 'source/scripts/run_switchbot_generation.py').touch()
+            (release / 'source/scripts/evaluate_10_formal_generation.py').touch()
             inputs, snapshot = root / 'new-inputs', root / 'new-snapshot'
             inputs.mkdir()
             (inputs / 'preparation.json').write_text(json.dumps({
@@ -57,7 +59,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
                  patch.object(switchbot_generation, '_running', return_value=False), \
                  patch.object(switchbot_generation, '_launch') as launch:
                 switchbot_generation.render(root, {'model_id': 'us.openai.gpt-6.2-sol',
-                    'output_dir': str(inputs), 'snapshot': str(snapshot), 'dry_run': True})
+                    'output_dir': str(inputs), 'snapshot': str(snapshot), 'dry_run': True, 'results_dir': 'results', 'method': 'llm'})
             command = launch.call_args.args[0]
             self.assertEqual(command[command.index('--inputs') + 1], str(inputs.resolve()))
             result = Path(command[command.index('--results') + 1])
@@ -72,6 +74,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
             (release / 'source/scripts').mkdir(parents=True)
             (release / 'freeze_manifest.json').touch()
             (release / 'source/scripts/run_switchbot_generation.py').touch()
+            (release / 'source/scripts/evaluate_10_formal_generation.py').touch()
             ui = MagicMock()
             ui.button.return_value = False
             ui.selectbox.return_value = release
