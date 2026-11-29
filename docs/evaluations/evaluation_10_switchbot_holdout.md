@@ -59,6 +59,8 @@ uv run python scripts/evaluate_10_switchbot.py \
 
 `BPM_GENERATION_RELEASE` を指定する正式再生成では、同じreleaseの評価7 validationで選定したmanifestと同じディレクトリの完了記録を検証する。評価7の入力・出力のハッシュ、条件とrunの完全性、モデル、run別結果から再計算した選定条件を照合する。旧manifestはprepareを含む全段階で拒否する。完了記録と成果物すべての同時改変には別の信頼できる固定記録が必要である。
 
+下流生成releaseでは、親releaseの評価7選定を検証する。保存済みSwitchBot入力を同じsnapshotから再構築し、状態表・STN・状態区間等を照合してから、各ファイルのハッシュを生成契約へ結び付ける。生成専用経路は評価を呼び出さない。
+
 APIなしでまずtrain側の状態表とSTNを固定する。
 
 ```bash

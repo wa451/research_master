@@ -16,6 +16,7 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 from app.evaluation7_formal import render_formal_generation  # noqa: E402
 from app.aruba_154_generation import render as render_aruba_154_generation  # noqa: E402
 from app.aruba_14_direct_generation import render as render_aruba_14_direct_generation  # noqa: E402
+from app.switchbot_generation import render as render_switchbot_generation  # noqa: E402
 from app.evaluation7_selection import verified_selection  # noqa: E402
 from app.command_builder import (  # noqa: E402
     PROJECT_ROOT,
@@ -2767,6 +2768,8 @@ def main() -> None:
             render_aruba_154_generation(PROJECT_ROOT, common)
         elif common["evaluation"] == "評価6":
             render_aruba_14_direct_generation(PROJECT_ROOT, common)
+        elif common["evaluation"] == "評価10":
+            render_switchbot_generation(PROJECT_ROOT, common)
         render_background_batch_monitor()
         if common["evaluation"] == "APIテスト":
             settings = render_api_smoke_test_settings(common)

@@ -664,6 +664,7 @@ def main(
     dataset_name: str = DATASET_NAME,
     estimate_cost: bool = False,
     expected_model_id: str | None = None,
+    input_preparation: Path | None = None,
 ) -> None:
     effective_days = days if days is not None else DAYS
     if effective_days <= 0:
@@ -752,6 +753,21 @@ def main(
             raise ValueError("formal 154-day preparation condition mismatch")
         contract_context["input_preparation"] = str((input_modes_dir / NAME).resolve())
         contract_context["input_preparation_sha256"] = sha256(input_modes_dir / NAME)
+    if release and dataset_name == "switchbot":
+        from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import verify
+        if input_modes_dir is None or input_preparation is None:
+            raise ValueError("formal SwitchBot generation requires verified preparation")
+        prepared = verify(input_modes_dir.parent, input_preparation, release)
+        if (prepared["parameters"]["n_states"], prepared["parameters"]["hamming_threshold"],
+                prepared["split"]["train_days"]) != (effective_n_states, effective_hamming_threshold, effective_days):
+            raise ValueError("formal SwitchBot generation condition mismatch")
+        if "その他" not in contract_context["allowed_state_ids"] and any(
+            node.get("state_id") == "その他"
+            for path in mode_files for node in json.loads(path.read_text(encoding="utf-8")).get("nodes", [])
+        ):
+            contract_context["allowed_state_ids"].append("その他")
+        contract_context["input_preparation"] = str(input_preparation.resolve())
+        contract_context["input_preparation_sha256"] = sha256(input_preparation)
     contract = generation_contract(
         llm_config, {path.name: build_mode_user_message(path) for path in mode_files}, contract_context,
     )

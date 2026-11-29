@@ -43,10 +43,11 @@ def _run_offline(command, repo, release):
     return result.stdout
 
 
-def _launch(command, repo, release, lock, log, *, send=False):
+def _launch(command, repo, release, lock, log, *, send=False, pass_lock=False):
     with exclusive_lock(lock) as descriptor:
         if send:
             (lock.parent / "stop.request").unlink(missing_ok=True)
+        if send or pass_lock:
             command += ["--lock-fd", str(descriptor)]
         with log.open("a", encoding="utf-8") as stream:
             subprocess.Popen(command, cwd=release / "source", env=_environment(repo, release, send=send),
