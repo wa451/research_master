@@ -14,7 +14,9 @@ class Aruba154PlanTests(unittest.TestCase):
     def test_plan_is_rechecked_and_changed_requests_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             results = Path(temporary) / "downstream_test" / "results"
-            payload = {"formal_protocol_id": "downstream_test", "requests": {"Morning": "prompt"}}
+            payload = {"formal_protocol_id": "downstream_test", "requests": {"Morning": "prompt"},
+                       "runtime": {"provider": "bedrock", "model_name": "us.openai.gpt-6.2-sol",
+                                   "temperature": None, "region_name": "us-east-2", "max_tokens": 8192}}
             contract = {"payload": payload, "sha256": digest(payload)}
             plan = {"release": "release", "contract": contract["sha256"], "cells": [{"run": 1}]}
             verify_plan(results, contract, plan, create=True)

@@ -12,7 +12,7 @@ from app.evaluation7_selection import MANIFEST_PATH, RELEASE_PATH
 from app.utils import redact_text
 from scripts.prepare_downstream_release import prepare
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
-from src.behavior_pattern_mining.generation_release import read_json
+from src.behavior_pattern_mining.generation_release import read_json, sha256
 
 
 def _environment(repo, release, *, send=False):
@@ -66,8 +66,10 @@ def render(repo: Path, settings: dict):
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             st.error(redact_text(str(exc)))
     workspace = repo / "artifacts/downstream_gpt62_sol"
+    current_runner = repo / "scripts/run_aruba_154_generation.py"
     choices = sorted(path.parent for path in workspace.glob("*/freeze_manifest.json")
-                     if (path.parent / "source/scripts/run_aruba_154_generation.py").is_file())
+                     if (path.parent / "source/scripts/run_aruba_154_generation.py").is_file()
+                     and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner))
     if not choices:
         return
     release = st.selectbox("下流生成用release", choices, format_func=lambda path: path.name, key="aruba154_id")

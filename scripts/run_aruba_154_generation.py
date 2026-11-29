@@ -18,6 +18,7 @@ from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_
 from src.behavior_pattern_mining.generation_release import active_release, digest, sha256
 from src.behavior_pattern_mining.llm import pattern_extractor
 from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
+from src.behavior_pattern_mining.llm.result_paths import ensure_model_artifact_directory, model_identity
 from src.behavior_pattern_mining.llm.provenance import (
     ensure_generation_contract, formal_send_gate, generation_contract, request_payload,
 )
@@ -65,6 +66,12 @@ def verify_plan(results, contract, plan, *, create):
     outputs += list((results / "requests").glob("*"))
     ensure_generation_contract(results, contract, outputs, read_only=not create)
     path = results / "generation_plan.json"
+    if create and not path.exists():
+        runtime = contract["payload"]["runtime"]
+        ensure_model_artifact_directory(results, model_identity(runtime["provider"], runtime["model_name"]),
+                                        temperature=runtime["temperature"], region=runtime["region_name"],
+                                        max_tokens=runtime["max_tokens"],
+                                        extra={"artifact_kind": "proposed_method_llm_extraction"})
     if path.exists():
         if json.loads(path.read_text(encoding="utf-8")) != plan:
             raise ValueError("saved request plan differs from the prepared inputs")
