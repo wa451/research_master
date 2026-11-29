@@ -31,7 +31,9 @@ def render(repo: Path, settings: dict):
                       if (path.parent / "source/scripts/run_aruba_14_strict_generation.py").is_file()
                       and sha256(path.parent / "source/scripts/run_aruba_14_strict_generation.py") == sha256(runner)
                       and sha256(path.parent / "source/scripts/run_evaluation6_strict_ablation.py") == sha256(generator)),
-                     key=lambda path: path.stat().st_mtime, reverse=True)
+                     key=lambda path: ((path / "downstream_gpt62_sol_v1/results/aruba_14_strict_15_0/proposed/generation_plan.json").is_file()
+                                       and (path / "downstream_gpt62_sol_v1/results/aruba_14_strict_15_0/llm_only/generation_plan.json").is_file(),
+                                       path.stat().st_mtime), reverse=True)
     if not choices:
         return
     release = st.selectbox("Strictの下流release", choices, format_func=lambda path: path.name, key="strict14_id")
