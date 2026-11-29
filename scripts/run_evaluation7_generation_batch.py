@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import nullcontext
+import fcntl
+import math
+import signal
+from threading import Lock
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +20,12 @@ sys.path.insert(0, str(ROOT))
 from src.behavior_pattern_mining.generation_release import active_release, digest
 from src.behavior_pattern_mining.llm import pattern_extractor
 from src.behavior_pattern_mining.llm.formal_generation import prepare_call
-from src.behavior_pattern_mining.llm.provenance import confirmed_failure, request_payload
+from src.behavior_pattern_mining.llm.provenance import confirmed_failure, formal_send_gate, request_payload
+from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
+    MAX_WORKERS, condition_name, conditions, data_root, exclusive_lock, protocol_of,
+    verify_release, verify_saved, write_json,
+)
+from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, ledger_progress
 
 
 def verify_processed_failure(directory, release, config, k, h):
@@ -74,59 +84,195 @@ def verify_processed_failure(directory, release, config, k, h):
     return failures
 
 
-def run_grid(release, config, inputs, results, status_path=None):
-    protocol = release["payload"]["protocol"]
+class StopBeforeSend(Exception):
+    pass
+
+
+def run_grid(release, config, inputs, results, status_path=None, *, workers=1, cancellation=None, budget_check=None):
+    if not 1 <= workers <= MAX_WORKERS:
+        raise ValueError(f"並列数は1〜{MAX_WORKERS}です。")
+    protocol = protocol_of(release)
     failures = []
-    conditions = []
-    def save_status(processing_complete=False):
-        status = {"release": release["sha256"], "model": config.model_name,
-                  "processing_complete": processing_complete,
-                  "generation_complete": processing_complete and not failures,
-                  "conditions": conditions, "failures": failures}
+    completed = {}
+    active = set()
+    order = list(conditions(protocol))
+    stop_lock = Lock()
+    stop_reason = None
+    fatal = None
+
+    def save_status(state, error=None):
+        processed = state == "processed"
+        status = {"release": release["sha256"], "model": config.model_name, "state": state,
+                  "processing_complete": processed, "generation_complete": processed and not failures,
+                  "workers": workers, "active_conditions": [list(pair) for pair in sorted(active)],
+                  "conditions": [completed[cell] for cell in order if cell in completed],
+                  "failures": sorted(failures, key=lambda row: (row["K"], row["h"], row["run"], row["time_band"]))}
+        if error:
+            status["error"] = str(error)
         if status_path is not None:
             status_path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=status_path.parent, delete=False) as stream:
-                json.dump(status, stream, ensure_ascii=False, indent=2)
-                stream.write("\n")
-                stream.flush()
-                os.fsync(stream.fileno())
-                temporary = Path(stream.name)
-            os.replace(temporary, status_path)
+            write_json(status_path, status)
         return status
+
+    def should_stop(*, check_budget=False):
+        nonlocal stop_reason
+        with stop_lock:
+            if not stop_reason and cancellation and cancellation():
+                stop_reason = "cancelled"
+            if not stop_reason and check_budget and budget_check and budget_check():
+                stop_reason = "budget"
+            return stop_reason
+
+    def before_send():
+        if should_stop(check_budget=True):
+            raise StopBeforeSend()
+
+    def run_condition(k, h):
+        nonlocal stop_reason, fatal
+        token = formal_send_gate.set(before_send)
+        target = results / condition_name(k, h)
+        try:
+            try:
+                pattern_extractor.main(days=14, n_states=k, hamming_threshold=h,
+                    dataset_name="aruba_individual", run_ids=protocol["run_ids"],
+                    input_modes_dir=inputs / target.name, output_dir=target,
+                    expected_model_id=protocol["aruba"]["selection_model"])
+            except pattern_extractor.GenerationIncomplete:
+                return verify_processed_failure(target, release, config, k, h)
+            return []
+        except StopBeforeSend:
+            return None
+        except BaseException as exc:
+            with stop_lock:
+                fatal = exc if fatal is None else fatal
+                stop_reason = "failed"
+            return None
+        finally:
+            formal_send_gate.reset(token)
+
     if status_path is not None and status_path.exists():
         previous = json.loads(status_path.read_text(encoding="utf-8"))
         if (previous.get("release"), previous.get("model")) != (release["sha256"], config.model_name):
             raise ValueError("batch status belongs to a different release or model")
-    save_status()
-    for k in protocol["aruba"]["n_states"]:
-        for h in protocol["aruba"]["hamming_thresholds"]:
-            condition = f"aruba_individual_{k}_{h}_14days"
-            target = results / condition
-            try:
-                pattern_extractor.main(days=14, n_states=k, hamming_threshold=h,
-                    dataset_name="aruba_individual", run_ids=protocol["run_ids"],
-                    input_modes_dir=inputs / condition, output_dir=target,
-                    expected_model_id=protocol["aruba"]["selection_model"])
-            except pattern_extractor.GenerationIncomplete:
-                failures.extend({"K": k, "h": h, **failure}
-                                for failure in verify_processed_failure(target, release, config, k, h))
-            conditions.append({"K": k, "h": h, "generation_complete": not any(
-                item["K"] == k and item["h"] == h for item in failures)})
-            save_status()
-    return save_status(processing_complete=True)
+    save_status("running")
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        try:
+            remaining = iter(order)
+            inflight = {}
+            while True:
+                while len(inflight) < workers and not should_stop():
+                    cell = next(remaining, None)
+                    if cell is None:
+                        break
+                    active.add(cell)
+                    inflight[executor.submit(run_condition, *cell)] = cell
+                save_status("running")
+                if not inflight:
+                    break
+                done, _ = wait(inflight, return_when=FIRST_COMPLETED)
+                for future in done:
+                    k, h = inflight.pop(future)
+                    active.remove((k, h))
+                    errors = future.result()
+                    if errors is not None:
+                        completed[k, h] = {"K": k, "h": h, "generation_complete": not errors}
+                        failures.extend({"K": k, "h": h, **failure} for failure in errors)
+        except BaseException:
+            with stop_lock:
+                stop_reason = "failed"
+            raise
+    if fatal:
+        save_status("failed", fatal)
+        raise fatal
+    if len(completed) == len(order):
+        return save_status("processed")
+    return save_status(stop_reason or "cancelled")
+
+
+def run_web_release(args):
+    directory = args.web_release.resolve()
+    if ROOT != directory / "source":
+        raise ValueError("Web正式バッチは指定releaseの凍結ソースから実行してください。")
+    lock = directory / "run.lock"
+    if args.lock_fd is not None:
+        if not os.path.samestat(os.fstat(args.lock_fd), lock.stat()):
+            raise ValueError("正式実行ロックがreleaseと一致しません。")
+        fcntl.flock(args.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (nullcontext() if args.lock_fd is not None else exclusive_lock(lock)):
+        release, plan = verify_release(directory)
+        protocol = protocol_of(release)
+        if not (directory / "ready.json").is_file():
+            raise ValueError("正式releaseの準備が完了していません。")
+        if args.verify:
+            verify_saved(directory, release, plan)
+            print(f"検証完了: {release['sha256']} / {len(plan['cells'])}要求 / 実APIなし")
+            return 0
+        if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1" or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
+            raise RuntimeError("正式生成の実API送信が許可されていません。")
+        if args.confirm_release != release["sha256"] or os.environ.get("BPM_GENERATION_RELEASE") != str(directory / "freeze_manifest.json"):
+            raise ValueError("正式開始の確認またはrelease固定が一致しません。")
+        if not args.rates:
+            raise ValueError("正式生成の料金設定が必要です。")
+        rates = Rates(*args.rates)
+        if args.budget is not None and (not math.isfinite(args.budget) or args.budget <= 0):
+            raise ValueError("概算停止額は正の有限値で指定してください。")
+        config = runtime_config_from_environment()
+        if config.model_name != protocol["aruba"]["selection_model"]:
+            raise ValueError("実行モデルがreleaseと一致しません。")
+        active_release(config)
+        stop = directory / "stop.request"
+        base = data_root(directory, release)
+        status_path = directory / "batch_status.json"
+        write_json(directory / "rates.json", {"rates": vars(rates), "budget": args.budget})
+        def mark_stop(_signum, _frame):
+            stop.touch()
+        signal.signal(signal.SIGTERM, mark_stop)
+        signal.signal(signal.SIGINT, mark_stop)
+        try:
+            verify_saved(directory, release, plan, repair=True)
+        except Exception as exc:
+            write_json(status_path, {"release": release["sha256"], "model": config.model_name,
+                       "state": "failed", "error": str(exc), "processing_complete": False,
+                       "generation_complete": False})
+            raise
+        budget_check = None
+        if args.budget is not None:
+            def budget_check():
+                return sum(row["usd"] for row in ledger_progress(directory, release, plan, rates, running=True)) >= args.budget
+        status = run_grid(release, config, base / "inputs", base / "results", status_path,
+                          workers=args.workers, cancellation=stop.exists, budget_check=budget_check)
+        print(json.dumps(status, ensure_ascii=False))
+        return 0 if status["generation_complete"] or status["state"] in {"cancelled", "budget"} else 1
+
+
+def runtime_config_from_environment():
+    from src.behavior_pattern_mining.llm.client import resolve_llm_runtime_config
+    from experiment_config import BEDROCK_REGION, BEDROCK_MODEL_ID, BEDROCK_MAX_TOKENS, LLM_TEMPERATURE
+    return resolve_llm_runtime_config(default_provider="bedrock", gemini_model_name="unused",
+        temperature=LLM_TEMPERATURE, bedrock_region=BEDROCK_REGION, bedrock_model_id=BEDROCK_MODEL_ID,
+        bedrock_max_tokens=BEDROCK_MAX_TOKENS, bedrock_estimated_output_tokens=None)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--inputs-root", required=True, type=Path)
-    parser.add_argument("--results-root", required=True, type=Path)
-    parser.add_argument("--batch-status", required=True, type=Path)
+    parser.add_argument("--inputs-root", type=Path)
+    parser.add_argument("--results-root", type=Path)
+    parser.add_argument("--batch-status", type=Path)
+    parser.add_argument("--web-release", type=Path)
+    parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--confirm-release")
+    parser.add_argument("--rates", type=float, nargs=4)
+    parser.add_argument("--budget", type=float)
     args = parser.parse_args()
-    from src.behavior_pattern_mining.llm.client import resolve_llm_runtime_config
-    from experiment_config import BEDROCK_REGION, BEDROCK_MODEL_ID, BEDROCK_MAX_TOKENS, LLM_TEMPERATURE
-    config = resolve_llm_runtime_config(default_provider="bedrock", gemini_model_name="unused",
-        temperature=LLM_TEMPERATURE, bedrock_region=BEDROCK_REGION, bedrock_model_id=BEDROCK_MODEL_ID,
-        bedrock_max_tokens=BEDROCK_MAX_TOKENS, bedrock_estimated_output_tokens=None)
+    if args.web_release is not None:
+        return run_web_release(args)
+    if not all((args.inputs_root, args.results_root, args.batch_status)):
+        parser.error("legacy mode requires --inputs-root, --results-root and --batch-status")
+    if args.verify or args.lock_fd is not None or args.workers != 1 or args.confirm_release or args.rates or args.budget:
+        parser.error("Web controls require --web-release")
+    config = runtime_config_from_environment()
     release = active_release(config)
     if not release or config.model_name != release["payload"]["protocol"]["aruba"]["selection_model"]:
         raise ValueError("the formal release and Sol selection model are required")

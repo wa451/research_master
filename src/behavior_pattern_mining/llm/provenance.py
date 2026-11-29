@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
+formal_send_gate = ContextVar("formal_send_gate", default=None)
 
 
 def digest(value) -> str:
@@ -19,9 +21,9 @@ def digest(value) -> str:
     ).hexdigest()
 
 
-def generation_contract(config, prompts, context=None):
+def generation_contract(config, prompts, context=None, *, source_root=ROOT, release=None):
     from src.behavior_pattern_mining.generation_release import active_release
-    formal_release = active_release(config)
+    formal_release = release if release is not None else active_release(config)
     if formal_release:
         bands = {Path(key).stem.replace("state_transition_", "", 1) for key in prompts}
         expected = set(formal_release["payload"]["protocol"]["time_bands"])
@@ -47,18 +49,18 @@ def generation_contract(config, prompts, context=None):
             "retries": transport.retries,
         }
     sources = []
-    package = ROOT / "src/behavior_pattern_mining"
+    package = source_root / "src/behavior_pattern_mining"
     for folder in ("data", "states", "network", "llm", "visualization"):
         sources.extend((package / folder).glob("*.py"))
     sources.extend(
         [
-            ROOT / "experiment_config.py",
-            ROOT / "configs/default.yaml",
-            ROOT / "scripts/run_evaluation6_strict_ablation.py",
+            source_root / "experiment_config.py",
+            source_root / "configs/default.yaml",
+            source_root / "scripts/run_evaluation6_strict_ablation.py",
         ]
     )
     hashes = {
-        str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+        str(path.relative_to(source_root)): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(sources)
         if path.is_file()
     }
@@ -183,13 +185,13 @@ def update_failure_index(directory, contract):
             os.close(descriptor)
 
 
-def confirmed_failure(directory, name, release):
+def confirmed_failure(directory, name, release, *, read_only=False, allow_durable_pending=False):
     """Continue only after verifying a durable terminal response and its request."""
     from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse, mechanical_format, process_formal_response
     directory = Path(directory)
     group = name.rsplit("_attempt", 1)[0]
     requests = directory / "requests"
-    if (requests / f"{group}.pending").exists():
+    if (requests / f"{group}.pending").exists() and not allow_durable_pending:
         raise RuntimeError("request delivery has not been durably resolved")
     contract = json.loads((directory / "generation_contract.json").read_text())
     if contract.get("sha256") != digest(contract.get("payload")) or contract["payload"].get("formal_release_sha256") != release.get("sha256"):
@@ -236,7 +238,8 @@ def confirmed_failure(directory, name, release):
             raise ValueError("failure reason differs from durable response") from exc
     else:
         raise ValueError("saved failure is actually valid")
-    update_failure_index(directory, contract)
+    if not read_only:
+        update_failure_index(directory, contract)
     return {"status": "failed", "failure_class": row["failure_class"],
             "reason": row["validation_error"], "attempt": row["attempt"]}
 
@@ -364,6 +367,8 @@ def recorded_call(config, prompt, directory, name, call):
                 attempt = len(list(requests.glob(f"{group}_attempt*_response.json"))) + 1
                 attempt_name = f"{group}_attempt{attempt}"
                 target = requests / f"{attempt_name}_response.json"
+                if gate := formal_send_gate.get():
+                    gate()
                 save_request(directory, attempt_name, config, prompt)
                 with (requests / f"{attempt_name}.json").open("rb") as request_file:
                     os.fsync(request_file.fileno())

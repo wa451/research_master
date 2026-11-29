@@ -12,6 +12,7 @@ import streamlit as st
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.evaluation7_formal import render_formal_generation  # noqa: E402
 from app.command_builder import (  # noqa: E402
     PROJECT_ROOT,
     EvaluationStep,
@@ -2762,10 +2763,16 @@ def main() -> None:
         st.markdown("### ステップ")
         if common["evaluation"] == "APIテスト":
             render_llm_response_smoke_test(settings)
+        elif common["evaluation"] == "評価7":
+            render_formal_generation(PROJECT_ROOT, settings)
+            with st.expander("従来の評価7のステップ・評価本体"):
+                render_batch_runner(steps, settings)
+                for step in steps:
+                    render_step(step, settings)
         else:
             render_batch_runner(steps, settings)
-        for step in steps:
-            render_step(step, settings)
+            for step in steps:
+                render_step(step, settings)
 
     with result_tab:
         render_results(default_result_dirs(settings), common["evaluation"])

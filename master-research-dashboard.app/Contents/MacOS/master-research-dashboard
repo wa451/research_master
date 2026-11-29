@@ -63,8 +63,9 @@ fi
 
 export PATH="${uv_command:h}:$PATH"
 launch_log="$(/usr/bin/mktemp -t master-research-dashboard.XXXXXX)"
-/usr/bin/nohup /usr/bin/env STREAMLIT_SERVER_HEADLESS=true \
-  "$uv_command" run streamlit run app/streamlit_app.py >"$launch_log" 2>&1 < /dev/null &
+/usr/bin/nohup /usr/bin/env -u BPM_GENERATION_RELEASE BPM_ALLOW_EXTERNAL_API=0 STREAMLIT_SERVER_HEADLESS=true \
+  "$uv_command" run --offline --no-sync streamlit run app/streamlit_app.py \
+  --server.address 127.0.0.1 --server.port 8501 --browser.gatherUsageStats false >"$launch_log" 2>&1 < /dev/null &
 dashboard_pid=$!
 
 for _ in {1..60}; do

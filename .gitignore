@@ -16,3 +16,6 @@ results/
 results_summary/
 /archived_results/
 iot2026_submission_ja
+
+# Locally frozen evaluation-7 sources, contracts, and paid-run ledgers.
+/artifacts/evaluation7_gpt62_sol/

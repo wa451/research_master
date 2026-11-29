@@ -149,6 +149,12 @@ uv run python scripts/run_llm_extraction.py \
 
 ## Streamlitアプリからの実行
 
+GPT-6.2 Solの正式生成は、既存ダッシュボードの「評価7の正式パターン生成」から行う。
+検証済みの14日入力を引き継ぎ、生成専用バッチで全560要求を処理する。
+生成と保存までの操作、前処理の照合、並列数、オフライン検証、中断・再開は[ダッシュボード手順](../operations/dashboard.md#評価7のステップ)を参照。
+採点・K/h選定は別工程とし、以下は「従来の評価7のステップ・評価本体」に対応する。
+
+
 ```bash
 uv run streamlit run app/streamlit_app.py
 ```

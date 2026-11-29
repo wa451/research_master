@@ -9,6 +9,7 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE_ENV = "BPM_GENERATION_RELEASE"
@@ -31,16 +32,38 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def source_paths(root):
+
+def atomic_write_text(path, content):
+    """Publish a complete checkpoint or status, retaining the prior file on interruption."""
+    path = Path(path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     prefix=f".{path.name}.", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def source_paths(root, *, scope=None):
     """Include executable sources, public settings/prompts and locked dependencies only."""
     root = Path(root)
     found = set()
-    for folder in SOURCE_ROOTS:
+    roots, files = SOURCE_ROOTS, SOURCE_FILES
+    if scope == "evaluation7_generation":
+        roots = tuple(folder for folder in roots if not folder.startswith("Hestia/")) + ("app",)
+        files = tuple(name for name in files if not name.startswith("Hestia/")) + (
+            "master-research-dashboard.app/Contents/MacOS/master-research-dashboard",
+        )
+    for folder in roots:
         for path in (root / folder).rglob("*"):
             if path.is_file() and path.suffix in {".py", ".json", ".yaml", ".yml", ".md"}:
                 if "__pycache__" not in path.parts:
                     found.add(path.relative_to(root).as_posix())
-    for name in SOURCE_FILES:
+    for name in files:
         if (root / name).is_file():
             found.add(name)
     return sorted(found)
@@ -69,7 +92,8 @@ def freeze(root, protocol_path, destination):
         raise FileExistsError(f"release already exists; check it or use a new release: {destination}")
     relative_protocol = protocol_path.relative_to(root).as_posix()
     protocol = read_json(protocol_path)
-    paths = source_paths(root)
+    scope = protocol.get("release_scope")
+    paths = source_paths(root, scope=scope)
     if relative_protocol not in paths:
         raise ValueError("protocol must be a public tracked config or source file")
     tracked = set(git(root, "ls-files").splitlines())
@@ -81,13 +105,10 @@ def freeze(root, protocol_path, destination):
                        *SOURCE_ROOTS, *SOURCE_FILES]).returncode:
         raise ValueError("generation/evaluation code or settings are uncommitted; freeze refused")
     head = git(root, "rev-parse", "HEAD")
-    payload = {"schema_version": 1, "source_commit": head, "protocol_path": relative_protocol,
-               "protocol": protocol, "files": {name: sha256(root / name) for name in paths},
-               "environment": environment()}
-    check = {name: sha256(root / name) for name in source_paths(root)}
-    if check != payload["files"] or git(root, "rev-parse", "HEAD") != head:
+    result = snapshot_manifest(root, relative_protocol, head)
+    check = {name: sha256(root / name) for name in source_paths(root, scope=scope)}
+    if check != result["payload"]["files"] or git(root, "rev-parse", "HEAD") != head:
         raise ValueError("source changed during freeze; retry after work settles")
-    result = {"sha256": digest(payload), "payload": payload}
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2)
@@ -95,12 +116,26 @@ def freeze(root, protocol_path, destination):
     return result
 
 
+def snapshot_manifest(root, relative_protocol, commit):
+    """Record a source tree already materialized from one Git commit."""
+    root = Path(root)
+    protocol = read_json(root / relative_protocol)
+    paths = source_paths(root, scope=protocol.get("release_scope"))
+    if relative_protocol not in paths:
+        raise ValueError("protocol is outside the frozen source")
+    payload = {"schema_version": 1, "source_commit": commit, "protocol_path": relative_protocol,
+               "protocol": protocol, "files": {name: sha256(root / name) for name in paths},
+               "environment": environment()}
+    return {"sha256": digest(payload), "payload": payload}
+
+
 def check_release(path, root=ROOT):
     record = read_json(path)
     payload = record["payload"]
     if record.get("sha256") != digest(payload):
         raise ValueError("release manifest checksum mismatch")
-    current = {name: sha256(Path(root) / name) for name in source_paths(root)}
+    scope = payload["protocol"].get("release_scope")
+    current = {name: sha256(Path(root) / name) for name in source_paths(root, scope=scope)}
     if current != payload["files"]:
         raise ValueError("code/settings/prompts changed after freeze; create a new release")
     if read_json(Path(root) / payload["protocol_path"]) != payload["protocol"]:

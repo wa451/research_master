@@ -10,6 +10,7 @@ LLM APIを用いて、時間帯モード別JSONからパターンを抽出し統
 
 from __future__ import annotations
 
+from src.behavior_pattern_mining.generation_release import atomic_write_text
 from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
 
 import json
@@ -244,10 +245,7 @@ def find_mode_json_files(input_modes_dir: Path) -> List[Path]:
 def write_json(path: Path, payload: Any) -> None:
     """Write JSON with UTF-8 and ensure the parent directory exists."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2))
 
 
 def checkpoint_dir_for_run(output_dir: Path, run_idx: int) -> Path:
@@ -344,7 +342,7 @@ def save_successful_mode_checkpoint(
     """Persist a successful mode result immediately for resume-safe execution."""
     paths = mode_checkpoint_paths(output_dir, run_idx, mode_path)
     write_json(paths["records"], records)
-    paths["raw"].write_text(llm_text, encoding="utf-8")
+    atomic_write_text(paths["raw"], llm_text)
     write_json(
         paths["metrics"],
         {
@@ -399,7 +397,7 @@ def recover_formal_mode_checkpoint(output_dir, run_idx, mode_path, config):
         if any(metric.get(key) != value for key, value in expected.items()):
             raise ValueError("checkpoint metadata differs from the durable provider response")
         if not paths["raw"].exists():
-            paths["raw"].write_text(raw, encoding="utf-8")
+            atomic_write_text(paths["raw"], raw)
     else:
         save_successful_mode_checkpoint(output_dir=output_dir, run_idx=run_idx, mode_path=mode_path,
             records=records, llm_text=raw, backend=backend, usage=usage, duration_sec=duration,
@@ -869,8 +867,8 @@ def main(
         interpretations = [{"model_id": llm_config.model_name, "pipeline": "standard", "method": "proposed", "run": run_idx,
                             "time_band": band, "record": record}
                            for band, records in per_mode_records for record in records]
-        (effective_output_dir / f"all_interpretations_run{run_idx}.json").write_text(
-            json.dumps(interpretations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_write_text(effective_output_dir / f"all_interpretations_run{run_idx}.json",
+                          json.dumps(interpretations, ensure_ascii=False, indent=2) + "\n")
 
         # 5) output へ保存（run別）
         output_path = output_path_for_run(
@@ -881,10 +879,7 @@ def main(
             effective_hamming_threshold,
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(
-            json.dumps(output_records, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        atomic_write_text(output_path, json.dumps(output_records, ensure_ascii=False, indent=2))
         if release:
             from src.behavior_pattern_mining.llm.provenance import write_generation_status
             write_generation_status(effective_output_dir, run_idx, llm_config.model_name, "proposed",
