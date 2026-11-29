@@ -70,6 +70,7 @@ class FormalDirectInputGuardTests(unittest.TestCase):
             request = json.loads((directory / "requests" / f"run1_{band}_attempt1.json").read_text())
             saved = json.loads((directory / "requests" / f"run1_{band}_attempt1_response.json").read_text())
             self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][band])
+            self.assertIn("数字nは状態n", request["payload"]["messages"][0]["content"])
             self.assertEqual(saved["raw_response"], response)
 
     def test_rejects_missing_selection_and_inconsistent_generation_before_input_processing(self):
@@ -105,14 +106,14 @@ class FormalDirectInputGuardTests(unittest.TestCase):
     def test_unknown_state_response_is_retained_with_reason_and_not_resent(self):
         invalid = json.dumps([{"パターン名": "invalid", "ADL系列ラベル": ["Meal"],
                                "解釈の根拠": "test", "遷移のパターン": ["状態1", "状態999"]}], ensure_ascii=False)
-        with patch.object(direct, "call_llm", return_value=(invalid, "mock", {}, 0.0)) as call:
+        with patch.object(direct, "call_llm", side_effect=[(invalid, "mock", {}, 0.0)] + [("[]", "mock", {}, 0.0)] * 3) as call:
             for _ in range(2):
-                with self.assertRaisesRegex(ValueError, "state IDs absent"):
+                with self.assertRaisesRegex(RuntimeError, "processed but some failed"):
                     direct.main(**self.args)
-            self.assertEqual(call.call_count, 1)
+            self.assertEqual(call.call_count, 4)
         responses = list((self.args["output_dir"] / "requests").glob("*_response.json"))
-        self.assertEqual(len(responses), 1)
-        saved = json.loads(responses[0].read_text())
+        self.assertEqual(len(responses), 4)
+        saved = json.loads((self.args["output_dir"] / "requests/run1_Morning_attempt1_response.json").read_text())
         self.assertEqual(saved["raw_response"], invalid)
         self.assertIn("状態999", saved["validation_error"])
         self.assertEqual(saved["failure_class"], "unknown_state_id")
@@ -122,6 +123,23 @@ class FormalDirectInputGuardTests(unittest.TestCase):
         self.assertEqual(saved["generation_identity"]["method"], "llm_only")
         self.assertTrue(saved["generation_identity"]["generation_contract_sha256"])
         self.assertFalse((self.args["output_dir"] / "1.json").exists())
+        failures = json.loads((self.args["output_dir"] / "generation_failures.json").read_text())
+        self.assertEqual(failures["failures"][0]["failure_class"], "unknown_state_id")
+        self.assertEqual(failures["failures"][0]["condition"], {"K": 2, "h": 0, "days": 14})
+        status = json.loads((self.args["output_dir"] / "generation_status.json").read_text())
+        self.assertTrue(status["processing_complete"])
+        self.assertFalse(status["generation_complete"])
+        self.assertEqual(status["failures"][0]["time_band"], "Morning")
+        from src.behavior_pattern_mining.llm.formal_generation import completion_rows
+        with self.assertRaises(FileNotFoundError):
+            completion_rows(self.args["output_dir"], "direct", [1], self.release["payload"]["protocol"]["time_bands"], self.release)
+        response_path = self.args["output_dir"] / "requests/run1_Morning_attempt1_response.json"
+        saved["processed_response"] = "[]"
+        response_path.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+        with patch.object(direct, "call_llm") as call:
+            with self.assertRaisesRegex(ValueError, "saved failure processing differs"):
+                direct.main(**self.args)
+            call.assert_not_called()
 
     def test_unknown_delivery_stops_without_advancing_or_resending(self):
         with patch.object(direct, "call_llm", side_effect=RuntimeError("delivery unknown")) as call:
@@ -131,6 +149,35 @@ class FormalDirectInputGuardTests(unittest.TestCase):
         pending = list((self.args["output_dir"] / "requests").glob("*.pending"))
         self.assertEqual(len(pending), 1)
         self.assertFalse((self.args["output_dir"] / "1.json").exists())
+
+    def test_fable_failure_continues_and_is_listed(self):
+        config = SimpleNamespace(provider="bedrock", model_name="us.anthropic.claude-fable-5",
+                                 temperature=None, region_name="us-east-2", max_tokens=100)
+        with patch.object(direct, "resolve_llm_runtime_config", return_value=config), \
+             patch.object(direct, "call_llm", side_effect=[("invalid", "mock", {}, 0.0)] + [("[]", "mock", {}, 0.0)] * 3) as call:
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "processed but some failed"):
+                    direct.main(**self.args)
+            self.assertEqual(call.call_count, 4)
+        status = json.loads((self.args["output_dir"] / "generation_status.json").read_text())
+        self.assertEqual(status["model"], config.model_name)
+        self.assertTrue(status["processing_complete"])
+        self.assertFalse(status["generation_complete"])
+
+    def test_guardrail_stop_does_not_continue_to_next_request(self):
+        with patch.object(direct, "call_llm", return_value=("[]", "mock", {"stop_reason": "guardrail_intervened"}, 0.0)) as call:
+            with self.assertRaisesRegex(RuntimeError, "not safe to continue"):
+                direct.main(**self.args)
+            self.assertEqual(call.call_count, 1)
+        self.assertFalse((self.args["output_dir"] / "1.json").exists())
+        index = json.loads((self.args["output_dir"] / "generation_failures.json").read_text())
+        self.assertEqual(index["failures"][0]["failure_class"], "provider_stop")
+
+    def test_formal_rejects_input_truncation(self):
+        with patch.object(direct, "MAX_ROWS", 1), patch.object(direct, "call_llm") as call:
+            with self.assertRaisesRegex(ValueError, "forbids truncating"):
+                direct.main(**self.args)
+            call.assert_not_called()
 
     def test_strict_checks_selected_inputs_before_building_prompts(self):
         for band in self.release["payload"]["protocol"]["time_bands"]:

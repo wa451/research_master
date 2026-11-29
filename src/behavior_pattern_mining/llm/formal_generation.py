@@ -67,6 +67,10 @@ def validate_response(text, expected_band=None, stop_reason=None, allowed_state_
                 raise ValueError("unexpected output schema")
             if set(item) == strict_keys and expected_band is not None and item["time_band"] != expected_band:
                 raise ValueError("Strict response time band differs from the request")
+            if set(item) == strict_keys:
+                from src.behavior_pattern_mining.evaluation.strict_ablation import normalize_strict_record
+                if normalize_strict_record(item, item["time_band"]) is None:
+                    raise ValueError("invalid Strict prediction")
             sequence = item.get("state_sequence", item.get("遷移のパターン"))
             labels = item.get("adl_sequence", item.get("ADL系列ラベル"))
             if (not isinstance(sequence, list) or not 2 <= len(sequence) <= 4

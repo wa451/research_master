@@ -137,7 +137,7 @@ class GenerationProvenanceTests(unittest.TestCase):
         from src.behavior_pattern_mining.llm import pattern_extractor as extractor
         bands = ("Morning", "Daytime", "Night", "Midnight")
         release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
-                   "time_bands": list(bands), "completion": {"application_attempt_limit": 2}}}}
+                   "time_bands": list(bands), "run_ids": [1], "completion": {"application_attempt_limit": 2}}}}
         config = SimpleNamespace(provider="bedrock", model_name="us.openai.gpt-5.6-sol",
                                  region_name="us-east-2", max_tokens=100, temperature=None)
         with tempfile.TemporaryDirectory() as directory:
@@ -163,6 +163,36 @@ class GenerationProvenanceTests(unittest.TestCase):
                 self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][name])
                 raw = out / "llm_mode_records_run1" / f"state_transition_{band}_raw.txt"
                 self.assertEqual(raw.read_text(), "```json\n[]\n```")
+
+    def test_formal_proposed_failure_continues_and_remains_incomplete_for_both_models(self):
+        from src.behavior_pattern_mining.llm import pattern_extractor as extractor
+        bands = ("Morning", "Daytime", "Night", "Midnight")
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
+                   "time_bands": list(bands), "run_ids": [1], "completion": {"application_attempt_limit": 2}}}}
+        for model in ("us.openai.gpt-5.6-sol", "us.anthropic.claude-fable-5"):
+            with self.subTest(model=model), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); inputs = root / "inputs"; inputs.mkdir()
+                (inputs / "states.txt").write_text("状態\tA\n状態1\t0\n状態2\t1\n")
+                for band in bands:
+                    (inputs / f"state_transition_{band}.json").write_text('{"nodes":[{"state_id":"状態1"},{"state_id":"状態2"}],"edges":[]}')
+                output = root / "fixture" / "proposed"
+                config = SimpleNamespace(provider="bedrock", model_name=model, region_name="us-east-2", max_tokens=100, temperature=None)
+                with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                     patch.object(extractor, "load_dotenv"), patch.object(extractor, "resolve_llm_runtime_config", return_value=config), \
+                     patch.object(extractor, "call_llm", side_effect=[("broken", "mock", {}, 0.1)] + [("[]", "mock", {}, 0.1)] * 3) as call:
+                    args = dict(input_modes_dir=inputs, output_dir=output, days=14, n_states=2, hamming_threshold=0, dataset_name="fixture")
+                    for _ in range(2):
+                        with self.assertRaisesRegex(RuntimeError, "processed but some failed"):
+                            extractor.main(**args)
+                    self.assertEqual(call.call_count, 4)
+                status = json.loads((output / "generation_status.json").read_text())
+                self.assertTrue(status["processing_complete"])
+                self.assertFalse(status["generation_complete"])
+                self.assertEqual(status["failures"][0]["time_band"], "Morning")
+                self.assertFalse((output / "llm_sequences_modes_2_0_14days_1.json").exists())
+                from src.behavior_pattern_mining.llm.formal_generation import completion_rows
+                with self.assertRaises(FileNotFoundError):
+                    completion_rows(output, "proposed", [1], list(bands), release)
 
     def test_estimate_does_not_write_and_tampered_contract_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -259,14 +289,19 @@ class GenerationProvenanceTests(unittest.TestCase):
     def test_formal_strict_generation_uses_contract_prompts_for_both_methods(self):
         bands = ("Morning", "Daytime", "Night", "Midnight")
         release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
-                   "time_bands": list(bands), "completion": {"application_attempt_limit": 2}}}}
+                   "time_bands": list(bands), "run_ids": [1], "completion": {"application_attempt_limit": 2}}}}
         with tempfile.TemporaryDirectory() as directory:
             for method in ("proposed", "llm_only"):
+                from src.behavior_pattern_mining.llm.direct_log_extractor import compact_segmented_lines
+                inputs = {band: ("\n".join(compact_segmented_lines(
+                    [f"--- 連続区間開始 2020-01-01 {band} 2020-01-01 06:00:00 ---",
+                     "2020-01-01 06:00:00\t状態1\t継続状態（carry-in）"], band))
+                    if method == "llm_only" else "network") for band in bands}
                 output = Path(directory) / "fixture" / method
                 with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
                      patch.object(strict, "call_llm", return_value=("```json\n[]\n```", "mock", {}, 0.1)) as call:
-                    strict._generate_method(method=method, inputs={band: "input" for band in bands},
-                        prompt_template="{STATE_TABLE} {TIME_BAND} {REPRESENTATION_DATA}",
+                    strict._generate_method(method=method, inputs=inputs,
+                        prompt_template="{STATE_TABLE} {TIME_BAND} {REPRESENTATION_DESCRIPTION} {REPRESENTATION_DATA}",
                         state_table_text="状態\tA\n状態1\t0\n状態2\t1", method_dir=output,
                         provenance={}, llm_config=self.config, run_id=1)
                 self.assertEqual(call.call_count, 4)
@@ -274,13 +309,16 @@ class GenerationProvenanceTests(unittest.TestCase):
                 for band in bands:
                     request = json.loads((output / "requests" / f"run1_{band}_attempt1.json").read_text())
                     self.assertEqual(request["payload"]["messages"][0]["content"], contract["payload"]["requests"][band])
+                    if method == "llm_only":
+                        self.assertIn("06:00:00,1,C", request["payload"]["messages"][0]["content"])
+                        self.assertIn("数字nは状態n", request["payload"]["messages"][0]["content"])
                     self.assertEqual((output / "raw_api" / f"run_1_{band}_attempt_1.txt").read_text(), "```json\n[]\n```")
                 self.assertEqual(json.loads((output / "run_1.json").read_text()), [])
 
     def test_formal_strict_unknown_delivery_stops_before_next_band(self):
         bands = ("Morning", "Daytime", "Night", "Midnight")
         release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
-                   "time_bands": list(bands), "completion": {"application_attempt_limit": 2}}}}
+                   "time_bands": list(bands), "run_ids": [1], "completion": {"application_attempt_limit": 2}}}}
         with tempfile.TemporaryDirectory() as directory, \
              patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
              patch.object(strict, "call_llm", side_effect=RuntimeError("unknown delivery")) as call:
@@ -293,6 +331,35 @@ class GenerationProvenanceTests(unittest.TestCase):
             self.assertEqual(call.call_count, 1)
             self.assertTrue((output / "requests/run1_Morning.pending").exists())
             self.assertFalse((output / "run_1.json").exists())
+
+    def test_formal_strict_failure_continues_for_both_methods_and_models(self):
+        bands = ("Morning", "Daytime", "Night", "Midnight")
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture", "time_bands": list(bands),
+                    "run_ids": [1], "completion": {"application_attempt_limit": 2}}}}
+        for model in ("us.openai.gpt-5.6-sol", "us.anthropic.claude-fable-5"):
+            for method in ("proposed", "llm_only"):
+                with self.subTest(model=model, method=method), tempfile.TemporaryDirectory() as directory:
+                    config = SimpleNamespace(provider="bedrock", model_name=model, region_name="us-east-2", max_tokens=100, temperature=None)
+                    output = Path(directory) / "fixture" / method
+                    with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                         patch.object(strict, "call_llm", side_effect=[("broken", "mock", {}, 0.1)] + [("[]", "mock", {}, 0.1)] * 3) as call:
+                        args = dict(method=method, inputs={band: "input" for band in bands},
+                            prompt_template="{STATE_TABLE} {TIME_BAND} {REPRESENTATION_DATA}",
+                            state_table_text="状態\tA\n状態1\t0\n状態2\t1", method_dir=output,
+                            provenance={"n_states": 2, "hamming_threshold": 0, "generation_days": 14}, llm_config=config, run_id=1)
+                        strict._generate_method(**args)
+                        strict._generate_method(**args)
+                        self.assertEqual(call.call_count, 4)
+                    status = json.loads((output / "generation_status.json").read_text())
+                    self.assertTrue(status["processing_complete"])
+                    self.assertFalse(status["generation_complete"])
+                    self.assertEqual(status["failures"][0]["time_band"], "Morning")
+                    index = json.loads((output / "generation_failures.json").read_text())
+                    self.assertEqual(index["failures"][0]["condition"], {"K": 2, "h": 0, "days": 14})
+                    self.assertFalse((output / "run_1.json").exists())
+                    from src.behavior_pattern_mining.llm.formal_generation import completion_rows
+                    with self.assertRaises(ValueError):
+                        completion_rows(output, "strict", [1], list(bands), release)
 
     def test_strict_does_not_accept_silently_filtered_partial_response(self):
         records, audit = parse_pattern_records_with_audit(

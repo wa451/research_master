@@ -6,7 +6,7 @@
 
 LLM-onlyの既定は `--llm-only-time-mode split` であり、各runで4時間帯へ分割して最大4回のLLM呼出しを行う。`--llm-only-time-mode legacy` を明示すると、IoT2026時点の「14日全体を1回で入力する」方式を再現できる。この選択肢は、評価期間を決める `--split-mode` とは独立している。
 
-2026-11-28以降のsplit入力は日・時間帯・観測gapごとに連続区間を明示し、境界の既知の継続状態をcarry-inとして示す。Full提案法・Strictでは、互換用の統合出力に加え、異なる解釈や完全重複も保存する `all_interpretations_run<N>.json` を作る。[入力と保存の詳細](../research/generation_input_revision_2026-11-28.md)。
+2026-11-28以降のsplit入力は日・時間帯・観測gapごとに連続区間を明示し、境界の既知の継続状態をcarry-inとして示す。Full・StrictのLLM-onlyは可逆な日時・状態IDの短縮表記を共通使用する。Full提案法・Strictでは、互換用の統合出力に加え、異なる解釈や完全重複も保存する `all_interpretations_run<N>.json` を作る。[入力と保存の詳細](../research/generation_input_revision_2026-11-28.md)。
 
 ## 評価の要約
 

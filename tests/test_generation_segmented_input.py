@@ -3,7 +3,7 @@ from datetime import datetime
 from types import SimpleNamespace
 import unittest
 
-from src.behavior_pattern_mining.llm.direct_log_extractor import segmented_time_period_lines
+from src.behavior_pattern_mining.llm.direct_log_extractor import segmented_time_period_lines, compact_segmented_lines, expand_compact_lines
 from src.behavior_pattern_mining.network.transitions import StateInterval
 from src.behavior_pattern_mining.network.transitions import compute_interval_statistics
 from experiment_config import TIME_MODES
@@ -46,6 +46,11 @@ class SegmentedInputTests(unittest.TestCase):
         stn = compute_interval_statistics(intervals, ["状態1", "状態2", "その他"], TIME_MODES["Morning"])
         expected = {(source, target) for source, targets in stn.probabilities.items() for target in targets}
         self.assertEqual(edges, expected)
+        compact = compact_segmented_lines(morning, "Morning")
+        self.assertEqual(expand_compact_lines(compact, "Morning"), morning)
+        self.assertIn("06:00:00,1,C", compact)
+        self.assertIn("06:01:00,2,S", compact)
+        self.assertIn("06:03:00,O,S", compact)
 
     def test_midnight_band_is_not_split_at_hour_boundary(self):
         intervals = [StateInterval(dt("2020-01-01 00:30:00"), dt("2020-01-01 03:00:00"), "状態1"),
@@ -53,6 +58,7 @@ class SegmentedInputTests(unittest.TestCase):
         rows = segmented_time_period_lines(SimpleNamespace(_state_intervals=lambda labels: intervals), [])["Midnight"]
         self.assertEqual(sum("連続区間開始" in row for row in rows), 1)
         self.assertEqual(sum("\t状態" in row for row in rows), 2)
+        self.assertEqual(expand_compact_lines(compact_segmented_lines(rows, "Midnight"), "Midnight"), rows)
 
     def test_examples_only_use_supplied_state_ids(self):
         text = fill_state_examples("{OUTPUT_EXAMPLE}", ["状態5", "状態8"])

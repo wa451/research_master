@@ -147,6 +147,138 @@ def original_response(directory, name):
     return responses[0]
 
 
+CONTINUABLE_FAILURES = {"invalid_json", "invalid_schema", "unknown_state_id", "output_limit", "no_text"}
+
+
+def update_failure_index(directory, contract):
+    """Maintain an auditable list, including provider stops that halt the run."""
+    directory = Path(directory)
+    context = contract["payload"].get("context", {})
+    provenance = context.get("provenance", {})
+    condition = {"K": context.get("K", provenance.get("n_states")),
+                 "h": context.get("h", provenance.get("hamming_threshold")),
+                 "days": context.get("days", provenance.get("generation_days"))}
+    requests = directory / "requests"
+    with (requests / ".failure-index.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        failures = []
+        for response in sorted(requests.glob("*_response.json")):
+            row = json.loads(response.read_text(encoding="utf-8"))
+            if row.get("failure_class"):
+                identity = row.get("generation_identity") or {}
+                if identity.get("generation_contract_sha256") != contract.get("sha256"):
+                    raise ValueError("failure record does not match contract")
+                failures.append({**identity, "condition": condition, "attempt": row.get("attempt"),
+                                 "failure_class": row["failure_class"], "reason": row.get("validation_error"),
+                                 "response": str(response)})
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as stream:
+            json.dump({"generation_contract_sha256": contract["sha256"], "failures": failures}, stream, ensure_ascii=False, indent=2)
+            stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
+            temporary = Path(stream.name)
+        os.replace(temporary, directory / "generation_failures.json")
+        descriptor = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+
+def confirmed_failure(directory, name, release):
+    """Continue only after verifying a durable terminal response and its request."""
+    from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse, mechanical_format, process_formal_response
+    directory = Path(directory)
+    group = name.rsplit("_attempt", 1)[0]
+    requests = directory / "requests"
+    if (requests / f"{group}.pending").exists():
+        raise RuntimeError("request delivery has not been durably resolved")
+    contract = json.loads((directory / "generation_contract.json").read_text())
+    if contract.get("sha256") != digest(contract.get("payload")) or contract["payload"].get("formal_release_sha256") != release.get("sha256"):
+        raise ValueError("formal contract mismatch")
+    responses = list(requests.glob(f"{group}_attempt*_response.json"))
+    if not responses or len(responses) > release["payload"]["protocol"]["completion"]["application_attempt_limit"]:
+        raise ValueError("invalid response attempt count")
+    terminal = []
+    indices = []
+    request_hash = None
+    for response in responses:
+        row = json.loads(response.read_text())
+        request = json.loads(response.with_name(response.name.replace("_response.json", ".json")).read_text())
+        if request.get("sha256") != digest(request.get("payload")) or row.get("formal_release_sha256") != release.get("sha256"):
+            raise ValueError("request or response integrity mismatch")
+        suffix = response.name.removeprefix(group + "_attempt").removesuffix("_response.json")
+        if not suffix.isdecimal() or int(suffix) != row.get("attempt"):
+            raise ValueError("response attempt identity mismatch")
+        indices.append(int(suffix))
+        if request_hash is not None and request_hash != request["sha256"]:
+            raise ValueError("attempt requests differ")
+        request_hash = request["sha256"]
+        if row.get("status") == "response_received":
+            terminal.append(row)
+        elif not row.get("retryable") or row.get("status") not in {"service_error", "pre_send_failure"}:
+            raise RuntimeError("unresolved attempt cannot be continued")
+    if len(terminal) != 1:
+        raise ValueError("expected exactly one received terminal response")
+    if sorted(indices) != list(range(1, len(indices) + 1)):
+        raise ValueError("response attempts are not consecutive")
+    row = terminal[0]
+    if row.get("failure_class") not in CONTINUABLE_FAILURES or row.get("format_processing", {}).get("status") != "rejected":
+        raise RuntimeError("provider stop or failure is not safe to continue")
+    processed, operations = mechanical_format(row["raw_response"])
+    if (row.get("processed_response") != processed or
+            row.get("format_processing", {}).get("operations") != operations):
+        raise ValueError("saved failure processing differs from raw response")
+    try:
+        process_formal_response(row["raw_response"], group.rsplit("_", 1)[-1],
+            (row.get("usage") or {}).get("stop_reason"), contract["payload"]["context"]["allowed_state_ids"],
+            require_stop_reason=row.get("backend") == "aws-bedrock-converse")
+    except InvalidGenerationResponse as exc:
+        if str(exc) != row.get("validation_error"):
+            raise ValueError("failure reason differs from durable response") from exc
+    else:
+        raise ValueError("saved failure is actually valid")
+    update_failure_index(directory, contract)
+    return {"status": "failed", "failure_class": row["failure_class"],
+            "reason": row["validation_error"], "attempt": row["attempt"]}
+
+
+def write_generation_status(directory, run, model, method, condition, observations, runs, bands):
+    """List processed cells without treating failed runs as formal completion."""
+    directory = Path(directory)
+    if {row["time_band"] for row in observations} != set(bands) or len(observations) != len(bands):
+        raise ValueError("generation status has missing or duplicate time bands")
+    status = {"model": model, "method": method, "condition": condition, "run": run,
+              "processing_complete": True, "generation_complete": all(row["status"] == "success" for row in observations),
+              "time_bands": observations}
+    path = directory / f"generation_run_status_{run}.json"
+    def atomic_write(target, value):
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as stream:
+            json.dump(value, stream, ensure_ascii=False, indent=2)
+            stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
+            temporary = Path(stream.name)
+        os.replace(temporary, target)
+    with (directory / ".generation-status.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        atomic_write(path, status)
+        entries = []
+        for run_id in runs:
+            item = directory / f"generation_run_status_{run_id}.json"
+            if item.exists():
+                record = json.loads(item.read_text(encoding="utf-8"))
+                if (record.get("model"), record.get("method"), record.get("condition"), record.get("run")) != (model, method, condition, run_id):
+                    raise ValueError("generation status identity mismatch")
+                entries.append(record)
+        summary = {"model": model, "method": method, "condition": condition, "expected_runs": list(runs),
+                   "processing_complete": len(entries) == len(runs),
+                   "generation_complete": len(entries) == len(runs) and all(item["generation_complete"] for item in entries),
+                   "failures": [{"run": item["run"], **row} for item in entries for row in item["time_bands"] if row["status"] != "success"]}
+        atomic_write(directory / "generation_status.json", summary)
+        descriptor = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+
 def recorded_call(config, prompt, directory, name, call):
     """Preserve returned usage/raw response per application attempt, including failures."""
     from src.behavior_pattern_mining.generation_release import active_release
@@ -208,9 +340,21 @@ def recorded_call(config, prompt, directory, name, call):
                 if request.get("sha256") != request_sha or digest(request.get("payload")) != request_sha:
                     raise ValueError("pending request does not match the frozen request")
                 if saved.get("status") == "response_received":
-                    process_formal_response(saved["raw_response"], group.rsplit("_", 1)[-1],
-                        (saved.get("usage") or {}).get("stop_reason"), allowed_state_ids,
-                        require_stop_reason=saved.get("backend") == "aws-bedrock-converse")
+                    from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+                    try:
+                        process_formal_response(saved["raw_response"], group.rsplit("_", 1)[-1],
+                            (saved.get("usage") or {}).get("stop_reason"), allowed_state_ids,
+                            require_stop_reason=saved.get("backend") == "aws-bedrock-converse")
+                    except InvalidGenerationResponse as exc:
+                        if (saved.get("formal_release_sha256") != formal_release.get("sha256") or
+                                saved.get("validation_error") != str(exc) or
+                                saved.get("format_processing", {}).get("status") != "rejected"):
+                            raise ValueError("pending failure record is inconsistent") from exc
+                        pending.unlink()
+                        sync_directory()
+                        if contract is not None:
+                            update_failure_index(directory, contract)
+                        raise
                 pending.unlink()
                 sync_directory()
             while True:
@@ -292,6 +436,8 @@ def recorded_call(config, prompt, directory, name, call):
                 pending.unlink()
                 sync_directory()
                 if validation_error is not None:
+                    if contract is not None:
+                        update_failure_index(directory, contract)
                     raise validation_error
                 return processed, backend, usage, duration
     save_request(directory, name, config, prompt)

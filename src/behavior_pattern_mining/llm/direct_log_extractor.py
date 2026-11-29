@@ -144,7 +144,8 @@ def write_direct_metrics_by_run_and_period(
         writer = csv.DictWriter(f, fieldnames=DIRECT_METRICS_FIELDNAMES)
         writer.writeheader()
         for run, time_period in sorted(rows_by_key):
-            writer.writerow(rows_by_key[(run, time_period)])
+            row = rows_by_key[(run, time_period)]
+            writer.writerow({field: row.get(field) for field in DIRECT_METRICS_FIELDNAMES})
 
 PROMPT_TEMPLATE = """
 あなたはスマートホームのデータサイエンティストであり、人間の行動分析のエキスパートです。
@@ -569,6 +570,60 @@ def state_lines_for_time_period(items: list[tuple[Any, str]]) -> list[str]:
     return [item if isinstance(item, str) else f"{item[0]}\t{item[1]}" for item in items]
 
 
+COMPACT_SERIES_LEGEND = (
+    "日付,開始時刻の行が連続区間の開始です。以降の各行は時刻,状態番号,種別です。"
+    "数字nは状態n、Oはその他、Cは境界前からの継続状態（carry-in）、Sは状態を示します。"
+    "Cはその時刻の新たなセンサイベントを意味しません。区間をまたいで連結しないでください。"
+)
+
+
+def compact_segmented_lines(lines, band):
+    """Encode segment headers and state rows without losing their contents."""
+    compact = []
+    date = None
+    for line in lines:
+        if line.startswith("--- 連続区間開始 "):
+            fields = line.split()
+            if len(fields) != 7 or fields[3] != band or fields[2] != fields[4]:
+                raise ValueError("invalid segment header")
+            date, clock = fields[2], fields[5]
+            compact.append(f"{date},{clock}")
+            continue
+        stamp, state, kind = line.split("\t")
+        if date is None or not stamp.startswith(date + " "):
+            raise ValueError("state outside a dated segment")
+        code = "O" if state == "その他" else state.removeprefix("状態")
+        if code != "O" and (not state.startswith("状態") or not code.isdecimal()):
+            raise ValueError("state ID cannot be encoded losslessly")
+        if kind not in ("継続状態（carry-in）", "状態"):
+            raise ValueError("unknown state origin")
+        compact.append(f"{stamp[11:]},{code},{'C' if kind == '継続状態（carry-in）' else 'S'}")
+    if expand_compact_lines(compact, band) != lines:
+        raise ValueError("compact state series is not reversible")
+    return compact
+
+
+def expand_compact_lines(lines, band):
+    """Recover the original dated segment markers and state lines."""
+    expanded = []
+    date = None
+    for line in lines:
+        fields = line.split(",")
+        if len(fields) == 2:
+            date, clock = fields
+            expanded.append(f"--- 連続区間開始 {date} {band} {date} {clock} ---")
+        elif len(fields) == 3 and date is not None:
+            clock, code, kind = fields
+            if kind not in ("C", "S") or (code != "O" and not code.isdecimal()):
+                raise ValueError("invalid compact state row")
+            state = "その他" if code == "O" else "状態" + code
+            label = "継続状態（carry-in）" if kind == "C" else "状態"
+            expanded.append(f"{date} {clock}\t{state}\t{label}")
+        else:
+            raise ValueError("invalid compact series")
+    return expanded
+
+
 def segmented_time_period_lines(visualizer, state_labels):
     """Use the STN's observed intervals and split at date, band, and gaps."""
     from dataclasses import dataclass
@@ -822,7 +877,10 @@ def main(
         from src.behavior_pattern_mining.llm.prompt_states import fill_state_examples
 
         if llm_only_time_mode == "split":
-            period_items = segmented_time_period_lines(visualizer, state_labels_list)
+            if formal_release and MAX_ROWS:
+                raise ValueError("formal generation forbids truncating input rows")
+            segmented = segmented_time_period_lines(visualizer, state_labels_list)
+            period_items = {band: compact_segmented_lines(items, band) for band, items in segmented.items()}
             prompts = {}
             for time_period, items in period_items.items():
                 if items:
@@ -832,7 +890,7 @@ def main(
                         period_lines = period_lines[:MAX_ROWS]
                     prompts[time_period] = fill_state_examples(build_prompt(
                         dataset_name=dataset_name, days=effective_log_days,
-                        log_text="\n".join(period_lines), truncated=cut, time_period=time_period,
+                        log_text=COMPACT_SERIES_LEGEND + "\n" + "\n".join(period_lines), truncated=cut, time_period=time_period,
                     ).replace("{N_STATES}", str(effective_n_states)).replace("{STATE_TABLE}", state_table_text), state_label_to_vector)
             contract_context = {
                 "smoothing_window_sec": smoothing_window_sec, "h": effective_hamming_threshold,
@@ -881,7 +939,7 @@ def main(
                             fill_state_examples(build_prompt(
                                 dataset_name=dataset_name,
                                 days=effective_log_days,
-                                log_text="\n".join(lines_for_period),
+                                log_text=COMPACT_SERIES_LEGEND + "\n" + "\n".join(lines_for_period),
                                 truncated=truncated,
                                 time_period=time_period,
                             ).replace("{N_STATES}", str(effective_n_states)).replace(
@@ -954,7 +1012,18 @@ def main(
                                 raise RuntimeError("LLM応答にADL系列ラベルが含まれていません。")
                             break
                         except InvalidGenerationResponse:
-                            raise
+                            if not formal_release:
+                                raise
+                            from src.behavior_pattern_mining.llm.provenance import confirmed_failure
+                            failure = confirmed_failure(effective_output_dir, f"run{run_idx}_{time_period}_attempt1", formal_release)
+                            metric = {"run": run_idx, "time_period": time_period, "model": llm_config.model_name,
+                                      "backend": "response_rejected", "duration_sec": None, "prompt_tokens": None,
+                                      "response_tokens": None, "total_tokens": None, "attempts": failure["attempt"],
+                                      "num_patterns": None, **failure}
+                            metrics_by_key[(run_idx, time_period)] = metric
+                            run_period_metrics.append(metric)
+                            records = None
+                            break
                         except Exception as exc:
                             if formal_release:
                                 raise
@@ -966,6 +1035,8 @@ def main(
                             if attempt >= MAX_RETRIES_PER_RUN:
                                 raise
 
+                    if records is None:
+                        continue
                     output_records.extend(
                         attach_time_period_to_records(
                             records, time_period, len(output_records) + 1
@@ -987,10 +1058,12 @@ def main(
                     metrics_by_key[(run_idx, time_period)] = metric
                     run_period_metrics.append(metric)
 
-                output_path.write_text(
-                    json.dumps(output_records, ensure_ascii=False, indent=2) + "\n",
-                    encoding="utf-8",
-                )
+                failed_run = formal_release and any(item["status"] == "failed" for item in run_period_metrics)
+                if not failed_run:
+                    output_path.write_text(
+                        json.dumps(output_records, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
                 (effective_output_dir / f"llm_direct_run{run_idx}_metadata.json").write_text(
                     json.dumps(
                         {
@@ -1003,6 +1076,7 @@ def main(
                             "temperature": llm_config.temperature,
                             "max_tokens": llm_config.max_tokens,
                             "time_periods": run_period_metrics,
+                            "status": "failed" if failed_run else "complete",
                             "token_totals": time_period_token_totals(run_period_metrics),
                             "executed_at": datetime.now(timezone.utc).isoformat(),
                         },
@@ -1011,13 +1085,26 @@ def main(
                     ) + "\n",
                     encoding="utf-8",
                 )
-                print(
-                    f"Run {run_idx}: 時間帯別LLM-only出力を保存しました "
-                    f"({len(output_records)} patterns) -> {output_path}"
-                )
+                if failed_run:
+                    print(f"Run {run_idx}: 生成失敗を記録しました。完全なrun出力は作成しません。")
+                else:
+                    print(f"Run {run_idx}: 時間帯別LLM-only出力を保存しました ({len(output_records)} patterns) -> {output_path}")
+                if formal_release:
+                    from src.behavior_pattern_mining.llm.provenance import write_generation_status
+                    observations = [{"time_band": item["time_period"],
+                                     **({k: item[k] for k in ("status", "failure_class", "reason", "attempt") if k in item}
+                                        if item["status"] == "failed" else {"status": "success"})}
+                                    for item in run_period_metrics]
+                    write_generation_status(effective_output_dir, run_idx, llm_config.model_name, "llm_only",
+                        {"K": effective_n_states, "h": effective_hamming_threshold, "days": effective_log_days},
+                        observations, formal_release["payload"]["protocol"]["run_ids"], formal_release["payload"]["protocol"]["time_bands"])
 
             write_direct_metrics_by_run_and_period(metrics_path, metrics_by_key)
             print(f"時間帯別トークン使用量と応答時間を保存しました: {metrics_path}")
+            if formal_release:
+                status_path = effective_output_dir / "generation_status.json"
+                if status_path.exists() and json.loads(status_path.read_text(encoding="utf-8")).get("failures"):
+                    raise RuntimeError(f"generation requests were processed but some failed: {status_path}")
             return
 
         log_text = "\n".join(lines)

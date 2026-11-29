@@ -300,9 +300,9 @@ class DirectLogTimeSplitTests(unittest.TestCase):
         ])
         self.assertTrue(all(row["status"] == "success" for row in metrics))
         morning_prompt = next(prompt for prompt in prompts if "Morning (06:00–10:00)" in prompt)
-        self.assertIn("状態6", morning_prompt)
-        self.assertNotIn("状態0", morning_prompt)
-        self.assertNotIn("状態18", morning_prompt)
+        self.assertIn("06:00:00,6,S", morning_prompt)
+        self.assertNotIn("00:00:00,0,S", morning_prompt)
+        self.assertNotIn("18:00:00,18,S", morning_prompt)
 
     def test_split_mode_uses_post_mapping_compression_in_llm_input(self) -> None:
         timestamps = pd.to_datetime([
@@ -317,9 +317,9 @@ class DirectLogTimeSplitTests(unittest.TestCase):
         )
 
         self.assertEqual(len(prompts), 1)
-        self.assertIn("2020-01-01 07:00:00\t状態1", prompts[0])
-        self.assertNotIn("2020-01-01 07:01:00\t状態1", prompts[0])
-        self.assertNotIn("2020-01-01 07:02:00\t状態1", prompts[0])
+        self.assertIn("2020-01-01,07:00:00\n07:00:00,1,S", prompts[0])
+        self.assertNotIn("07:01:00,1,S", prompts[0])
+        self.assertNotIn("07:02:00,1,S", prompts[0])
 
     def test_legacy_mode_keeps_the_single_unsplit_call(self) -> None:
         prompts, patterns, metrics = self._run_extractor("legacy")

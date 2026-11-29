@@ -10,6 +10,8 @@ LLM APIを用いて、時間帯モード別JSONからパターンを抽出し統
 
 from __future__ import annotations
 
+from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+
 import json
 from src.behavior_pattern_mining.llm.provenance import (
     ensure_generation_contract, generation_contract, recorded_call,
@@ -743,6 +745,7 @@ def main(
         per_mode_counts: List[Tuple[str, int]] = []
         backend_name = "unknown"
         metrics_rows: List[dict] = []
+        observations = []
 
         print(f"\n=== Run {run_idx} ({run_position}/{len(effective_run_ids)}) ===")
         for mode_path in mode_files:
@@ -756,32 +759,33 @@ def main(
                     f"{checkpoint_paths['metrics']} ({checkpoint_model!r} != {llm_config.model_name!r})"
                 )
 
-            if checkpoint_paths["records"].exists():
-                records = reusable_mode_checkpoint_records(checkpoint_paths["records"])
-                if records is not None:
-                    backend = str(checkpoint_metrics.get("backend") or "cached")
-                    usage = checkpoint_metrics.get("usage")
-                    if not isinstance(usage, dict):
-                        usage = {}
-                    duration_sec = checkpoint_metrics.get("duration_sec")
-                    print(f"  -> skipped existing checkpoint: {checkpoint_paths['records']}")
+            try:
+                if checkpoint_paths["records"].exists():
+                    records = reusable_mode_checkpoint_records(checkpoint_paths["records"])
+                    if records is not None:
+                        backend = str(checkpoint_metrics.get("backend") or "cached")
+                        usage = checkpoint_metrics.get("usage")
+                        if not isinstance(usage, dict):
+                            usage = {}
+                        duration_sec = checkpoint_metrics.get("duration_sec")
+                        print(f"  -> skipped existing checkpoint: {checkpoint_paths['records']}")
+                    else:
+                        print(f"  -> stale checkpoint without ADL labels, regenerating: {checkpoint_paths['records']}")
+                        records, backend, usage, duration_sec = extract_sequences_for_mode_file(
+                            mode_path=mode_path, llm_config=llm_config, output_dir=effective_output_dir, run_idx=run_idx)
                 else:
-                    print(f"  -> stale checkpoint without ADL labels, regenerating: {checkpoint_paths['records']}")
                     records, backend, usage, duration_sec = extract_sequences_for_mode_file(
-                        mode_path=mode_path,
-                        llm_config=llm_config,
-                        output_dir=effective_output_dir,
-                        run_idx=run_idx,
-                    )
-            else:
-                records, backend, usage, duration_sec = extract_sequences_for_mode_file(
-                    mode_path=mode_path,
-                    llm_config=llm_config,
-                    output_dir=effective_output_dir,
-                    run_idx=run_idx,
-                )
+                        mode_path=mode_path, llm_config=llm_config, output_dir=effective_output_dir, run_idx=run_idx)
+            except InvalidGenerationResponse:
+                if not release:
+                    raise
+                from src.behavior_pattern_mining.llm.provenance import confirmed_failure
+                failure = confirmed_failure(effective_output_dir, f"run{run_idx}_{mode_path.stem}_attempt1", release)
+                observations.append({"time_band": mode_name_from_path(mode_path), **failure})
+                continue
 
             backend_name = backend
+            observations.append({"time_band": mode_name_from_path(mode_path), "status": "success"})
             per_mode_records.append((mode_name_from_path(mode_path), records))
 
             mode_label = mode_label_from_path(mode_path)
@@ -800,6 +804,13 @@ def main(
                     "total_tokens": usage.get("total_tokens"),
                 }
             )
+
+        if release and any(row["status"] != "success" for row in observations):
+            from src.behavior_pattern_mining.llm.provenance import write_generation_status
+            write_generation_status(effective_output_dir, run_idx, llm_config.model_name, "proposed",
+                {"K": effective_n_states, "h": effective_hamming_threshold, "days": effective_days},
+                observations, release["payload"]["protocol"]["run_ids"], release["payload"]["protocol"]["time_bands"])
+            continue
 
         # 4) モード間で同じパターンをグループ化し、時間帯別解釈を保持
         output_records = merge_unique_patterns(per_mode_records)
@@ -823,6 +834,11 @@ def main(
             json.dumps(output_records, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        if release:
+            from src.behavior_pattern_mining.llm.provenance import write_generation_status
+            write_generation_status(effective_output_dir, run_idx, llm_config.model_name, "proposed",
+                {"K": effective_n_states, "h": effective_hamming_threshold, "days": effective_days},
+                observations, release["payload"]["protocol"]["run_ids"], release["payload"]["protocol"]["time_bands"])
 
         if metrics_rows:
             metrics_path = (
@@ -877,6 +893,10 @@ def main(
             ],
         )
         print(f"平均メトリクスを保存しました: {avg_metrics_path}")
+    if release:
+        status_path = effective_output_dir / "generation_status.json"
+        if status_path.exists() and json.loads(status_path.read_text(encoding="utf-8")).get("failures"):
+            raise RuntimeError(f"generation requests were processed but some failed: {status_path}")
     # print(json.dumps(output_records, ensure_ascii=False, indent=2))
 
 

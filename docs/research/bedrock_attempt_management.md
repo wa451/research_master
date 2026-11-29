@@ -20,4 +20,4 @@
 
 Bedrockが`stopReason=max_tokens`を返した応答は、たとえ本文が有効なJSON配列でも生成途中で打ち切られたものとして扱う。本文・使用量・停止理由は送信記録に保存し、正式な完了として受理せず、自動再送もしない。再開時にも同じ停止理由を検査する。この変更は出力形式違反の修復方針を定めるものではない。
 
-正式Bedrock応答は`end_turn`だけを正常な停止理由として受理する。停止理由なし、`tool_use`、`stop_sequence`、guardrail/filter、malformed、context上限、未知の理由はJSONが有効でも停止する。`requests/`へraw本文・外側書式処理後本文・操作・検査結果・失敗分類と理由・モデル・手法・run・帯・契約hash・usageを保存し、形式違反による自動再送は行わない。送信状態不明や契約・保存の不整合はStrictでも直ちに停止する。形式違反後の別要求の継続方式は未統一であり、研究者の決定待ちである。
+正式Bedrock応答は`end_turn`だけを正常な停止理由として受理する。停止理由なし、`tool_use`、`stop_sequence`、guardrail/filter、malformed、context上限、未知の理由はJSONが有効でも停止する。`requests/`へraw本文・外側書式処理後本文・操作・検査結果・失敗分類と理由・モデル・手法・run・帯・契約hash・usageを保存し、形式違反による自動再送は行わない。送信状態不明や契約・保存の不整合は直ちに停止する。保存済みのJSON違反・未知ID・出力打切り・非テキスト応答は、要求・応答・試行記録を照合した上で独立した残りの帯・runを継続する。guardrail/filter等のprovider停止は安全側で全体を停止する。`generation_failures.json`は失敗一覧、`generation_status.json`は全要求の処理終了と全要求の正常生成を別々に表す。失敗runに正式な統合出力は作らない。

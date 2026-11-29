@@ -57,7 +57,7 @@ from src.behavior_pattern_mining.visualization import state_transition_visualize
 
 REPRESENTATION_DESCRIPTIONS = {
     "proposed": "入力は状態遷移ネットワークです。nodesとedgesに記録された情報だけを読み取ってください。",
-    "llm_only": "入力は時刻順の代表状態列です。各行に記録された状態列だけを読み取ってください。",
+    "llm_only": "入力は時刻順の代表状態列です。各行に記録された状態列だけを読み取ってください。" + direct_log_extractor.COMPACT_SERIES_LEGEND,
 }
 
 
@@ -104,7 +104,7 @@ def _load_direct_series(condition: Any, state_table: Path) -> dict[str, str]:
             sensor_columns=direct_log_extractor.load_state_mapping(state_table)[0],
         )
         grouped = direct_log_extractor.segmented_time_period_lines(visualizer, labels)
-        return {band: "\n".join(items) for band, items in grouped.items()}
+        return {band: "\n".join(direct_log_extractor.compact_segmented_lines(items, band)) for band, items in grouped.items()}
     finally:
         if tmpdir is not None:
             tmpdir.cleanup()
@@ -225,6 +225,8 @@ def _generate_method(
     from src.behavior_pattern_mining.llm.provenance import (
         ensure_generation_contract, generation_contract, recorded_call,
     )
+    from src.behavior_pattern_mining.generation_release import active_release
+    formal_release = active_release(llm_config)
     contract = _method_contract(method, inputs, prompt_template, state_table_text, provenance, llm_config)
     ensure_generation_contract(method_dir, contract, list(method_dir.glob("run_*.json")))
     metadata_path = method_dir / f"run_{run_id}_metadata.json"
@@ -238,6 +240,9 @@ def _generate_method(
     for time_band, representation_data in inputs.items():
         previous_entry = previous_bands.get(time_band, {"time_band": time_band})
         if previous_entry.get("invalid_prediction"):
+            if formal_release:
+                from src.behavior_pattern_mining.llm.provenance import confirmed_failure
+                confirmed_failure(method_dir, f"run{run_id}_{time_band}_attempt1", formal_release)
             time_band_metadata.append(previous_entry)
             continue
         if _valid_completed_band(previous_entry):
@@ -253,6 +258,8 @@ def _generate_method(
         )
         attempts = list(previous_entry.get("attempts", []))
         if len(attempts) >= LLM_MAX_RETRIES_PER_RUN:
+            if formal_release:
+                raise RuntimeError("unresolved Strict attempt history cannot be treated as complete")
             time_band_metadata.append(previous_entry)
             continue
         attempt_number = len(attempts) + 1
@@ -304,11 +311,13 @@ def _generate_method(
             })
         except Exception as exc:  # Preserve a failed run for paired-run selection.
             from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
-            from src.behavior_pattern_mining.generation_release import active_release
-            if active_release(llm_config) and not isinstance(exc, InvalidGenerationResponse) and not entry.get("invalid_prediction"):
+            if formal_release and not isinstance(exc, InvalidGenerationResponse):
                 # Unknown delivery, transport and integrity errors must stop before
                 # another independent band can be sent in formal execution.
                 raise
+            if formal_release:
+                from src.behavior_pattern_mining.llm.provenance import confirmed_failure
+                entry.update(confirmed_failure(method_dir, f"run{run_id}_{time_band}_attempt1", formal_release))
             if isinstance(exc, InvalidGenerationResponse) or (raw_response_path is not None and parsed_path is None):
                 entry["invalid_prediction"] = True
             failure = {
@@ -344,6 +353,15 @@ def _generate_method(
             for record in _read_json(Path(entry["normalized_output_path"]), [])
         ]
         _write_json(method_dir / f"run_{run_id}.json", postprocess_strict_records(normalized_records))
+    if formal_release:
+        from src.behavior_pattern_mining.llm.provenance import write_generation_status
+        observations = [{"time_band": item["time_band"],
+                         **({k: item[k] for k in ("status", "failure_class", "reason", "attempt") if k in item}
+                            if item.get("invalid_prediction") else {"status": "success"})}
+                        for item in time_band_metadata]
+        write_generation_status(method_dir, run_id, llm_config.model_name, method,
+            {"K": provenance.get("n_states"), "h": provenance.get("hamming_threshold"), "days": provenance.get("generation_days")},
+            observations, formal_release["payload"]["protocol"]["run_ids"], formal_release["payload"]["protocol"]["time_bands"])
 
 
 def main() -> None:
