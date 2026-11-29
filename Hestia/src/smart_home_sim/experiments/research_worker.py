@@ -161,6 +161,7 @@ def main() -> None:
             run_ids=[args.run_id],
             n_states=plan["n_states"],
             hamming_threshold=plan["hamming_threshold"],
+            dataset_name="hestia",
             expected_model_id=args.expected_model_id,
         )
 

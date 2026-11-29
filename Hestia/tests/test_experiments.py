@@ -949,6 +949,7 @@ def test_worker_extract_uses_saved_prompt_model_and_distinct_run_id(
     assert calls[0]["run_ids"] == [2]
     assert calls[0]["input_modes_dir"] == run / "analysis/networks"
     assert calls[0]["days"] == 1
+    assert calls[0]["dataset_name"] == "hestia"
     assert extractor.PROMPT_TEMPLATE == "saved prompt"
     assert calls[0]["expected_model_id"] == "expected-model"
     assert extractor.MODEL_NAME == "saved-model"
