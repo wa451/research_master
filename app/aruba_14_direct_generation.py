@@ -26,9 +26,11 @@ def render(repo: Path, settings: dict):
             st.error(redact_text(str(exc)))
     workspace = repo / "artifacts/downstream_gpt62_sol"
     runner = repo / "scripts/run_aruba_14_direct_generation.py"
+    parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
                       if (path.parent / "source/scripts/run_aruba_14_direct_generation.py").is_file()
                       and sha256(path.parent / "source/scripts/run_aruba_14_direct_generation.py") == sha256(runner)
+                      and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/direct_log_extractor.py")
                       == sha256(repo / "src/behavior_pattern_mining/llm/direct_log_extractor.py")),
                      key=lambda path: ((path / "downstream_gpt62_sol_v1/results/aruba_14_direct_15_0/generation_plan.json").is_file(),

@@ -69,9 +69,11 @@ def render(repo: Path, settings: dict):
     workspace = repo / "artifacts/downstream_gpt62_sol"
     current_runner = repo / "scripts/run_aruba_154_generation.py"
     current_extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
+    parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
                       if (path.parent / "source/scripts/run_aruba_154_generation.py").is_file()
                       and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner)
+                      and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(current_extractor)),
                      key=lambda path: ((path / "downstream_gpt62_sol_v1/inputs/aruba_154_15_0/input_preparation_154.json").is_file(),
                                        path.stat().st_mtime), reverse=True)

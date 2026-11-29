@@ -69,6 +69,15 @@ class ParallelGenerationTests(unittest.TestCase):
             self.run_prefetch(lambda config, prompt: calls.append(prompt))
         self.assertEqual(calls, [])
 
+    def test_unplanned_pending_stops_before_any_new_request(self):
+        requests = self.directory / "requests"
+        requests.mkdir()
+        (requests / "run9_Morning.pending").write_text("{}")
+        calls = []
+        with self.assertRaisesRegex(ValueError, "unexpected request"):
+            self.run_prefetch(lambda config, prompt: calls.append(prompt))
+        self.assertEqual(calls, [])
+
     def test_invalid_response_does_not_repeat_or_stop_independent_cells(self):
         calls = []
         def call(config, prompt):

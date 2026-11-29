@@ -1,6 +1,7 @@
 """Schedule independent formal requests while keeping the durable request ledger authoritative."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
+import re
 from threading import Event, Lock
 
 from src.behavior_pattern_mining.generation_release import digest, read_json
@@ -24,6 +25,15 @@ def prefetch_requests(directory, contract, plan, release, config, call, *, worke
     cells = plan["cells"]
     if {(c["run"], c["time_band"]) for c in cells} != expected or len(cells) != len(expected):
         raise ValueError("parallel plan has missing or duplicate requests")
+    groups = {f"run{c['run']}_state_transition_{c['time_band']}" if mode_names
+              else f"run{c['run']}_{c['time_band']}" for c in cells}
+    requests = directory / "requests"
+    if requests.exists():
+        patterns = [re.compile(re.escape(group) + r"(?:\.(?:lock|pending)|_attempt[1-9][0-9]*(?:_response)?\.json)")
+                    for group in groups]
+        for path in requests.iterdir():
+            if not path.name.startswith(".") and not any(pattern.fullmatch(path.name) for pattern in patterns):
+                raise ValueError("request ledger contains an unexpected request or pending marker")
     parent_gate = formal_send_gate.get()
     remaining = []
     for cell in cells:

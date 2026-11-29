@@ -27,9 +27,11 @@ def render(repo: Path, settings: dict):
     workspace = repo / "artifacts/downstream_gpt62_sol"
     runner = repo / "scripts/run_switchbot_generation.py"
     extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
+    parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
                       if (path.parent / "source/scripts/run_switchbot_generation.py").is_file()
                       and sha256(path.parent / "source/scripts/run_switchbot_generation.py") == sha256(runner)
+                      and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(extractor)),
                      key=lambda path: path.stat().st_mtime, reverse=True)
     if not choices:
