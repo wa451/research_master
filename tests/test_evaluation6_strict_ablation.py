@@ -85,12 +85,13 @@ class Evaluation6StrictAblationTests(unittest.TestCase):
         prompt_path = Path(__file__).resolve().parents[1] / "prompts" / "evaluation6_strict_ablation_prompt.md"
         template = prompt_path.read_text(encoding="utf-8")
         self.assertNotIn("20%", template)
+        state_table = "状態\tM1\n状態1\t0\n状態2\t1\n"
         proposed = build_strict_prompt(
-            template, state_table="STATE_TABLE", time_band="Morning",
+            template, state_table=state_table, time_band="Morning",
             representation_description="NETWORK", representation_data="NETWORK_DATA",
         )
         direct = build_strict_prompt(
-            template, state_table="STATE_TABLE", time_band="Morning",
+            template, state_table=state_table, time_band="Morning",
             representation_description="SERIES", representation_data="SERIES_DATA",
         )
         self.assertIn("Sleep", proposed)
@@ -99,6 +100,11 @@ class Evaluation6StrictAblationTests(unittest.TestCase):
         self.assertIn('"adl_sequence"', direct)
         self.assertIn("NETWORK", proposed)
         self.assertIn("SERIES", direct)
+        empty_table = build_strict_prompt(
+            template, state_table="STATE_TABLE", time_band="Morning",
+            representation_description="NETWORK", representation_data="NETWORK_DATA",
+        )
+        self.assertIn("```json\n[]\n```", empty_table)
 
     def test_common_postprocessor_normalizes_and_deduplicates_by_time_band_sequence(self) -> None:
         records = [
