@@ -130,7 +130,10 @@ def selected_aruba_condition(common: dict) -> tuple[Path | None, int, int]:
         st.error(f"評価7の正式選定を検証できません: {exc}")
         st.stop()
     st.caption(f"評価7の正式選定  K={selection[1]}、h={selection[2]}（GPT-6.2 Sol、validation）")
-    st.warning("正式な下流生成には、この選定を引き継いだ別のreleaseと生成契約の準備が必要です。")
+    if common["model_id"] == "us.openai.gpt-6.2-sol":
+        st.caption("下流生成に使用するreleaseと生成契約の準備状態は、画面上部で確認できます。")
+    else:
+        st.warning("正式な下流生成には、この選定を引き継いだ別のreleaseと生成契約の準備が必要です。")
     return selection
 
 NEW_MODEL_IDS = {"us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"}
