@@ -366,6 +366,49 @@ def save_successful_mode_checkpoint(
     )
 
 
+def recover_formal_mode_checkpoint(output_dir, run_idx, mode_path, config):
+    """Rebuild interrupted derived files from the durable formal response only."""
+    from src.behavior_pattern_mining.llm.provenance import original_response
+
+    paths = mode_checkpoint_paths(output_dir, run_idx, mode_path)
+    existing_records = load_checkpoint_records(paths["records"])
+    group = f"run{run_idx}_{mode_path.stem}"
+    saved_responses = []
+    for path in (Path(output_dir) / "requests").glob(f"{group}_attempt*_response.json"):
+        response = json.loads(path.read_text(encoding="utf-8"))
+        if response.get("status") == "response_received":
+            saved_responses.append(response)
+    if len(saved_responses) != 1:
+        raise RuntimeError("checkpoint lacks a unique durable provider response; no resend permitted")
+
+    text, backend, usage, duration = recorded_call(config, build_mode_user_message(mode_path),
+        output_dir, f"{group}_attempt1", call_llm)
+    records = parse_pattern_records(text)
+    if existing_records != records:
+        raise ValueError("checkpoint records differ from the durable provider response")
+    raw = original_response(output_dir, f"{group}_attempt1")
+    if paths["raw"].exists() and paths["raw"].read_text(encoding="utf-8") != raw:
+        raise ValueError("checkpoint raw text differs from the durable provider response")
+    if paths["metrics"].exists():
+        metric = load_checkpoint_metrics(paths["metrics"])
+        expected = {"run": run_idx, "mode_file": mode_path.name, "model": config.model_name,
+                    "provider": config.provider, "region": config.region_name,
+                    "temperature": config.temperature, "max_tokens": config.max_tokens,
+                    "backend": backend, "usage": usage, "attempt": saved_responses[0]["attempt"],
+                    "status": "success"}
+        if any(metric.get(key) != value for key, value in expected.items()):
+            raise ValueError("checkpoint metadata differs from the durable provider response")
+        if not paths["raw"].exists():
+            paths["raw"].write_text(raw, encoding="utf-8")
+    else:
+        save_successful_mode_checkpoint(output_dir=output_dir, run_idx=run_idx, mode_path=mode_path,
+            records=records, llm_text=raw, backend=backend, usage=usage, duration_sec=duration,
+            attempt=saved_responses[0]["attempt"], model_name=config.model_name,
+            provider=config.provider, region=config.region_name, temperature=config.temperature,
+            max_tokens=config.max_tokens)
+    return records, backend, usage, duration
+
+
 def save_failed_response(
     output_dir: Path,
     run_idx: int,
@@ -764,7 +807,11 @@ def main(
                 )
 
             try:
-                if checkpoint_paths["records"].exists():
+                if release and checkpoint_paths["records"].exists():
+                    records, backend, usage, duration_sec = recover_formal_mode_checkpoint(
+                        effective_output_dir, run_idx, mode_path, llm_config)
+                    print(f"  -> verified existing checkpoint: {checkpoint_paths['records']}")
+                elif checkpoint_paths["records"].exists():
                     records = reusable_mode_checkpoint_records(checkpoint_paths["records"])
                     if records is not None:
                         backend = str(checkpoint_metrics.get("backend") or "cached")

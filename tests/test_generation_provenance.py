@@ -194,6 +194,58 @@ class GenerationProvenanceTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     completion_rows(output, "proposed", [1], list(bands), release)
 
+    def test_formal_proposed_recovers_interrupted_checkpoint_without_resending(self):
+        from src.behavior_pattern_mining.llm import pattern_extractor as extractor
+        bands = ("Morning", "Daytime", "Night", "Midnight")
+        release = {"sha256": "fixture", "payload": {"protocol": {"protocol_id": "fixture",
+                   "time_bands": list(bands), "run_ids": [1], "completion": {"application_attempt_limit": 2}}}}
+        config = SimpleNamespace(provider="bedrock", model_name="us.openai.gpt-5.6-sol",
+                                 region_name="us-east-2", max_tokens=100, temperature=None)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = root / "inputs"
+            inputs.mkdir()
+            (inputs / "states.txt").write_text("状態\tA\n状態1\t0\n状態2\t1\n")
+            for band in bands:
+                (inputs / f"state_transition_{band}.json").write_text('{"nodes":[{"state_id":"状態1"},{"state_id":"状態2"}],"edges":[]}')
+            output = root / "fixture" / "proposed"
+            args = dict(input_modes_dir=inputs, output_dir=output, days=14, n_states=2,
+                        hamming_threshold=0, dataset_name="fixture")
+
+            def interrupt(**kwargs):
+                paths = extractor.mode_checkpoint_paths(kwargs["output_dir"], kwargs["run_idx"], kwargs["mode_path"])
+                paths["records"].parent.mkdir(parents=True, exist_ok=True)
+                paths["records"].write_text("[]")
+                raise RuntimeError("interrupted checkpoint")
+
+            with patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
+                 patch.object(extractor, "load_dotenv"), \
+                 patch.object(extractor, "resolve_llm_runtime_config", return_value=config), \
+                 patch.object(extractor, "call_llm", return_value=("[]", "mock", {}, 0.1)) as call:
+                with patch.object(extractor, "save_successful_mode_checkpoint", side_effect=interrupt):
+                    with self.assertRaisesRegex(RuntimeError, "interrupted checkpoint"):
+                        extractor.main(**args)
+                extractor.main(**args)
+                self.assertEqual(call.call_count, 4)
+                paths = extractor.mode_checkpoint_paths(output, 1, inputs / "state_transition_Morning.json")
+                paths["records"].write_text('[{"ADL系列ラベル": ["Meal"]}]')
+                with self.assertRaisesRegex(ValueError, "checkpoint records differ"):
+                    extractor.main(**args)
+                self.assertEqual(call.call_count, 4)
+                paths["records"].write_text("[]")
+                response_path = output / "requests/run1_state_transition_Morning_attempt1_response.json"
+                saved_response = response_path.read_bytes()
+                response_path.unlink()
+                with self.assertRaisesRegex(RuntimeError, "unique durable provider response"):
+                    extractor.main(**args)
+                self.assertEqual(call.call_count, 4)
+                response_path.write_bytes(saved_response)
+            paths = extractor.mode_checkpoint_paths(output, 1, inputs / "state_transition_Morning.json")
+            self.assertEqual(paths["raw"].read_text(), "[]")
+            self.assertEqual(json.loads(paths["metrics"].read_text())["status"], "success")
+            from src.behavior_pattern_mining.llm.formal_generation import completion_rows
+            self.assertEqual(len(completion_rows(output, "proposed", [1], list(bands), release)), 4)
+
     def test_estimate_does_not_write_and_tampered_contract_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "new"
