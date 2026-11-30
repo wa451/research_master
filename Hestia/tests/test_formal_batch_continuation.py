@@ -1,0 +1,250 @@
+"""Exercise verification of durable formal responses with an offline fake transport."""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from src.behavior_pattern_mining.generation_release import digest, sha256
+from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse
+from src.behavior_pattern_mining.llm.pattern_extractor import (
+    build_user_message,
+    mode_label_from_path,
+)
+from src.behavior_pattern_mining.llm.provenance import (
+    confirmed_failure,
+    recorded_call,
+    write_generation_status,
+)
+
+from smart_home_sim.experiments.research import _verify_formal_run
+
+
+@pytest.fixture
+def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    bands = ["Morning", "Daytime", "Night", "Midnight"]
+    release = {
+        "sha256": "fixture",
+        "payload": {
+            "protocol": {
+                "time_bands": bands,
+                "run_ids": [1],
+                "completion": {"application_attempt_limit": 2},
+            }
+        },
+    }
+    monkeypatch.setattr(
+        "src.behavior_pattern_mining.generation_release.active_release", lambda *args: release
+    )
+    config = SimpleNamespace(
+        provider="bedrock",
+        model_name="model",
+        temperature=None,
+        region_name="us-east-2",
+        max_tokens=8192,
+    )
+    run = tmp_path / "run"
+    networks = run / "analysis/networks"
+    networks.mkdir(parents=True)
+    table = networks / "states.txt"
+    table.write_text("id\tsensor\n状態1\tM1\n状態2\tM2\n")
+    (run / "analysis/prompt.md").write_text("{MODE} {JSON_DATA}")
+    prompts = {}
+    for band in bands:
+        mode = networks / f"state_transition_{band}.json"
+        mode.write_text(
+            json.dumps({"nodes": [{"state_id": "状態1"}, {"state_id": "状態2"}], "edges": []})
+        )
+        prompts[mode.name] = build_user_message(
+            "{MODE} {JSON_DATA}", mode.read_text(), mode_label_from_path(mode)
+        )
+    context = {
+        "K": 10,
+        "h": 2,
+        "days": 3,
+        "allowed_state_ids": ["状態1", "状態2"],
+        "state_table": str(table),
+        "state_table_sha256": sha256(table),
+    }
+    runtime = {
+        k: getattr(config, k)
+        for k in ("provider", "model_name", "temperature", "region_name", "max_tokens")
+    }
+    payload = {
+        "formal_release_sha256": release["sha256"],
+        "runtime": runtime,
+        "context": context,
+        "requests": prompts,
+    }
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "generation_contract.json").write_text(
+        json.dumps({"payload": payload, "sha256": digest(payload)})
+    )
+    observations = []
+    for i, band in enumerate(bands):
+        name = f"run1_state_transition_{band}_attempt1"
+
+        def fake(_config, _prompt, index=i):
+            return ("{" if index == 0 else "[]"), "mock", {}, 0.01
+
+        try:
+            recorded_call(config, prompts[f"state_transition_{band}.json"], out, name, fake)
+        except InvalidGenerationResponse:
+            observations.append(
+                {"time_band": band, **confirmed_failure(out, name, release, read_only=True)}
+            )
+        else:
+            observations.append({"time_band": band, "status": "success"})
+    write_generation_status(
+        out, 1, "model", "proposed", {"K": 10, "h": 2, "days": 3}, observations, [1], bands
+    )
+    return out, run, {"n_states": 10, "hamming_threshold": 2, "train_days": 3}
+
+
+def test_failure_evidence_is_verified(processed_run):
+    out, run, plan = processed_run
+    assert _verify_formal_run(out, run, 1, plan, "model") is True
+
+
+def test_changed_request_is_rejected(processed_run):
+    out, run, plan = processed_run
+    request = next((out / "requests").glob("run1_state_transition_Morning_attempt1.json"))
+    data = json.loads(request.read_text())
+    data["payload"]["messages"][0]["content"] = "changed"
+    request.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="request"):
+        _verify_formal_run(out, run, 1, plan, "model")
+
+
+def test_pending_stops_continuation(processed_run):
+    out, run, plan = processed_run
+    (out / "requests/run1_state_transition_Night.pending").write_text("{}")
+    with pytest.raises(RuntimeError, match="pending"):
+        _verify_formal_run(out, run, 1, plan, "model")
+
+
+def test_parent_continues_only_after_verified_worker_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from smart_home_sim.experiments import research
+
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "prepared.json").write_text(json.dumps({"research": {"fixture": True}}))
+    (run / "run.json").write_text(
+        json.dumps(
+            {"plan": {"llm_runs": 2, "n_states": 10, "hamming_threshold": 2, "train_days": 3}}
+        )
+    )
+    monkeypatch.setattr(research, "verify_prepared", lambda _: None)
+    monkeypatch.setattr(research, "research_provenance", lambda _: {"fixture": True})
+    calls = []
+
+    def worker(_action, _run, _root, index, *_args):
+        calls.append(index)
+        raise research._WorkerReportedIncomplete("fixture")
+
+    monkeypatch.setattr(research, "_worker", worker)
+    monkeypatch.setattr(research, "_verify_formal_run", lambda *_args: True)
+    with pytest.raises(research.FormalGenerationIncomplete):
+        research.extract(run, tmp_path, tmp_path / "artifacts", "model")
+    assert calls == [1, 2]
+
+
+def test_parent_stops_on_unverified_exception(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from smart_home_sim.experiments import research
+
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "prepared.json").write_text(json.dumps({"research": {"fixture": True}}))
+    (run / "run.json").write_text(
+        json.dumps(
+            {"plan": {"llm_runs": 2, "n_states": 10, "hamming_threshold": 2, "train_days": 3}}
+        )
+    )
+    monkeypatch.setattr(research, "verify_prepared", lambda _: None)
+    monkeypatch.setattr(research, "research_provenance", lambda _: {"fixture": True})
+    calls = []
+
+    def worker(_action, _run, _root, index, *_args):
+        calls.append(index)
+        raise RuntimeError("unknown failure")
+
+    monkeypatch.setattr(research, "_worker", worker)
+    with pytest.raises(RuntimeError, match="unknown failure"):
+        research.extract(run, tmp_path, tmp_path / "artifacts", "model")
+    assert calls == [1]
+
+
+def test_extract_cli_continues_only_for_confirmed_incomplete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from typer.testing import CliRunner
+
+    from smart_home_sim.cli import app
+    from smart_home_sim.experiments import cli, research
+
+    runs = [tmp_path / "one", tmp_path / "two"]
+    monkeypatch.setattr(cli, "select_runs", lambda *_args: runs)
+    monkeypatch.setattr(
+        cli,
+        "extraction_budget",
+        lambda *_args: {
+            "model": "model",
+            "temperature": None,
+            "modes": 4,
+            "pending_run_ids": [1],
+            "fresh_mode_calls_upper_bound": 4,
+            "parse_attempts_upper_bound": 8,
+        },
+    )
+    calls = []
+
+    def extract(run, *_args):
+        calls.append(run)
+        if run == runs[0]:
+            raise research.FormalGenerationIncomplete("verified failure")
+
+    monkeypatch.setattr(cli, "extract_run", extract)
+    result = CliRunner().invoke(
+        app,
+        ["experiment", "extract", str(tmp_path), "--research-root", str(tmp_path), "--allow-api"],
+    )
+    assert result.exit_code == 2
+    assert calls == runs
+
+
+def test_extract_cli_stops_on_unknown_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from typer.testing import CliRunner
+
+    from smart_home_sim.cli import app
+    from smart_home_sim.experiments import cli
+
+    runs = [tmp_path / "one", tmp_path / "two"]
+    monkeypatch.setattr(cli, "select_runs", lambda *_args: runs)
+    monkeypatch.setattr(
+        cli,
+        "extraction_budget",
+        lambda *_args: {
+            "model": "model",
+            "temperature": None,
+            "modes": 4,
+            "pending_run_ids": [1],
+            "fresh_mode_calls_upper_bound": 4,
+            "parse_attempts_upper_bound": 8,
+        },
+    )
+    calls = []
+
+    def extract(run, *_args):
+        calls.append(run)
+        raise RuntimeError("unknown failure")
+
+    monkeypatch.setattr(cli, "extract_run", extract)
+    result = CliRunner().invoke(
+        app,
+        ["experiment", "extract", str(tmp_path), "--research-root", str(tmp_path), "--allow-api"],
+    )
+    assert result.exit_code != 0
+    assert calls == [runs[0]]

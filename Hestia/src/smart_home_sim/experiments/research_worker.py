@@ -154,16 +154,22 @@ def main() -> None:
         pattern_extractor.MODEL_NAME = llm_settings["model"]
         pattern_extractor.TEMPERATURE = llm_settings["temperature"]
         pattern_extractor.OUTPUT_FILE_PATH = None
-        pattern_extractor.main(
-            days=plan["train_days"],
-            input_modes_dir=analysis / "networks",
-            output_dir=args.llm_output_dir or args.run / "predictions/llm",
-            run_ids=[args.run_id],
-            n_states=plan["n_states"],
-            hamming_threshold=plan["hamming_threshold"],
-            dataset_name="hestia",
-            expected_model_id=args.expected_model_id,
-        )
+        try:
+            pattern_extractor.main(
+                days=plan["train_days"],
+                input_modes_dir=analysis / "networks",
+                output_dir=args.llm_output_dir or args.run / "predictions/llm",
+                run_ids=[args.run_id],
+                n_states=plan["n_states"],
+                hamming_threshold=plan["hamming_threshold"],
+                dataset_name="hestia",
+                expected_model_id=args.expected_model_id,
+            )
+        except pattern_extractor.GenerationIncomplete:
+            if not os.environ.get("BPM_GENERATION_RELEASE"):
+                raise
+            # The parent must independently verify every saved request and response.
+            raise SystemExit(75) from None
 
 
 if __name__ == "__main__":

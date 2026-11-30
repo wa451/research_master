@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from smart_home_sim.experiments.artifacts import (
@@ -17,6 +18,113 @@ from smart_home_sim.experiments.artifacts import (
     write_json,
 )
 from smart_home_sim.experiments.metrics import parse_predictions
+
+
+class FormalGenerationIncomplete(RuntimeError):
+    """A formal run finished processing but retained one or more rejected responses."""
+
+
+class _WorkerReportedIncomplete(RuntimeError):
+    """Worker signalled an incomplete result; the parent must verify it."""
+
+
+def _verify_formal_run(directory: Path, run: Path, run_id: int, plan: dict, model_id: str) -> bool:
+    """Verify one worker's durable records before accepting its incomplete exit."""
+    from src.behavior_pattern_mining.generation_release import active_release, digest, sha256
+    from src.behavior_pattern_mining.llm.formal_generation import prepare_call
+    from src.behavior_pattern_mining.llm.pattern_extractor import (
+        build_user_message,
+        mode_label_from_path,
+    )
+    from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
+    from src.behavior_pattern_mining.llm.provenance import confirmed_failure, request_payload
+
+    release = active_release()
+    if not release or not model_id:
+        raise ValueError("formal failure verification requires release and model")
+    contract = read_json(directory / "generation_contract.json")
+    payload = contract["payload"]
+    if (
+        contract.get("sha256") != digest(payload)
+        or payload.get("formal_release_sha256") != release["sha256"]
+    ):
+        raise ValueError("formal generation contract mismatch")
+    runtime = payload["runtime"]
+    config = SimpleNamespace(
+        **{
+            k: runtime[k]
+            for k in ("provider", "model_name", "temperature", "region_name", "max_tokens")
+        }
+    )
+    active_release(config)
+    context = payload["context"]
+    condition = {"K": plan["n_states"], "h": plan["hamming_threshold"], "days": plan["train_days"]}
+    if config.model_name != model_id or any(context.get(k) != v for k, v in condition.items()):
+        raise ValueError("formal model or condition mismatch")
+    state_table = run / "analysis/networks/states.txt"
+    if (
+        Path(context["state_table"]).resolve() != state_table.resolve()
+        or sha256(state_table) != context["state_table_sha256"]
+    ):
+        raise ValueError("formal state table mismatch")
+    table = state_table.read_text(encoding="utf-8")
+    if context["allowed_state_ids"] != table_state_ids(table) + (
+        ["その他"] if "その他\t" in table else []
+    ):
+        raise ValueError("formal allowed state IDs mismatch")
+    status = read_json(directory / f"generation_run_status_{run_id}.json")
+    if (status.get("model"), status.get("method"), status.get("condition"), status.get("run")) != (
+        model_id,
+        "proposed",
+        condition,
+        run_id,
+    ) or status.get("processing_complete") is not True:
+        raise ValueError("formal run status mismatch")
+    requests = directory / "requests"
+    if list(requests.glob("*.pending")):
+        raise RuntimeError("unresolved pending request")
+    bands = release["payload"]["protocol"]["time_bands"]
+    rows = status["time_bands"]
+    if len(rows) != len(bands) or {row["time_band"] for row in rows} != set(bands):
+        raise ValueError("missing or duplicate time bands")
+    failed = False
+    for cell in rows:
+        band = cell["time_band"]
+        group = f"run{run_id}_state_transition_{band}_attempt1"
+        mode = run / "analysis/networks" / f"state_transition_{band}.json"
+        prompt = build_user_message(
+            (run / "analysis/prompt.md").read_text(encoding="utf-8"),
+            mode.read_text(encoding="utf-8"),
+            mode_label_from_path(mode),
+        )
+        if payload["requests"][mode.name] != prompt:
+            raise ValueError("formal prompt differs from prepared inputs")
+        expected = digest(request_payload(config, prompt))
+        for request in requests.glob(f"run{run_id}_state_transition_{band}_attempt*.json"):
+            if request.name.endswith("_response.json"):
+                continue
+            saved = read_json(request)
+            if saved.get("sha256") != expected or digest(saved.get("payload")) != expected:
+                raise ValueError("formal request mismatch")
+        if cell["status"] == "success":
+            if (
+                prepare_call(directory, group, release, expected, context["allowed_state_ids"])
+                is None
+            ):
+                raise ValueError("successful response is missing")
+        elif cell["status"] == "failed":
+            failure = confirmed_failure(directory, group, release, read_only=True)
+            if any(
+                cell.get(k) != failure.get(k)
+                for k in ("status", "failure_class", "reason", "attempt")
+            ):
+                raise ValueError("formal failure record mismatch")
+            failed = True
+        else:
+            raise ValueError("invalid time band status")
+    if status.get("generation_complete") is failed:
+        raise ValueError("formal completion status mismatch")
+    return failed
 
 
 def _validate_llm_output(path: Path) -> None:
@@ -166,6 +274,12 @@ def _worker(
         result = subprocess.run(
             command, cwd=run, env=environment, stdout=stream, stderr=subprocess.STDOUT, check=False
         )
+    if (
+        result.returncode == 75
+        and action == "extract"
+        and environment.get("BPM_GENERATION_RELEASE")
+    ):
+        raise _WorkerReportedIncomplete(f"inspect {log}")
     if result.returncode:
         raise RuntimeError(f"research {action} failed ({result.returncode}); inspect {log}")
 
@@ -301,6 +415,7 @@ def extract(
     else:
         write_json(request, fingerprint)
     settings = read_json(run / "run.json")["plan"]
+    incomplete = False
     for index in range(1, settings["llm_runs"] + 1):
         marker = artifact_run / f"predictions/llm/complete_{index}.json"
         output = llm_output(run, index, artifact_run)
@@ -313,14 +428,19 @@ def extract(
                 print(f"Archived invalid LLM output for run {index}: {archive}")
             else:
                 continue
-        _worker(
-            "extract",
-            run,
-            root,
-            index,
-            artifact_run / "predictions/llm",
-            model_id,
-        )
+        try:
+            _worker(
+                "extract",
+                run,
+                root,
+                index,
+                artifact_run / "predictions/llm",
+                model_id,
+            )
+        except _WorkerReportedIncomplete:
+            if _verify_formal_run(artifact_run / "predictions/llm", run, index, settings, model_id):
+                incomplete = True
+                continue
         if not output.is_file():
             raise ValueError(f"missing or invalid completed LLM output: {output}")
         try:
@@ -338,3 +458,7 @@ def extract(
             }
         )
         write_json(marker, {"files": files})
+    if incomplete:
+        raise FormalGenerationIncomplete(
+            "one or more formal requests failed; saved responses retained"
+        )

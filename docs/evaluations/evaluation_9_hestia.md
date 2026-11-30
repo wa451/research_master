@@ -6,6 +6,8 @@
 
 新規前処理では `analysis/states.txt` と同一の状態表を `analysis/networks/states.txt` にも保存し、正式生成の共通extractorがSTNと同じ準備済み状態表を参照できるようにする。既存のprepared成果物は書き換えず、新しい準備成果物を作成する。
 
+正式生成では、workerが処理済みの形式違反を報告した場合、親はrelease・状態表・STNから再構築した要求・各応答・未解決pendingを検証し、検証に成功した独立runだけを続行する。失敗を含む実験は完了扱いにせず、extract CLIは非ゼロで終了する。未確認のworkerエラーや不整合は即停止する。
+
 ## 概要
 
 Hestiaで生成したセンサーログに提案手法（代表状態 → 状態遷移ネットワーク → LLM抽出）を適用し、生成時の正解を用いて系列回収とADLの意味対応を評価する。既存のHestia `experiment` 基盤をmaster-researchのCLIとWebアプリから実行する。評価1〜8の指標・前処理・データは変更しない。

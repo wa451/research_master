@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import os
+from pathlib import Path
 from typing import Annotated, Literal
 
 import typer
@@ -23,8 +23,8 @@ from smart_home_sim.experiments.duration import (
 )
 from smart_home_sim.experiments.evaluation import frequency_baseline, score_runs, write_summary
 from smart_home_sim.experiments.plan import Condition, ExperimentPlan, load_plan
+from smart_home_sim.experiments.research import FormalGenerationIncomplete, extraction_budget
 from smart_home_sim.experiments.research import extract as extract_run
-from smart_home_sim.experiments.research import extraction_budget
 from smart_home_sim.experiments.research import prepare as prepare_run
 
 app = typer.Typer(
@@ -203,13 +203,20 @@ def extract_command(
     if not allow_api:
         typer.echo("Dry run only. To call the model, rerun with --allow-api. No API calls made.")
         return
+    incomplete = False
     for run in runs:
         artifact_run = (
             llm_results_root / run.relative_to(experiment)
             if llm_results_root is not None
             else run
         )
-        extract_run(run, research_root, artifact_run, model_id)
+        try:
+            extract_run(run, research_root, artifact_run, model_id)
+        except FormalGenerationIncomplete as exc:
+            incomplete = True
+            typer.echo(f"Incomplete {run}: {exc}", err=True)
+    if incomplete:
+        raise typer.Exit(code=2)
 
 
 @app.command("evaluate")
