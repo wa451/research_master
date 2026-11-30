@@ -12,9 +12,6 @@ import streamlit as st
 from app.batch_runner import cancellation_request_path, discover_batch_statuses, read_json, request_batch_cancellation
 from app.command_builder import display_path
 from app.utils import load_history, redact_text
-from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MODEL_PROTOCOLS as EVALUATION7_MODEL_PROTOCOLS, WORKSPACE, data_root,
-)
 from scripts.prepare_downstream_release import MODEL_PROTOCOLS as DOWNSTREAM_MODEL_PROTOCOLS
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, ledger_progress
 
@@ -126,6 +123,8 @@ def generation_summary(rows, statuses, *, active, stopping=False, interrupted=Fa
 
 @st.cache_data(ttl=4, show_spinner=False)
 def _evaluation7_activity(directory: Path, active: bool):
+    from src.behavior_pattern_mining.evaluation.evaluation7_formal import data_root
+
     path = directory / "batch_status.json"
     status = read_json(path) or {}
     release = read_json(directory / "freeze_manifest.json")
@@ -306,7 +305,11 @@ def discover_activity(repo):
         tracked.details = {**tracked.details, **summary.details}
         tracked.updated = max(filter(None, (tracked.updated, summary.updated)), default=None)
 
-    for model_id, scopes in EVALUATION7_MODEL_PROTOCOLS.items():
+    # evaluation7_monitor also imports evaluation7_formal. Keep this import
+    # local so Streamlit module loading cannot observe it half initialized.
+    from src.behavior_pattern_mining.evaluation.evaluation7_formal import MODEL_PROTOCOLS as evaluation7_protocols
+
+    for model_id, scopes in evaluation7_protocols.items():
         workspace_name = scopes[2]
         for ready in (repo / workspace_name).glob("*/ready.json"):
             directory = ready.parent
