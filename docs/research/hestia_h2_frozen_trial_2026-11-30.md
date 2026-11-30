@@ -19,3 +19,5 @@ H-1の `full/runs/compact_base/seed_11` から `_materialize_run` で3日学習�
 その後、親バッチには、workerの専用終了コードを受けたときにrelease・状態表・実入力から再構築した要求・各応答・pendingを照合してから独立runを継続する処理を追加した。共通の `confirmed_failure` と `prepare_call` を使用し、不完全な実験は非ゼロ終了する。人工データによる回帰テストは追加済みだが、正式凍結版での親バッチ全体のモック通し検証は未実施。
 
 `experiments.h1_source.materialize_h1_window` は、active releaseに固定されたH-1生成元記録・raw marker・内容を検証し、新しい期間窓のみにreleaseと元rawのハッシュを記録する。旧rawの記録は変更しない。人工データの正常・改変・上書き拒否を検証した。候補protocolへの固定、正式prepare CLIおよび後続検証への接続、72条件の生成は未完了である。
+
+`scripts/prepare_hestia_h1_windows.py` は、H-1に紐付いたreleaseを前提に既存workerで72条件の期間窓を順に準備し、同一release・入力の再開時には各成果物を再照合する。API許可が設定されている環境では起動を拒否する。72条件の制御・再開は人工データで確認したが、正式入力72条件の準備や後続の契約作成はまだ行っていない。
