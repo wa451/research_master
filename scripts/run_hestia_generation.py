@@ -31,8 +31,8 @@ def main() -> None:
     parser.add_argument("--lock-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--allow-api", action="store_true")
     args = parser.parse_args()
-    if not 1 <= args.workers <= 4:
-        parser.error("--workers must be between 1 and 4")
+    if not 1 <= args.workers <= 16:
+        parser.error("--workers must be between 1 and 16")
     if args.all_models and args.model_id:
         parser.error("--all-models and --model-id are mutually exclusive")
     if args.train_days and args.stage != "extract":

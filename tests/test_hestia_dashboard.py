@@ -47,8 +47,10 @@ def test_commands_bound_to_fixed_models_and_days(tmp_path, monkeypatch):
     assert '--all-models' in cmd and cmd[cmd.index('--workers') + 1] == '2'
     assert cmd[cmd.index('--train-days') + 1:cmd.index('--all-models')] == ['3', '14']
     assert all('evaluate' not in arg for arg in cmd)
+    parallel_cmd = hestia.command(release, 'extract', [hestia.MODELS[1]], [14], 16)
+    assert parallel_cmd[parallel_cmd.index('--workers') + 1] == '16'
     for models, days, workers in [(['unapproved'], [3], 1), ([hestia.MODELS[0]], [42], 1),
-                                  ([hestia.MODELS[0]] * 2, [3], 1), ([hestia.MODELS[0]], [3], 5)]:
+                                  ([hestia.MODELS[0]] * 2, [3], 1), ([hestia.MODELS[0]], [3], 17)]:
         with pytest.raises(ValueError):
             hestia.command(release, 'extract', models, days, workers)
 

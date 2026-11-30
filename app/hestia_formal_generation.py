@@ -82,7 +82,7 @@ def command(release: Path, stage: str, models=(), days=(), workers=1):
     if stage == "extract":
         if (not models or len(set(models)) != len(models) or not set(models).issubset(MODELS)
                 or not days or len(set(days)) != len(days) or not set(days).issubset(DAYS)
-                or not 1 <= workers <= 4):
+                or not 1 <= workers <= 16):
             raise ValueError("対象モデルまたは期間が不正です。")
         cmd += ["--allow-api", "--workers", str(workers), "--train-days", *(str(day) for day in days)]
         cmd += ["--all-models"] if len(models) == 2 else ["--model-id", models[0]]
@@ -196,11 +196,11 @@ def render(repo: Path, settings: dict):
         default_models = list(MODELS)
     if not default_days or not set(default_days).issubset(DAYS):
         default_days = list(DAYS)
-    if not isinstance(default_workers, int) or not 1 <= default_workers <= 4:
+    if not isinstance(default_workers, int) or not 1 <= default_workers <= 16:
         default_workers = 1
     selection = st.multiselect("生成モデル", MODELS, default=default_models, key="hestia_models")
     days = st.multiselect("学習期間（日）", DAYS, default=default_days, key="hestia_days")
-    workers = st.number_input("同時並列数", min_value=1, max_value=4, value=default_workers, step=1, key="hestia_workers")
+    workers = st.number_input("同時並列数", min_value=1, max_value=16, value=default_workers, step=1, key="hestia_workers")
     if not selection or not days:
         st.info("モデルと学習期間を選択してください。")
         return
