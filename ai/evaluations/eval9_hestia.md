@@ -68,5 +68,5 @@ durationは`evaluate_9_duration.py`へ順に`--stage generate`、`prepare`、`ba
 ## 不変条件
 
 - 評価9の指標を親側へ再実装しない。Hestiaの評価仕様とCLIを正本として使う。
-- 2026-10-29に全planのK=10/h=2・平滑化5秒を現行採用条件へ統一。本実験・新規planはtrain14日/test7日・5 run、期間感度も5 run。Pilotは2+2日・seed11・1 runを維持。旧成果物は未更新。詳細: [評価9の初期値](../../docs/evaluations/evaluation_9_hestia.md#パラメータと注意点)。
+- 2026-11-30の新規planは、検証済み評価7の選定に合わせK=15/h=0・平滑化5秒。本実験・新規planはtrain14日/test7日・5 run、期間感度も5 run。Pilotは2+2日・seed11・1 runを維持。旧K=10/h=2成果物は未更新。詳細: [評価9の初期値](../../docs/evaluations/evaluation_9_hestia.md#パラメータと注意点)。
 - testを見てK/hやtargetを調整した値を未使用test性能として報告しない。pilot 1 seedから統計的結論を出さない。

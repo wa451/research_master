@@ -44,6 +44,8 @@ APIなしで確認する `examples/experiments/controlled_gold_pilot.yaml` を�
 
 ## 2026-10-29のデフォルト統一
 
+以下は当時の履歴。2026-11-30以降の新規planは、検証済み評価7の選定に合わせてK=15/h=0/平滑化5秒とする。旧K=10/h=2の成果物は変更しない。
+
 全4つの同梱planと `experiment plan` の生成初期値を、master-researchの現行採用条件
 K=10 / h=2 / 平滑化5秒へ合わせました。通常の新規planはtrain 14日/test 7日・LLM 5 run、
 本実験と期間感度planも5 runです。Pilotとcontrolled pilotは2+2日・1 runの小規模設定を維持し、
@@ -145,7 +147,7 @@ uv run smart-home-sim experiment evaluate outputs/noise_free_pilot --method both
   生の `events_simple.csv` にも真値列が残るため、それをそのまま検出器へ渡しません。
 - `research_worker.py` は既存の状態抽出・写像・ネットワークexport・LLM抽出関数を呼びます。
   PNG描画だけを省略。既存手法を別アルゴリズムで置換しません。
-- 1秒Sample-and-Hold、K=10、Hamming閾値=2、平滑化5秒を計画に明記。
+- 1秒Sample-and-Hold、K=15、Hamming閾値=0、平滑化5秒を新規計画に明記。
   観測ノイズなしと平滑化は別設定です。平滑化を変える場合は別出力で実験します。
 - 前半で選ばれた状態表に入らない状態はOtherとなります。その割合は検出精度と別に報告。
   Kを後半の正解・成績を見て選び直さないでください。

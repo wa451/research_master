@@ -224,6 +224,6 @@ uv run python scripts/evaluate_9_duration.py --stage evaluate --method both
 
 ## 再生成前の入力監査（2026-10-30）
 
-保存済み180 prepared run・720 STNの旧JSONを全件byte一致で再現し、C1単独で全件が変わることを確認した。旧K=15/h=0/平滑化0秒/3 runを、現在のK=10/h=2/5秒/5 runへ後付けしない。正式条件の新しいexperimentでprepareし直す。旧sortと安定sortの差もC1と分離して保存する。[手順・証跡](../research/pre_generation_readiness_2026-10-30.md)。
+保存済み180 prepared run・720 STNの旧JSONを全件byte一致で再現し、C1単独で全件が変わることを確認した。旧K=15/h=0/平滑化0秒/3 runは、後のK=10/h=2/5秒/5 runや新しいK=15/h=0/5秒/5 runへ後付けしない。新しい条件でprepareし直す。旧sortと安定sortの差もC1と分離して保存する。[手順・証跡](../research/pre_generation_readiness_2026-10-30.md)。
 
 `experiment extract --model-id`はworkerを通して実際のruntimeへ期待モデルを渡す。不一致時はモデル呼出し・LLM出力作成前に停止し、別モデルの結果として初回出力を保存しない。provider/regionの既存解決方法やモデル設定は変更しない。
