@@ -26,7 +26,8 @@ REUSE_DEPENDENCIES = frozenset({
 def _verification_ast(path):
     tree = ast.parse(Path(path).read_text(encoding="utf-8"))
     tree.body = [node for node in tree.body if not (
-        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "reuse_verification"
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name in {"reuse_verification", "_verification_ast"}
         or isinstance(node, (ast.Assign, ast.AnnAssign))
         and any(isinstance(target, ast.Name) and target.id == "REUSE_DEPENDENCIES"
                 for target in (node.targets if isinstance(node, ast.Assign) else [node.target]))
