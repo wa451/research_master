@@ -29,8 +29,10 @@ def test_progress_reads_durable_records(tmp_path):
     (root / 'b_response.json').write_text(json.dumps({'status': 'response_received', 'format_processing': {'status': 'rejected'}}))
     (root / 'c_response.json').write_text(json.dumps({'status': 'service_error'}))
     (root / 'd.pending').write_text('{}')
+    for name in ('a', 'b', 'c', 'd'):
+        (root / f'{name}_attempt1.json').write_text('{}')
     assert hestia.progress(tmp_path, [hestia.MODELS[0]], [3]) == {
-        'success': 1, 'failed': 1, 'pending': 1, 'attempts': 3, 'transport_errors': 1}
+        'success': 1, 'failed': 1, 'pending': 1, 'attempts': 4, 'transport_errors': 1}
     assert hestia.progress(tmp_path, [hestia.MODELS[1]], [3])['attempts'] == 0
 
 

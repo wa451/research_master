@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import subprocess
 
 import streamlit as st
@@ -106,10 +107,11 @@ def progress(results: Path, models, days):
         for day in days:
             directory = root / f"train_{day}d"
             counts["pending"] += sum(1 for _ in directory.rglob("*.pending"))
+            counts["attempts"] += sum(1 for p in directory.rglob("*.json")
+                                      if p.parent.name == 'requests' and re.search(r'_attempt\d+\.json$', p.name))
             for path in directory.rglob("*_response.json"):
                 try:
                     row = read_json(path)
-                    counts["attempts"] += 1
                     if row.get("status") == "response_received":
                         key = "success" if row.get("format_processing", {}).get("status") == "accepted" else "failed"
                         counts[key] += 1
@@ -134,6 +136,11 @@ def render_progress(release, models, days):
     except (OSError, ValueError):
         status = None
     running = lock_in_use(results / ".generation.lock")
+    state_key = f"hestia_running_{release.name}"
+    previous_running = st.session_state.get(state_key, False)
+    st.session_state[state_key] = running
+    if previous_running and not running:
+        st.rerun()
     if running:
         st.info("生成処理中です。ブラウザを閉じても処理は継続します。")
         if status and status.get('state') == 'running':
@@ -199,6 +206,7 @@ def render(repo: Path, settings: dict):
             return
         try:
             launch(repo, release, selection, days, workers)
+            st.session_state.pop('hestia_verified', None)
             st.rerun()
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             st.error(redact_text(str(exc)))
