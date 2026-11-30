@@ -14,4 +14,8 @@ H-1の `full/runs/compact_base/seed_11` から `_materialize_run` で3日学習�
 
 初回のextractは出力先に正式protocol名がなく `formal generation must use the new protocol namespace` で拒否された。試験用の新しい名前空間付き保存先へ変更して再実行した。API許可環境変数は設定していない。
 
-残課題: H-1 rawの生成元を検証し、既存の正式release照合と矛盾しない新規window・prepared記録を作成する経路、形式違反後の親バッチ継続と重大異常の判別、永続的な統合テスト、72条件、モデル承認を反映した候補release・契約、費用・実行手順。形式違反を一般的な子プロセスエラーとしてのみ扱う現在のHestiaバッチは正式生成に使用できない。
+試行時点の残課題は、H-1 rawの新規window・prepared記録への接続、親バッチの失敗判別、永続的な統合テスト、72条件、候補release・契約、費用・実行手順だった。後続の対応状況は以下に記す。
+
+その後、親バッチには、workerの専用終了コードを受けたときにrelease・状態表・実入力から再構築した要求・各応答・pendingを照合してから独立runを継続する処理を追加した。共通の `confirmed_failure` と `prepare_call` を使用し、不完全な実験は非ゼロ終了する。人工データによる回帰テストは追加済みだが、正式凍結版での親バッチ全体のモック通し検証は未実施。
+
+`experiments.h1_source.materialize_h1_window` は、active releaseに固定されたH-1生成元記録・raw marker・内容を検証し、新しい期間窓のみにreleaseと元rawのハッシュを記録する。旧rawの記録は変更しない。人工データの正常・改変・上書き拒否を検証した。候補protocolへの固定、正式prepare CLIおよび後続検証への接続、72条件の生成は未完了である。
