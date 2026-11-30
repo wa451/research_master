@@ -13,7 +13,7 @@ from app.formal_controls import api_disabled
 from app.run_activity import lock_in_use
 from app.utils import redact_text
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
-from src.behavior_pattern_mining.generation_release import read_json
+from src.behavior_pattern_mining.generation_release import read_json, sha256
 from src.behavior_pattern_mining.llm.result_paths import result_name_for_model
 
 MODELS = ("us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5")
@@ -36,9 +36,18 @@ def releases(repo: Path):
             inputs, results = paths(directory)
             report = read_json(results / "contract_preparation.json")
             protocol = record["payload"]["protocol"]
+            code_paths = ('scripts/run_hestia_generation.py',
+                          'Hestia/src/smart_home_sim/experiments/research.py',
+                          'Hestia/src/smart_home_sim/experiments/research_worker.py',
+                          'src/behavior_pattern_mining/generation_release.py',
+                          'src/behavior_pattern_mining/llm/client.py',
+                          'src/behavior_pattern_mining/llm/formal_generation.py',
+                          'src/behavior_pattern_mining/llm/pattern_extractor.py',
+                          'src/behavior_pattern_mining/llm/provenance.py')
             if (directory.name == record["sha256"] == ready["release"] == report["release"]
                     and report["contracts"] == 144 and report["requests"] == 2880
                     and tuple(protocol["models"]) == MODELS and tuple(protocol["hestia"]["train_days"]) == DAYS
+                    and all(sha256(repo / name) == sha256(directory / 'source' / name) for name in code_paths)
                     and (inputs / "preparation_status.json").is_file()
                     and (directory / "source/.venv/bin/python").is_file()):
                 found.append(directory)

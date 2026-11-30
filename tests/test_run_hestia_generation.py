@@ -375,3 +375,32 @@ def test_batch_rejects_unresolved_pending_before_any_worker(prepared_grid, monke
         with patch('smart_home_sim.experiments.research.extract') as extract, pytest.raises(RuntimeError, match='unresolved pending'):
             script.main()
         extract.assert_not_called()
+
+
+def test_status_write_failure_stops_active_worker(prepared_grid, monkeypatch):
+    import time
+
+    inputs, results, plan, release = prepared_grid
+    model = release['payload']['protocol']['models'][0]
+    release['payload']['protocol']['approval_status'] = 'approved_models_generation_not_authorized'
+    common = ['run', '--inputs', str(inputs), '--results', str(results)]
+    observed = []
+    def fake_extract(run, root, target, model_id, stop):
+        deadline = time.monotonic() + 5
+        while not stop.exists() and time.monotonic() < deadline:
+            time.sleep(.01)
+        observed.append(stop.exists())
+    with (patch('src.behavior_pattern_mining.generation_release.active_release', return_value=release),
+          patch('smart_home_sim.experiments.plan.ExperimentPlan.model_validate', return_value=plan),
+          patch('src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan'),
+          patch('smart_home_sim.experiments.research.verify_prepared')):
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'contracts'])
+        script.main()
+        monkeypatch.setenv('BPM_ALLOW_EXTERNAL_API', '1')
+        monkeypatch.setenv('BEDROCK_MODEL_ID', model)
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'extract', '--allow-api', '--model-id', model])
+        with (patch('smart_home_sim.experiments.research.extract', side_effect=fake_extract),
+              patch('src.behavior_pattern_mining.generation_release.atomic_write_text', side_effect=OSError('status write failed')),
+              pytest.raises(OSError, match='status write failed')):
+            script.main()
+    assert observed == [True]

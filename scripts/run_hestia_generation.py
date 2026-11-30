@@ -267,35 +267,39 @@ def main() -> None:
         old_handlers = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
             with ThreadPoolExecutor(max_workers=args.workers) as executor:
-                while True:
-                    while len(active) < args.workers and not stop.exists():
-                        item = next(queue, None)
-                        if item is None:
+                try:
+                    while True:
+                        while len(active) < args.workers and not stop.exists():
+                            item = next(queue, None)
+                            if item is None:
+                                break
+                            model, relative = item
+                            future = executor.submit(extract, inputs / relative, ROOT,
+                                results / result_name_for_model(model) / relative, model, stop)
+                            active[future] = {"model": model, "condition": str(relative)}
+                        save_status("running")
+                        if not active:
                             break
-                        model, relative = item
-                        future = executor.submit(extract, inputs / relative, ROOT,
-                            results / result_name_for_model(model) / relative, model, stop)
-                        active[future] = {"model": model, "condition": str(relative)}
-                    save_status("running")
-                    if not active:
-                        break
-                    done, _ = wait(active, return_when=FIRST_COMPLETED)
-                    for future in done:
-                        identity = active.pop(future)
-                        try:
-                            future.result()
-                        except FormalGenerationIncomplete:
-                            incomplete.append(identity)
-                        except InterruptedError as exc:
-                            if not stop.exists():
-                                fatal = exc
+                        done, _ = wait(active, return_when=FIRST_COMPLETED)
+                        for future in done:
+                            identity = active.pop(future)
+                            try:
+                                future.result()
+                            except FormalGenerationIncomplete:
+                                incomplete.append(identity)
+                            except InterruptedError as exc:
+                                if not stop.exists():
+                                    fatal = exc
+                                    stop.touch()
+                            except BaseException as exc:
+                                if fatal is None:
+                                    fatal = exc
                                 stop.touch()
-                        except BaseException as exc:
-                            if fatal is None:
-                                fatal = exc
-                            stop.touch()
-                        else:
-                            completed.append(identity)
+                            else:
+                                completed.append(identity)
+                except BaseException:
+                    stop.touch()
+                    raise
             state = "failed" if fatal else "cancelled" if stop.exists() else "processed"
             save_status(state, fatal)
             if fatal:

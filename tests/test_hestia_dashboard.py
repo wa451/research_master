@@ -1,9 +1,39 @@
 """Generation-only dashboard wiring and durable progress; no services."""
 import json
+from pathlib import Path
+import shutil
 
 import pytest
 
 from app import hestia_formal_generation as hestia
+
+
+def test_only_releases_matching_current_generation_code_are_shown(tmp_path):
+    repo = tmp_path / 'repo'
+    release = repo / hestia.WORKSPACE / ('a' * 64)
+    source = release / 'source'
+    names = ('scripts/run_hestia_generation.py', 'Hestia/src/smart_home_sim/experiments/research.py',
+             'Hestia/src/smart_home_sim/experiments/research_worker.py', 'src/behavior_pattern_mining/generation_release.py',
+             'src/behavior_pattern_mining/llm/client.py', 'src/behavior_pattern_mining/llm/formal_generation.py',
+             'src/behavior_pattern_mining/llm/pattern_extractor.py', 'src/behavior_pattern_mining/llm/provenance.py')
+    original = Path(__file__).resolve().parents[1]
+    for name in names:
+        for root in (repo, source):
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(original / name, target)
+    python = source / '.venv/bin/python'
+    python.parent.mkdir(parents=True)
+    python.touch()
+    inputs, results = hestia.paths(release)
+    inputs.mkdir(parents=True); results.mkdir(parents=True)
+    (inputs / 'preparation_status.json').write_text('{}')
+    (release / 'freeze_manifest.json').write_text(json.dumps({'sha256':release.name, 'payload':{'protocol':{'models':list(hestia.MODELS), 'hestia':{'train_days':list(hestia.DAYS)}}}}))
+    (release / 'ready.json').write_text(json.dumps({'release':release.name}))
+    (results / 'contract_preparation.json').write_text(json.dumps({'release':release.name, 'contracts':144, 'requests':2880}))
+    assert hestia.releases(repo) == [release]
+    (source / names[0]).write_text('stale')
+    assert hestia.releases(repo) == []
 
 
 def test_commands_bound_to_fixed_models_and_days(tmp_path, monkeypatch):
