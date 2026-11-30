@@ -11,6 +11,15 @@ from src.behavior_pattern_mining.generation_release import sha256
 NAME = "switchbot_input_verification.json"
 FILES = ("state_table.tsv", "train_state_segments.json", "test_state_segments.json", "frequency_patterns.json",
          *(f"network/state_transition_{band}.json" for band in ("all", "Morning", "Daytime", "Night", "Midnight")))
+REUSE_DEPENDENCIES = frozenset({
+    "src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py",
+    "src/behavior_pattern_mining/evaluation/evaluation10_switchbot.py",
+    "src/behavior_pattern_mining/evaluation/evaluation7_completion.py",
+    "src/behavior_pattern_mining/llm/formal_generation.py",
+    "src/behavior_pattern_mining/data/state_vectors.py",
+    "src/behavior_pattern_mining/states/state_mapping.py",
+    "src/behavior_pattern_mining/baselines/frequency.py",
+})
 
 
 def verify(input_dir, record_path, release):
@@ -100,12 +109,10 @@ def reuse_verification(input_dir, record_path, release, origin_release_path, ori
     current_module = Path(__file__).read_text(encoding="utf-8").split("\n\ndef reuse_verification(", 1)[0].rstrip()
     if old_module != current_module:
         raise ValueError("SwitchBot verification implementation changed between releases")
-    unrelated = {"src/behavior_pattern_mining/llm/pattern_extractor.py",
-                 "src/behavior_pattern_mining/llm/direct_log_extractor.py",
-                 "src/behavior_pattern_mining/llm/parallel_generation.py", module_name}
     old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
-    names = {name for name in old_files.keys() | new_files.keys() if name.startswith("src/") and name not in unrelated}
-    if any(old_files.get(name) != new_files.get(name) for name in names):
+    names = REUSE_DEPENDENCIES
+    if any(name not in old_files or name not in new_files or old_files[name] != new_files[name]
+           for name in names):
         raise ValueError("SwitchBot preparation code changed between releases")
     verify(input_dir, origin_record_path, origin)
     if record_path.exists():

@@ -4,7 +4,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import FILES, reuse_verification, verify
+from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import (
+    FILES, REUSE_DEPENDENCIES, reuse_verification, verify,
+)
 from src.behavior_pattern_mining.generation_release import sha256
 
 
@@ -20,15 +22,17 @@ class SwitchBotFormalInputTests(unittest.TestCase):
             origin_record.write_text(json.dumps({"release": "old", "files": {}}))
             protocol = {"release_scope": "downstream_generation", "selection_parent_sha256": "parent",
                         "protocol_id": "downstream", "aruba": {}}
-            origin = {"sha256": "old", "payload": {"protocol": protocol, "files": {"src/a.py": "hash"}}}
-            child = {"sha256": "new", "payload": {"protocol": protocol, "files": {"src/a.py": "hash"}}}
+            files = {name: "same-hash" for name in REUSE_DEPENDENCIES}
+            origin = {"sha256": "old", "payload": {"protocol": protocol, "files": files.copy()}}
+            child = {"sha256": "new", "payload": {"protocol": protocol,
+                      "files": {**files, "src/a.py": "different-hash"}}}
             target = root / "downstream/verification.json"
             with (patch("src.behavior_pattern_mining.generation_release.check_release", return_value=origin),
                   patch.object(module, "verify", return_value={"validated": True})):
                 self.assertEqual(reuse_verification(root, target, child, root / "old/freeze.json", origin_record),
                                  {"validated": True})
                 self.assertEqual(json.loads(target.read_text())["reused_from_release"], "old")
-                child["payload"]["files"]["src/a.py"] = "changed"
+                child["payload"]["files"][next(iter(REUSE_DEPENDENCIES))] = "changed"
                 with self.assertRaisesRegex(ValueError, "preparation code changed"):
                     reuse_verification(root, root / "downstream/other.json", child, root / "old/freeze.json", origin_record)
 
