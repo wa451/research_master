@@ -1,6 +1,7 @@
 """Validate SwitchBot preparation against a fresh train-side reconstruction."""
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 import tempfile
@@ -20,6 +21,17 @@ REUSE_DEPENDENCIES = frozenset({
     "src/behavior_pattern_mining/states/state_mapping.py",
     "src/behavior_pattern_mining/baselines/frequency.py",
 })
+
+
+def _verification_ast(path):
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    tree.body = [node for node in tree.body if not (
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "reuse_verification"
+        or isinstance(node, (ast.Assign, ast.AnnAssign))
+        and any(isinstance(target, ast.Name) and target.id == "REUSE_DEPENDENCIES"
+                for target in (node.targets if isinstance(node, ast.Assign) else [node.target]))
+    )]
+    return ast.dump(tree, include_attributes=False)
 
 
 def verify(input_dir, record_path, release):
@@ -105,9 +117,9 @@ def reuse_verification(input_dir, record_path, release, origin_release_path, ori
             or protocol["protocol_id"] not in record_path.parts):
         raise ValueError("SwitchBot source and destination release conditions differ")
     module_name = "src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py"
-    old_module = (origin_release_path.parent / "source" / module_name).read_text(encoding="utf-8").split("\n\ndef reuse_verification(", 1)[0].rstrip()
-    current_module = Path(__file__).read_text(encoding="utf-8").split("\n\ndef reuse_verification(", 1)[0].rstrip()
-    if old_module != current_module:
+    old_module = origin_release_path.parent / "source" / module_name
+    current_module = Path(__file__)
+    if _verification_ast(old_module) != _verification_ast(current_module):
         raise ValueError("SwitchBot verification implementation changed between releases")
     old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
     names = REUSE_DEPENDENCIES

@@ -5,12 +5,21 @@ import unittest
 from unittest.mock import patch
 
 from src.behavior_pattern_mining.evaluation.switchbot_formal_inputs import (
-    FILES, REUSE_DEPENDENCIES, reuse_verification, verify,
+    FILES, REUSE_DEPENDENCIES, _verification_ast, reuse_verification, verify,
 )
 from src.behavior_pattern_mining.generation_release import sha256
 
 
 class SwitchBotFormalInputTests(unittest.TestCase):
+    def test_reuse_comparison_ignores_only_reuse_metadata_and_rejects_verifier_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old.py", Path(tmp) / "new.py"
+            old.write_text("REUSE_DEPENDENCIES = frozenset()\ndef verify(path):\n    return path\ndef reuse_verification():\n    return 1\n")
+            new.write_text("REUSE_DEPENDENCIES = frozenset({'x'})\ndef verify(path):\n    return path\ndef reuse_verification():\n    return 2\n")
+            self.assertEqual(_verification_ast(old), _verification_ast(new))
+            new.write_text("REUSE_DEPENDENCIES = frozenset({'x'})\ndef verify(path):\n    return None\ndef reuse_verification():\n    return 2\n")
+            self.assertNotEqual(_verification_ast(old), _verification_ast(new))
+
     def test_verified_inputs_can_be_rebound_to_a_compatible_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
