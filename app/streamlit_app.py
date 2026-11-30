@@ -224,8 +224,13 @@ def evaluation9_directory_defaults(common: dict, preset: str) -> tuple[str, str]
 def evaluation10_directory_defaults(common: dict, snapshot_name: str) -> tuple[str, str]:
     """Keep Evaluation 10 pointed at the selected snapshot's formal namespace."""
     directory_name = f"10_real_home_temporal_generalization/{snapshot_name}"
+    output_root = PROJECT_ROOT / model_output_relative(common)
+    if common.get("model_id") == "us.anthropic.claude-opus-5-5":
+        sol_output = dashboard_model("us.openai.gpt-6.2-sol").output_root(PROJECT_ROOT) / directory_name
+        if (sol_output / "preparation.json").is_file():
+            output_root = sol_output.parent.parent
     return (
-        f"{model_output_relative(common)}/{directory_name}",
+        (output_root / directory_name).relative_to(PROJECT_ROOT).as_posix(),
         f"{model_results_relative(common)}/{directory_name}",
     )
 
