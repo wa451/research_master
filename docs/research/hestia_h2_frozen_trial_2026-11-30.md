@@ -25,3 +25,5 @@ H-1の `full/runs/compact_base/seed_11` から `_materialize_run` で3日学習�
 さらに、コミット `c074179` を含む別worktreeで試験用protocolとrelease `69946cd622e1dd703a147ba07689973c30c9065c10f73f422bfe7e6beb77843b` を作成した。H-1のcompact_base・seed 11から3日窓を新releaseに紐付け、正式モードの親処理から実workerを実行して前処理した。GPT-6.2 SolとFableそれぞれで、最初のモック応答を不正JSON、残りを空配列とし、5 run×4時間帯の20要求が処理された後に不完全終了することを確認した。成功runのraw・metricsを削除して再開した場合、完了記録内のmetrics原本と保存済み応答から元のバイト列を復旧し、いずれのモデルでもモック送信数は20のままだった。試験環境の `sitecustomize.py` は外部通信を拒否し、LLM呼び出しのみをモックした。試験用releaseは正式releaseではない。
 
 候補protocol `configs/hestia_candidate_20261130_v1.json` は両候補モデルとH-1生成元ハッシュを含むが承認待ちである。契約作成・生成専用の `scripts/run_hestia_generation.py` を追加し、72条件の検証・144契約・2,880要求の集計と再実行を人工データで確認した。候補releaseではextractを拒否する。実データ72条件と最新版の凍結版での契約生成・正式CLIの統合確認は未完了である。
+
+再実行可能な統合テスト `tests/test_hestia_frozen_e2e.py` は、ローカルH-1 rawがある場合、独立checkout・venv・試験releaseを作り、実前処理worker、両候補モデルのモック、形式違反後の継続、完了済みraw・metricsの正確な復旧と再送防止を一時ディレクトリで検証する。通信は試験venvで遮断し、試験用成果物を正式成果物に使用しない。
