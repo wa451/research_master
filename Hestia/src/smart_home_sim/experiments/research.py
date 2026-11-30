@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -432,7 +433,8 @@ def extract(
         marker = artifact_run / f"predictions/llm/complete_{index}.json"
         output = llm_output(run, index, artifact_run)
         if marker.exists():
-            recorded_files = read_json(marker)["files"]
+            marker_record = read_json(marker)
+            recorded_files = marker_record["files"]
             missing = [name for name in recorded_files if not (artifact_run / name).is_file()]
             if missing and formal_release_sha():
                 checkpoints = artifact_run / f"predictions/llm/llm_mode_records_run{index}"
@@ -455,6 +457,35 @@ def extract(
                     artifact_run / "predictions/llm", run, index, settings, model_id
                 ):
                     raise ValueError("formal completion marker conflicts with a failed request")
+                import hashlib
+
+                backups = marker_record.get("recoverable_metrics", {})
+                for name in missing:
+                    if not name.endswith("_metrics.json"):
+                        continue
+                    text = backups.get(name)
+                    if (
+                        not isinstance(text, str)
+                        or hashlib.sha256(text.encode("utf-8")).hexdigest() != recorded_files[name]
+                    ):
+                        raise ValueError(
+                            "original metrics cannot be reconstructed from saved response"
+                        )
+                for name in missing:
+                    if not name.endswith("_metrics.json"):
+                        continue
+                    target = artifact_run / name
+                    with tempfile.NamedTemporaryFile(
+                        mode="w", encoding="utf-8", dir=target.parent, delete=False
+                    ) as stream:
+                        stream.write(backups[name])
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                        temporary = Path(stream.name)
+                    try:
+                        os.link(temporary, target)
+                    finally:
+                        temporary.unlink()
                 try:
                     _worker("extract", run, root, index, artifact_run / "predictions/llm", model_id)
                 except _WorkerReportedIncomplete:
@@ -505,7 +536,14 @@ def extract(
                 if path.is_file()
             }
         )
-        write_json(marker, {"files": files})
+        marker_record = {"files": files}
+        if formal_release_sha():
+            marker_record["recoverable_metrics"] = {
+                name: (artifact_run / name).read_text(encoding="utf-8")
+                for name in files
+                if name.endswith("_metrics.json")
+            }
+        write_json(marker, marker_record)
     if incomplete:
         raise FormalGenerationIncomplete(
             "one or more formal requests failed; saved responses retained"

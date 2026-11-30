@@ -275,8 +275,9 @@ def test_extract_cli_stops_on_unknown_error(tmp_path: Path, monkeypatch: pytest.
     assert calls == [runs[0]]
 
 
+@pytest.mark.parametrize("retain_metrics", [True, False])
 def test_parent_recovers_missing_completed_raw_before_marker_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, retain_metrics: bool
 ):
     from smart_home_sim.experiments import research
 
@@ -296,8 +297,12 @@ def test_parent_recovers_missing_completed_raw_before_marker_check(
     result.write_text("[]")
     raw = checkpoint / "state_transition_Morning_raw.txt"
     raw.write_text("[]")
-    files = {str(p.relative_to(artifact)): research.file_hash(p) for p in (result, raw)}
+    metrics = checkpoint / "state_transition_Morning_metrics.json"
+    metrics.write_text('{"executed_at":"original"}')
+    files = {str(p.relative_to(artifact)): research.file_hash(p) for p in (result, raw, metrics)}
     write = {"files": files}
+    if retain_metrics:
+        write["recoverable_metrics"] = {str(metrics.relative_to(artifact)): metrics.read_text()}
     (prediction / "complete_1.json").write_text(json.dumps(write))
     (prediction / "request.json").write_text(
         json.dumps(
@@ -305,6 +310,7 @@ def test_parent_recovers_missing_completed_raw_before_marker_check(
         )
     )
     raw.unlink()
+    metrics.unlink()
     monkeypatch.setattr(research, "verify_prepared", lambda _: None)
     monkeypatch.setattr(research, "research_provenance", lambda _: {"fixture": True})
     monkeypatch.setattr(research, "formal_release_sha", lambda: "release")
@@ -319,6 +325,12 @@ def test_parent_recovers_missing_completed_raw_before_marker_check(
         raw.write_text("[]")
 
     monkeypatch.setattr(research, "_worker", worker)
+    if not retain_metrics:
+        with pytest.raises(ValueError, match="original metrics cannot be reconstructed"):
+            research.extract(run, tmp_path, artifact, "model")
+        assert not raw.exists() and not metrics.exists() and not calls
+        return
     research.extract(run, tmp_path, artifact, "model")
     assert raw.read_text() == "[]"
+    assert metrics.read_text() == '{"executed_at":"original"}'
     assert len(calls) == 1 and len(verified) >= 2
