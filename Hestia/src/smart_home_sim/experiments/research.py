@@ -433,6 +433,10 @@ def extract(
         output = llm_output(run, index, artifact_run)
         if marker.exists():
             verify_files(artifact_run, read_json(marker)["files"])
+            if formal_release_sha() and _verify_formal_run(
+                artifact_run / "predictions/llm", run, index, settings, model_id
+            ):
+                raise ValueError("formal completion marker conflicts with a failed request")
             try:
                 _validate_llm_output(output)
             except ValueError:

@@ -131,6 +131,24 @@ def test_pending_stops_continuation(processed_run):
         _verify_formal_run(out, run, 1, plan, model)
 
 
+def test_changed_network_stops_continuation(processed_run):
+    out, run, plan, model = processed_run
+    mode = run / "analysis/networks/state_transition_Morning.json"
+    mode.write_text('{"nodes": [], "edges": []}')
+    with pytest.raises(ValueError, match="prompt"):
+        _verify_formal_run(out, run, 1, plan, model)
+
+
+def test_provider_stop_does_not_continue(processed_run):
+    out, run, plan, model = processed_run
+    response = out / "requests/run1_state_transition_Morning_attempt1_response.json"
+    data = json.loads(response.read_text())
+    data["failure_class"] = "provider_stop"
+    response.write_text(json.dumps(data))
+    with pytest.raises(RuntimeError, match="not safe to continue"):
+        _verify_formal_run(out, run, 1, plan, model)
+
+
 def test_parent_continues_only_after_verified_worker_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
