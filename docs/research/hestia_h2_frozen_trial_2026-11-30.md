@@ -21,3 +21,5 @@ H-1の `full/runs/compact_base/seed_11` から `_materialize_run` で3日学習�
 `experiments.h1_source.materialize_h1_window` は、active releaseに固定されたH-1生成元記録・raw marker・内容を検証し、新しい期間窓のみにreleaseと元rawのハッシュを記録する。旧rawの記録は変更しない。人工データの正常・改変・上書き拒否を検証した。候補protocolへの固定、正式prepare CLIおよび後続検証への接続、72条件の生成は未完了である。
 
 `scripts/prepare_hestia_h1_windows.py` は、H-1に紐付いたreleaseを前提に既存workerで72条件の期間窓を順に準備し、同一release・入力の再開時には各成果物を再照合する。API許可が設定されている環境では起動を拒否する。72条件の制御・再開は人工データで確認したが、正式入力72条件の準備や後続の契約作成はまだ行っていない。
+
+さらに、コミット `c074179` を含む別worktreeで試験用protocolとrelease `69946cd622e1dd703a147ba07689973c30c9065c10f73f422bfe7e6beb77843b` を作成した。H-1のcompact_base・seed 11から3日窓を新releaseに紐付け、正式モードの親処理から実workerを実行して前処理した。GPT-6.2 SolとFableそれぞれで、最初のモック応答を不正JSON、残りを空配列とし、5 run×4時間帯の20要求が処理された後に不完全終了することを確認した。成功runのraw・metricsを削除して再開した場合、完了記録内のmetrics原本と保存済み応答から元のバイト列を復旧し、いずれのモデルでもモック送信数は20のままだった。試験環境の `sitecustomize.py` は外部通信を拒否し、LLM呼び出しのみをモックした。試験用releaseは正式releaseではない。
