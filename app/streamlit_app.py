@@ -14,6 +14,7 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.evaluation7_formal import render_formal_generation  # noqa: E402
+from app.hestia_formal_generation import render as render_hestia_formal_generation  # noqa: E402
 from app.aruba_154_generation import render as render_aruba_154_generation  # noqa: E402
 from app.aruba_14_direct_generation import render as render_aruba_14_direct_generation  # noqa: E402
 from app.aruba_14_strict_generation import render as render_aruba_14_strict_generation  # noqa: E402
@@ -2690,7 +2691,14 @@ def render_evaluation(common):
     st.header(f"{evaluation}　{info.title}")
     st.write(info.purpose)
     st.caption(f"{info.dataset} · {info.conditions} · {common['model_label']}")
-    if evaluation in {"評価4", "評価9"}:
+    if evaluation == "評価9":
+        route = st.radio("実験経路", ["正式パターン生成", "従来の実験・互換手順"], horizontal=True, key="route_評価9")
+        if route == "正式パターン生成":
+            render_hestia_formal_generation(PROJECT_ROOT, common)
+        else:
+            render_cli_workflow(common)
+        return
+    if evaluation == "評価4":
         render_cli_workflow(common)
         return
 
