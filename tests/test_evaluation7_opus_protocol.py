@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MODEL, OPUS_MODEL, runtime_config, validate_protocol,
+    MODEL, OPUS_MODEL, _preprocessing_compatible, runtime_config, validate_protocol,
 )
 
 
@@ -29,3 +29,20 @@ def test_opus_protocol_preserves_fixed_grid_and_rejects_model_mixups():
     bad['models'] = sol['models']
     with pytest.raises(ValueError):
         validate_protocol(bad)
+
+
+def test_opus_reuse_allows_only_unchanged_14day_verifier(tmp_path):
+    origin = tmp_path / 'origin'
+    source = origin / 'source/src/behavior_pattern_mining/evaluation'
+    current = tmp_path / 'src/behavior_pattern_mining/evaluation'
+    source.mkdir(parents=True)
+    current.mkdir(parents=True)
+    old = source / 'aruba_formal_inputs.py'
+    new = current / old.name
+    old.write_text('def verify_14_preparation(path):\n    return path\n\ndef prepare_154_inputs():\n    return 1\n')
+    new.write_text('def verify_14_preparation(path):\n    return path\n\ndef prepare_154_inputs():\n    return 2\n')
+    name = 'src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py'
+    _preprocessing_compatible(tmp_path, origin, {name: 'old-hash'}, {name: 'new-hash'})
+    new.write_text('def verify_14_preparation(path):\n    return None\n')
+    with pytest.raises(ValueError, match='前処理コードが変化'):
+        _preprocessing_compatible(tmp_path, origin, {name: 'old-hash'}, {name: 'new-hash'})

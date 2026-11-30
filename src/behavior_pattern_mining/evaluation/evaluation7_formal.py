@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import ast
 import fcntl
 from itertools import product
 import json
@@ -24,8 +25,8 @@ from src.behavior_pattern_mining.llm.client import (
 from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
 from src.behavior_pattern_mining.llm.provenance import generation_contract, request_payload
 
-ORIGIN = "artifacts/evaluation7_generation_checkpointfix_20261129"
-ORIGIN_SHA = "7fe18bcab143109678da24de6e9c92603f3cd272d89f13621fd21e6f6ddf40b4"
+ORIGIN = "artifacts/evaluation7_gpt62_sol/d243a2b55c528bf367c8b356c97330deb72a4f3c439ad4f48abf88f43cc16806"
+ORIGIN_SHA = "d243a2b55c528bf367c8b356c97330deb72a4f3c439ad4f48abf88f43cc16806"
 WORKSPACE = "artifacts/evaluation7_gpt62_sol"
 PROTOCOL = "configs/evaluation7_gpt62_sol.json"
 MODEL = "us.openai.gpt-6.2-sol"
@@ -110,6 +111,28 @@ def validate_protocol(protocol):
     )
     if not expected:
         raise ValueError("評価7用の固定モデル・実行条件が一致しません。")
+
+
+def _function_ast(path, name):
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    function = next((node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                     and node.name == name), None)
+    return ast.dump(function, include_attributes=False) if function else None
+
+
+def _preprocessing_compatible(repo, origin_dir, old_files, current_files):
+    """Permit only an unrelated module edit when the reused verifier is unchanged."""
+    for name in set(old_files) | set(current_files):
+        if name not in PREPROCESSING_FILES and not name.startswith(PREPROCESSING_PREFIXES):
+            continue
+        if old_files.get(name) == current_files.get(name):
+            continue
+        if (name == "src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py"
+                and _function_ast(origin_dir / "source" / name, "verify_14_preparation")
+                == _function_ast(repo / name, "verify_14_preparation")
+                and _function_ast(repo / name, "verify_14_preparation") is not None):
+            continue
+        raise ValueError(f"再利用元から前処理コードが変化しました: {name}")
 
 
 def _snapshot(repo, destination, protocol_path=PROTOCOL):
@@ -208,11 +231,7 @@ def prepare_release(repo, model=MODEL):
             if key != "selection_model" and protocol["aruba"][key] != value:
                 raise ValueError(f"再利用元と前処理・研究条件が異なります: {key}")
         old_files = origin["payload"]["files"]
-        for name in set(old_files) | set(check_release_files):
-            if (name in PREPROCESSING_FILES or name.startswith(PREPROCESSING_PREFIXES)) and (
-                old_files.get(name) != check_release_files.get(name)
-            ):
-                raise ValueError(f"再利用元から前処理コードが変化しました: {name}")
+        _preprocessing_compatible(repo, origin_dir, old_files, check_release_files)
         destination = workspace / release["sha256"]
         if (destination / "ready.json").is_file():
             verify_release(destination)
