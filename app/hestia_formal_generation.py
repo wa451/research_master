@@ -38,6 +38,8 @@ def releases(repo: Path):
             report = read_json(results / "contract_preparation.json")
             protocol = record["payload"]["protocol"]
             code_paths = ('scripts/run_hestia_generation.py',
+                          'Hestia/src/smart_home_sim/experiments/h1_source.py',
+                          'Hestia/src/smart_home_sim/experiments/plan.py',
                           'Hestia/src/smart_home_sim/experiments/research.py',
                           'Hestia/src/smart_home_sim/experiments/research_worker.py',
                           'src/behavior_pattern_mining/generation_release.py',

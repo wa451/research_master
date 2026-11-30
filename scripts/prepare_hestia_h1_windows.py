@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import fcntl
 import json
 import os
@@ -20,7 +21,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--h1-root", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
+    if not 1 <= args.workers <= 4:
+        parser.error("--workers must be between 1 and 4")
     if os.environ.get("BPM_ALLOW_EXTERNAL_API"):
         raise ValueError("offline preparation refuses the API permission setting")
     from smart_home_sim.experiments.artifacts import read_json
@@ -73,6 +77,7 @@ def main() -> None:
             os.replace(temporary, status_path)
 
         save()
+        jobs = []
         for days in policy["train_days"]:
             window_root = output / "windows" / f"train_{days}d"
             window_root.mkdir(parents=True, exist_ok=True)
@@ -96,16 +101,33 @@ def main() -> None:
                         / condition.id
                         / f"seed_{seed}"
                     )
-                    run = output / relative
-                    materialize_h1_window(h1, condition.id, seed, days, run, release)
-                    prepare(run, ROOT)
-                    verify_prepared(run)
+                    jobs.append((condition.id, seed, days, relative))
+
+        def prepare_one(job):
+            condition_id, seed, days, relative = job
+            run = output / relative
+            materialize_h1_window(h1, condition_id, seed, days, run, release)
+            prepare(run, ROOT)
+            verify_prepared(run)
+            return relative
+
+        remaining = iter(jobs)
+        with ThreadPoolExecutor(max_workers=args.workers) as executor:
+            active = set()
+            while True:
+                while len(active) < args.workers:
+                    job = next(remaining, None)
+                    if job is None:
+                        break
+                    active.add(executor.submit(prepare_one, job))
+                if not active:
+                    break
+                done, active = wait(active, return_when=FIRST_COMPLETED)
+                for future in done:
+                    relative = future.result()
                     status["completed"].append(str(relative))
                     save()
-                    print(
-                        f"prepared {len(status['completed'])}/72: {relative}",
-                        flush=True,
-                    )
+                    print(f"prepared {len(status['completed'])}/72: {relative}", flush=True)
         if len(status["completed"]) != 72 or len(set(status["completed"])) != 72:
             raise ValueError("Hestia preparation grid is incomplete")
         status["complete"] = True

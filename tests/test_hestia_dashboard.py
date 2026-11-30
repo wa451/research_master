@@ -12,7 +12,8 @@ def test_only_releases_matching_current_generation_code_are_shown(tmp_path):
     repo = tmp_path / 'repo'
     release = repo / hestia.WORKSPACE / ('a' * 64)
     source = release / 'source'
-    names = ('scripts/run_hestia_generation.py', 'Hestia/src/smart_home_sim/experiments/research.py',
+    names = ('scripts/run_hestia_generation.py', 'Hestia/src/smart_home_sim/experiments/h1_source.py',
+             'Hestia/src/smart_home_sim/experiments/plan.py', 'Hestia/src/smart_home_sim/experiments/research.py',
              'Hestia/src/smart_home_sim/experiments/research_worker.py', 'src/behavior_pattern_mining/generation_release.py',
              'src/behavior_pattern_mining/llm/client.py', 'src/behavior_pattern_mining/llm/formal_generation.py',
              'src/behavior_pattern_mining/llm/pattern_extractor.py', 'src/behavior_pattern_mining/llm/provenance.py')
