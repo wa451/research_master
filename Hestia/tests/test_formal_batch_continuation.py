@@ -273,3 +273,52 @@ def test_extract_cli_stops_on_unknown_error(tmp_path: Path, monkeypatch: pytest.
     )
     assert result.exit_code != 0
     assert calls == [runs[0]]
+
+
+def test_parent_recovers_missing_completed_raw_before_marker_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from smart_home_sim.experiments import research
+
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "prepared.json").write_text(json.dumps({"research": {"fixture": True}}))
+    (run / "run.json").write_text(
+        json.dumps(
+            {"plan": {"llm_runs": 1, "n_states": 10, "hamming_threshold": 2, "train_days": 3}}
+        )
+    )
+    artifact = tmp_path / "artifacts"
+    prediction = artifact / "predictions/llm"
+    checkpoint = prediction / "llm_mode_records_run1"
+    checkpoint.mkdir(parents=True)
+    result = prediction / "llm_sequences_modes_10_2_3days_1.json"
+    result.write_text("[]")
+    raw = checkpoint / "state_transition_Morning_raw.txt"
+    raw.write_text("[]")
+    files = {str(p.relative_to(artifact)): research.file_hash(p) for p in (result, raw)}
+    write = {"files": files}
+    (prediction / "complete_1.json").write_text(json.dumps(write))
+    (prediction / "request.json").write_text(
+        json.dumps(
+            {"prepared_sha256": research.file_hash(run / "prepared.json"), "model_id": "model"}
+        )
+    )
+    raw.unlink()
+    monkeypatch.setattr(research, "verify_prepared", lambda _: None)
+    monkeypatch.setattr(research, "research_provenance", lambda _: {"fixture": True})
+    monkeypatch.setattr(research, "formal_release_sha", lambda: "release")
+    verified = []
+    monkeypatch.setattr(
+        research, "_verify_formal_run", lambda *_args: verified.append(True) or False
+    )
+    calls = []
+
+    def worker(*_args):
+        calls.append(True)
+        raw.write_text("[]")
+
+    monkeypatch.setattr(research, "_worker", worker)
+    research.extract(run, tmp_path, artifact, "model")
+    assert raw.read_text() == "[]"
+    assert len(calls) == 1 and len(verified) >= 2

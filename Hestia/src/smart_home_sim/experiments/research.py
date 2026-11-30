@@ -432,7 +432,39 @@ def extract(
         marker = artifact_run / f"predictions/llm/complete_{index}.json"
         output = llm_output(run, index, artifact_run)
         if marker.exists():
-            verify_files(artifact_run, read_json(marker)["files"])
+            recorded_files = read_json(marker)["files"]
+            missing = [name for name in recorded_files if not (artifact_run / name).is_file()]
+            if missing and formal_release_sha():
+                checkpoints = artifact_run / f"predictions/llm/llm_mode_records_run{index}"
+                recoverable = {
+                    str(
+                        (checkpoints / f"state_transition_{band}_{suffix}").relative_to(
+                            artifact_run
+                        )
+                    )
+                    for band in ("Morning", "Daytime", "Night", "Midnight")
+                    for suffix in ("raw.txt", "metrics.json")
+                }
+                recoverable.add(str(output.relative_to(artifact_run)))
+                if not set(missing).issubset(recoverable):
+                    raise ValueError("formal completion has missing non-recoverable files")
+                verify_files(
+                    artifact_run, {k: v for k, v in recorded_files.items() if k not in missing}
+                )
+                if _verify_formal_run(
+                    artifact_run / "predictions/llm", run, index, settings, model_id
+                ):
+                    raise ValueError("formal completion marker conflicts with a failed request")
+                try:
+                    _worker("extract", run, root, index, artifact_run / "predictions/llm", model_id)
+                except _WorkerReportedIncomplete:
+                    if _verify_formal_run(
+                        artifact_run / "predictions/llm", run, index, settings, model_id
+                    ):
+                        raise ValueError(
+                            "formal completion marker conflicts with a failed request"
+                        ) from None
+            verify_files(artifact_run, recorded_files)
             if formal_release_sha() and _verify_formal_run(
                 artifact_run / "predictions/llm", run, index, settings, model_id
             ):
