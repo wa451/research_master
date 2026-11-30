@@ -20,8 +20,8 @@ from src.behavior_pattern_mining.llm.provenance import (
 from smart_home_sim.experiments.research import _verify_formal_run
 
 
-@pytest.fixture
-def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+@pytest.fixture(params=["us.openai.gpt-6.2-sol", "us.anthropic.claude-fable-5"])
+def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest):
     bands = ["Morning", "Daytime", "Night", "Midnight"]
     release = {
         "sha256": "fixture",
@@ -38,7 +38,7 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     )
     config = SimpleNamespace(
         provider="bedrock",
-        model_name="model",
+        model_name=request.param,
         temperature=None,
         region_name="us-east-2",
         max_tokens=8192,
@@ -97,31 +97,38 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         else:
             observations.append({"time_band": band, "status": "success"})
     write_generation_status(
-        out, 1, "model", "proposed", {"K": 10, "h": 2, "days": 3}, observations, [1], bands
+        out,
+        1,
+        config.model_name,
+        "proposed",
+        {"K": 10, "h": 2, "days": 3},
+        observations,
+        [1],
+        bands,
     )
-    return out, run, {"n_states": 10, "hamming_threshold": 2, "train_days": 3}
+    return out, run, {"n_states": 10, "hamming_threshold": 2, "train_days": 3}, config.model_name
 
 
 def test_failure_evidence_is_verified(processed_run):
-    out, run, plan = processed_run
-    assert _verify_formal_run(out, run, 1, plan, "model") is True
+    out, run, plan, model = processed_run
+    assert _verify_formal_run(out, run, 1, plan, model) is True
 
 
 def test_changed_request_is_rejected(processed_run):
-    out, run, plan = processed_run
+    out, run, plan, model = processed_run
     request = next((out / "requests").glob("run1_state_transition_Morning_attempt1.json"))
     data = json.loads(request.read_text())
     data["payload"]["messages"][0]["content"] = "changed"
     request.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="request"):
-        _verify_formal_run(out, run, 1, plan, "model")
+        _verify_formal_run(out, run, 1, plan, model)
 
 
 def test_pending_stops_continuation(processed_run):
-    out, run, plan = processed_run
+    out, run, plan, model = processed_run
     (out / "requests/run1_state_transition_Night.pending").write_text("{}")
     with pytest.raises(RuntimeError, match="pending"):
-        _verify_formal_run(out, run, 1, plan, "model")
+        _verify_formal_run(out, run, 1, plan, model)
 
 
 def test_parent_continues_only_after_verified_worker_failure(
