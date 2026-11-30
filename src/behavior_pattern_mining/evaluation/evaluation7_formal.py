@@ -29,6 +29,11 @@ ORIGIN_SHA = "7fe18bcab143109678da24de6e9c92603f3cd272d89f13621fd21e6f6ddf40b4"
 WORKSPACE = "artifacts/evaluation7_gpt62_sol"
 PROTOCOL = "configs/evaluation7_gpt62_sol.json"
 MODEL = "us.openai.gpt-6.2-sol"
+OPUS_MODEL = "us.anthropic.claude-opus-5-5"
+MODEL_PROTOCOLS = {
+    MODEL: ("evaluation7_gpt62_sol_v1", PROTOCOL, WORKSPACE),
+    OPUS_MODEL: ("evaluation7_opus55_v1", "configs/evaluation7_opus55.json", "artifacts/evaluation7_opus55"),
+}
 SCOPE = "evaluation7_generation"
 MAX_WORKERS = 4
 EXPECTED_REQUESTS = 560
@@ -67,7 +72,7 @@ def protocol_of(release):
 
 
 def runtime_config(protocol):
-    return LLMRuntimeConfig(model_name=protocol["aruba"]["selection_model"], **protocol["runtime"])
+    return LLMRuntimeConfig(model_name=protocol["models"][0], **protocol["runtime"])
 
 
 def conditions(protocol):
@@ -84,10 +89,16 @@ def data_root(directory, release):
 
 def validate_protocol(protocol):
     aruba = protocol["aruba"]
+    model = protocol["models"][0]
     expected = (
         protocol.get("release_scope") == SCOPE
-        and protocol["protocol_id"] == "evaluation7_gpt62_sol_v1"
-        and protocol["models"] == [MODEL] and aruba["selection_model"] == MODEL
+        and model in MODEL_PROTOCOLS
+        and protocol["protocol_id"] == MODEL_PROTOCOLS[model][0]
+        and protocol["models"] == [model]
+        and aruba["selection_model"] == MODEL
+        and protocol.get("selection_authority", {}).get("model", MODEL) == MODEL
+        and (model != OPUS_MODEL or protocol.get("selection_authority", {}).get(
+            "opus_results_may_select_downstream_condition") is False)
         and protocol["runtime"] == dict(provider="bedrock", region_name="us-east-2", temperature=None, max_tokens=8192)
         and protocol["transport"] == dict(read_timeout=600, connect_timeout=60, retry_mode="standard", total_max_attempts=1)
         and aruba["sensor_representation"] == "individual" and aruba["generation_days"] == 14
@@ -101,7 +112,7 @@ def validate_protocol(protocol):
         raise ValueError("評価7用の固定モデル・実行条件が一致しません。")
 
 
-def _snapshot(repo, destination):
+def _snapshot(repo, destination, protocol_path=PROTOCOL):
     head = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     with subprocess.Popen(
         ["git", "-C", str(repo), "archive", head, "app", "src", "scripts", "tests", "configs",
@@ -112,7 +123,7 @@ def _snapshot(repo, destination):
             archive.extractall(destination, filter="data")
         if process.wait():
             raise RuntimeError("Gitの凍結ソースを展開できません。")
-    return snapshot_manifest(destination, PROTOCOL, head)
+    return snapshot_manifest(destination, protocol_path, head)
 
 
 def _prompts(directory, protocol):
@@ -174,14 +185,17 @@ def _input_record(repo, old_dir, directory, origin, release, k, h):
     })
 
 
-def prepare_release(repo):
+def prepare_release(repo, model=MODEL):
     """Reuse the audited inputs and publish a freshly frozen model-specific release."""
     repo = Path(repo).resolve()
-    workspace = repo / WORKSPACE
+    if model not in MODEL_PROTOCOLS:
+        raise ValueError("unsupported Evaluation 7 model")
+    protocol_id, protocol_path, workspace_name = MODEL_PROTOCOLS[model]
+    workspace = repo / workspace_name
     workspace.mkdir(parents=True, exist_ok=True)
     with exclusive_lock(workspace / "prepare.lock"), tempfile.TemporaryDirectory(dir=workspace) as temporary:
         snapshot = Path(temporary)
-        release = _snapshot(repo, snapshot)
+        release = _snapshot(repo, snapshot, protocol_path)
         check_release_files = release["payload"]["files"]
         protocol = protocol_of(release)
         validate_protocol(protocol)

@@ -383,6 +383,8 @@ uv run python scripts/evaluate_6_compare_adl_interpretation_set.py \
 
 正式releaseを指定したFull・Strictでは、評価7の選定manifestだけでなく正式完了記録と上流成果物を検証する。両手法の予定runが揃い、生成契約・選定条件・入力が一致した場合に `evaluation6_completion.json` を保存する。完了記録にはrelease、上流記録、選定条件、モデル、手法、runと入力・出力ファイルのハッシュが含まれる。記録と成果物の同時改変に対する真正性は保証しない。評価8での検証は後続フェーズで対応する。 14日状態表・STN・系列の準備記録と、同じ元ログの正解・生成契約も照合する。 FullのLLM-only生成にも `--best-condition-manifest` を渡し、選定済みK/h・元ログ・状態表・センサーマップを送信前に検証する。Strictは加えて時間帯別STNの一致を検証する。
 
+正式生成はGPT-6.2 SolまたはClaude Opus 5.5で行える。Opus用releaseはGPT-6.2 Sol評価7の正式選定K/h・manifestを親条件として検証する。Full LLM単独とStrictの契約・台帳・出力はモデル別release配下に保存し、Opus版評価7の結果は条件選定に使わない。
+
 ## 処理手順の内部仕様
 
 1. LLM出力JSONから `ADL系列ラベル` と `遷移のパターン` を読む。

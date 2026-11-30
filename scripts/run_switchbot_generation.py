@@ -106,7 +106,7 @@ def main():
             pattern_extractor.main(days=days, input_modes_dir=inputs / "network", output_dir=results,
                                    run_ids=protocol["run_ids"], n_states=params["n_states"],
                                    hamming_threshold=params["hamming_threshold"], dataset_name="switchbot",
-                                   expected_model_id=protocol["aruba"]["selection_model"],
+                                   expected_model_id=protocol["models"][0],
                                    input_preparation=verification)
         finally:
             formal_send_gate.reset(token)

@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "protocol_id": "evaluation7_opus55_v1",
+  "models": [
+    "us.anthropic.claude-opus-5-5"
+  ],
+  "selection_authority": {
+    "model": "us.openai.gpt-6.2-sol",
+    "opus_results_may_select_downstream_condition": false
+  },
+  "runtime": {
+    "provider": "bedrock",
+    "region_name": "us-east-2",
+    "temperature": null,
+    "max_tokens": 8192
+  },
+  "transport": {
+    "read_timeout": 600,
+    "connect_timeout": 60,
+    "retry_mode": "standard",
+    "total_max_attempts": 1
+  },
+  "run_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "time_bands": [
+    "Morning",
+    "Daytime",
+    "Night",
+    "Midnight"
+  ],
+  "aruba": {
+    "sensor_representation": "individual",
+    "generation_days": 14,
+    "validation_days": [
+      15,
+      154
+    ],
+    "test_days": [
+      155,
+      220
+    ],
+    "smoothing_window_sec": 5,
+    "selection_model": "us.openai.gpt-6.2-sol",
+    "n_states": [
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40
+    ],
+    "hamming_thresholds": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "selection_metric": "mean_multilabel_f1",
+    "selection_label_mode": "nine",
+    "match_mode": "exact",
+    "min_overlap_ratio_for_true_label": 0.1,
+    "downstream_condition": "new_validation_manifest_shared_by_both_models_and_methods"
+  },
+  "wakeup": {
+    "generation_semantics": "post_wakeup_activity_context",
+    "event_definition": "main-sleep-event-v1",
+    "event_scope": "secondary_temporal_support_diagnostic",
+    "event_used_for_selection": false,
+    "combined_event10_f1": false,
+    "prompt_change": false
+  },
+  "completion": {
+    "required": "all_requested_runs_all_time_bands_both_methods",
+    "empty_array": "completed_zero_prediction_no_retry",
+    "invalid_response": "terminal_retained_blocks_formal_comparison",
+    "transport_failure": "bounded_resume_same_contract",
+    "application_attempt_limit": 2,
+    "missing_runs": "error_no_imputation_no_dropping",
+    "empty_run_set_f1": 0.0,
+    "empty_event_denominator": null,
+    "legacy_scoring": "unchanged_outside_formal_protocol"
+  },
+  "stage_order": [
+    "freeze",
+    "aruba_opus_reference_generate"
+  ],
+  "input_boundary": "new_inputs_required_old_outputs_not_relabelled",
+  "release_scope": "evaluation7_generation"
+}

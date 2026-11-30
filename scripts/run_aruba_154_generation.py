@@ -136,7 +136,7 @@ def main():
                                    n_states=preparation["n_states"],
                                    hamming_threshold=preparation["hamming_threshold"],
                                    dataset_name="aruba_individual",
-                                   expected_model_id=release["payload"]["protocol"]["aruba"]["selection_model"])
+                                   expected_model_id=release["payload"]["protocol"]["models"][0])
         finally:
             formal_send_gate.reset(token)
 

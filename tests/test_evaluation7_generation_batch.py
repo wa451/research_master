@@ -10,8 +10,8 @@ from scripts import run_evaluation7_generation_batch as batch
 
 class GenerationGridTests(unittest.TestCase):
     def setUp(self):
-        self.release = {"sha256": "release", "payload": {"protocol": {"aruba": {
-            "n_states": [10, 15], "hamming_thresholds": [0],
+        self.release = {"sha256": "release", "payload": {"protocol": {
+            "models": ["sol"], "aruba": {"n_states": [10, 15], "hamming_thresholds": [0],
             "selection_model": "sol"}, "run_ids": [1]}}}
         self.config = SimpleNamespace(model_name="sol")
 

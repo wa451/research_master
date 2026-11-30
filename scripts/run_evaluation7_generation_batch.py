@@ -136,7 +136,7 @@ def run_grid(release, config, inputs, results, status_path=None, *, workers=1, c
                 pattern_extractor.main(days=14, n_states=k, hamming_threshold=h,
                     dataset_name="aruba_individual", run_ids=protocol["run_ids"],
                     input_modes_dir=inputs / target.name, output_dir=target,
-                    expected_model_id=protocol["aruba"]["selection_model"])
+                    expected_model_id=protocol["models"][0])
             except pattern_extractor.GenerationIncomplete:
                 return verify_processed_failure(target, release, config, k, h)
             return []
@@ -219,7 +219,9 @@ def run_web_release(args):
                 raise ValueError("正式releaseの準備記録が一致しません。")
         except Exception as exc:
             if not args.verify:
-                write_json(status_path, {"release": directory.name, "model": MODEL,
+                protocol_file = directory / "freeze_manifest.json"
+                model = read_json(protocol_file)["payload"]["protocol"]["models"][0] if protocol_file.is_file() else None
+                write_json(status_path, {"release": directory.name, "model": model,
                            "state": "failed", "error": str(exc), "processing_complete": False,
                            "generation_complete": False})
             raise
@@ -233,7 +235,7 @@ def run_web_release(args):
         if args.budget is not None and (not math.isfinite(args.budget) or args.budget <= 0):
             raise ValueError("概算停止額は正の有限値で指定してください。")
         config = runtime_config_from_environment()
-        if config.model_name != protocol["aruba"]["selection_model"]:
+        if config.model_name != protocol["models"][0]:
             raise ValueError("実行モデルがreleaseと一致しません。")
         active_release(config)
         stop = directory / "stop.request"
@@ -291,8 +293,8 @@ def main():
         parser.error("Web controls require --web-release")
     config = runtime_config_from_environment()
     release = active_release(config)
-    if not release or config.model_name != release["payload"]["protocol"]["aruba"]["selection_model"]:
-        raise ValueError("the formal release and Sol selection model are required")
+    if not release or config.model_name != release["payload"]["protocol"]["models"][0]:
+        raise ValueError("the formal release and generation model must match")
     if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
         raise RuntimeError("formal generation is disabled")
     result = run_grid(release, config, args.inputs_root.resolve(), args.results_root.resolve(), args.batch_status.resolve())

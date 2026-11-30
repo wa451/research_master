@@ -185,7 +185,17 @@ def selection_release(release):
     parent_protocol = parent["payload"]["protocol"]
     if parent_protocol.get("release_scope") != "evaluation7_generation":
         raise ValueError("selection parent is not an Evaluation 7 generation release")
-    for key in ("models", "runtime", "transport", "run_ids", "time_bands", "aruba"):
+    if parent_protocol.get("models") != ["us.openai.gpt-6.2-sol"]:
+        raise ValueError("downstream selection parent must be the formal GPT-6.2 Sol Evaluation 7 release")
+    models = protocol.get("models", [])
+    if len(models) != 1 or models[0] not in {"us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"}:
+        raise ValueError("downstream generation model is unsupported")
+    authority = protocol.get("selection_authority", {})
+    if (authority.get("model", "us.openai.gpt-6.2-sol") != "us.openai.gpt-6.2-sol"
+            or models[0] == "us.anthropic.claude-opus-5-5"
+            and authority.get("opus_results_may_select_downstream_condition") is not False):
+        raise ValueError("downstream K/h authority must remain GPT-6.2 Sol")
+    for key in ("runtime", "transport", "run_ids", "time_bands", "aruba"):
         if protocol.get(key) != parent_protocol.get(key):
             raise ValueError(f"downstream and selection release conditions differ: {key}")
     return parent

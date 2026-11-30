@@ -27,14 +27,17 @@ class ReleaseTests(unittest.TestCase):
             (source / "configs").mkdir(parents=True)
             (source / "src").mkdir()
             (source / "src/code.py").write_text("value = 1\n")
-            protocol = {"release_scope": "evaluation7_generation", "models": ["model"],
+            protocol = {"release_scope": "evaluation7_generation", "models": ["us.openai.gpt-6.2-sol"],
                         "runtime": {}, "transport": {}, "run_ids": [1],
-                        "time_bands": ["Morning"], "aruba": {"selection_model": "model"}}
+                        "time_bands": ["Morning"], "aruba": {"selection_model": "us.openai.gpt-6.2-sol"}}
             (source / "configs/protocol.json").write_text(json.dumps(protocol))
             parent = snapshot_manifest(source, "configs/protocol.json", "parent-commit")
             path = root / "freeze_manifest.json"
             path.write_text(json.dumps(parent))
             downstream_protocol = {**protocol, "release_scope": "downstream_generation",
+                                   "models": ["us.anthropic.claude-opus-5-5"],
+                                   "selection_authority": {"model": "us.openai.gpt-6.2-sol",
+                                       "opus_results_may_select_downstream_condition": False},
                                    "selection_parent_sha256": parent["sha256"]}
             child = {"payload": {"protocol": downstream_protocol}}
             with patch.dict(os.environ, {"BPM_SELECTION_RELEASE": str(path)}):

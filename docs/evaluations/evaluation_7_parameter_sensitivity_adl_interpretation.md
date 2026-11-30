@@ -2,6 +2,8 @@
 
 2026-10-30以降の正式再選定は[固定protocol](../research/regeneration_protocol_2026-10-30.md)を使う。`BPM_GENERATION_RELEASE`指定時はSol・全28条件・全5 run・全4時間帯・9カテゴリ・exact照合を検査し、欠損skipと旧release出力を拒否する。新best manifestへrelease SHA-256を保存し、Full/Strictは同じ選定契約を検証する。
 
+Claude Opus 5.5の評価7は、GPT-6.2 Sol版と同じ28条件・5 run・4時間帯（560要求）を生成専用workerで実行できる。Opus用protocol/release/要求契約と保存先はSol版から分離され、通常のAPI許可は既定OFF。Opus版の評価7本体・採点・条件選定は提供せず、下流K/hにも使用しない。評価5・6・8・9・10の選定元はGPT-6.2 Solの正式manifestである。
+
 > **モデル別保存:** 個別センサ条件のLLM JSON/checkpointは `results/<model>/aruba_individual_{K}_{h}_{days}days/`、holdout既定の正式な複数run集計は `results/<model>/7_param_search_14d_5runs_individual_holdout/` に保存する。部屋統合条件は互換の `aruba_{K}_{h}_{days}days/` と `7_param_search_14d_5runs_holdout/` を使う。`_holdout` がない旧出力先はlegacy全220日成果物として保持する。state seriesとnetworkは `output/<model>/` / `picture/` に残すが、表現名を含むパスで分離する。
 
 ## 目的

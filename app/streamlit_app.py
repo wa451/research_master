@@ -2466,9 +2466,15 @@ def render_results(default_dirs: list[Path], current_evaluation: str | None = No
     for directory in default_dirs:
         if directory.exists() and directory not in all_dirs:
             all_dirs.append(directory)
-    formal_dirs = sorted((PROJECT_ROOT / "results").glob(
-        f"*/downstream_gpt62_sol_v1/*/evaluation{str(current_evaluation).removeprefix('評価')}_154days"
-    ))
+    evaluation_number = str(current_evaluation).removeprefix("評価") if current_evaluation else ""
+    formal_dirs = []
+    if evaluation_number in {"5", "6", "8", "10"}:
+        formal_dirs.extend(sorted((PROJECT_ROOT / "results").glob(
+            f"*/evaluation{evaluation_number}_opus55_v1/*/evaluation{evaluation_number}_*days"
+        )))
+        formal_dirs.extend(sorted((PROJECT_ROOT / "results").glob(
+            f"*/downstream_gpt62_sol_v1/*/evaluation{evaluation_number}_*days"
+        )))
     if current_evaluation == "評価10":
         formal_dirs.extend(sorted((PROJECT_ROOT / "results").glob("*/10_real_home_temporal_generalization/*")))
     formal_dirs = [directory for directory in formal_dirs if directory.is_dir()]
@@ -2708,8 +2714,8 @@ def render_evaluation(common):
         st.warning("過去条件の再現と既存CLIの操作に使用します。保存先と成果物の出所を確認してください。")
         render_cli_workflow(common)
         return
-    if common["model_id"] != FORMAL_MODEL:
-        st.info("利用できる正式生成経路は GPT-6.2 Sol です。サイドバーでモデルを選んでください。")
+    if common["model_id"] not in NEW_MODEL_IDS:
+        st.info("正式生成にはGPT-6.2 SolまたはClaude Opus 5.5を選択してください。")
         return
     if info.dependency:
         selection, reason = selection_for_display(PROJECT_ROOT)

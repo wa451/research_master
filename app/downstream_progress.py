@@ -51,7 +51,7 @@ def check_plans(release: Path, methods, frozen=None):
                 if sha256(name) != expected_hash:
                     raise ValueError(f"{label}の前処理入力が一致しません。")
         runtime = payload["runtime"]
-        if runtime.get("model_name") != protocol["aruba"]["selection_model"]:
+        if runtime.get("model_name") != protocol["models"][0]:
             raise ValueError(f"{label}のモデルがreleaseと一致しません。")
         if "method" in plan and plan["method"] != context.get("method"):
             raise ValueError(f"{label}の手法が生成契約と一致しません。")

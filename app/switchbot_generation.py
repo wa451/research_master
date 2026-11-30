@@ -11,17 +11,22 @@ from app.formal_controls import prepare_action, refresh_at_finish
 from app.downstream_progress import generation_complete, render_plan_status
 from app.evaluation7_formal import _tail_log
 from app.utils import redact_text
-from scripts.prepare_downstream_release import prepare
+from scripts.prepare_downstream_release import MODEL_PROTOCOLS, prepare, protocol_paths
 from src.behavior_pattern_mining.generation_release import read_json, sha256
 
 
 def render(repo: Path, settings: dict):
     st.markdown("### SwitchBotのパターン生成")
     st.caption("評価7の選定条件と学習側入力を検証し、5 run × 4時間帯を生成します。")
-    if settings["model_id"] != "us.openai.gpt-6.2-sol":
-        st.info("GPT-6.2 Solを選択してください。")
+    model_id = settings["model_id"]
+    try:
+        _, workspace_relative, namespace = protocol_paths(model_id, settings.get("evaluation"))
+    except ValueError:
+        st.info("GPT-6.2 SolまたはClaude Opus 5.5を選択してください。")
         return
-    workspace = repo / "artifacts/downstream_gpt62_sol"
+    manifest, k, h = settings["formal_selection"]
+    st.caption(f"K={k}、h={h} · GPT-6.2 Solの正式選定manifest: {manifest}")
+    workspace = repo / workspace_relative
     inputs = (repo / settings["output_dir"]).resolve()
     snapshot = (repo / settings["snapshot"]).resolve()
     token = hash_bytes((str(snapshot) + "\0" + str(inputs)).encode()).hexdigest()[:16]
@@ -35,7 +40,7 @@ def render(repo: Path, settings: dict):
                       and sha256(path.parent / "source/scripts/run_switchbot_generation.py") == sha256(runner)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(extractor)),
-                     key=lambda path: ((path / "downstream_gpt62_sol_v1/results" / f"switchbot_{token}" / "patterns/generation_plan.json").is_file(), path.stat().st_mtime), reverse=True)
+                     key=lambda path: ((path / namespace / "results" / f"switchbot_{token}" / "patterns/generation_plan.json").is_file(), path.stat().st_mtime), reverse=True)
     preparation_file = inputs / "preparation.json"
     if not preparation_file.is_file():
         st.warning("次の操作　上の「前処理」を実行してください。")
@@ -52,13 +57,14 @@ def render(repo: Path, settings: dict):
         return
     st.caption(f"学習期間　{split['train_start']} 〜 {split['train_end_exclusive']}（終了日の手前まで）")
     if not choices:
-        prepare_action("switchbot_release", lambda: prepare(repo))
+        prepare_action("switchbot_release", lambda: prepare(repo, model_id, settings.get("evaluation")))
         return
     with st.expander("実験条件の詳細"):
         release = st.selectbox("凍結済みの実験条件", choices, format_func=lambda path: path.name, key="switchbot_id")
         st.code(str(inputs), language="text")
     # Isolate generation records by both snapshot and prepared-input directory.
-    root = release / "downstream_gpt62_sol_v1"
+    namespace = read_json(release / "freeze_manifest.json")["payload"]["protocol"]["protocol_id"]
+    root = release / namespace
     verification = root / "inputs" / f"switchbot_{token}_verification.json"
     results = root / "results" / f"switchbot_{token}" / "patterns"
     plans = render_plan_status(release, [("提案手法", results, True)])
@@ -66,7 +72,9 @@ def render(repo: Path, settings: dict):
     running = _running(lock)
     command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/run_switchbot_generation.py"),
                "--inputs", str(inputs), "--verification", str(verification), "--results", str(results)]
-    candidates = [path for path in workspace.glob(f"*/downstream_gpt62_sol_v1/inputs/switchbot_{token}_verification.json")
+    source_workspaces = {values[1] for scopes in MODEL_PROTOCOLS.values() for values in scopes.values()}
+    candidates = [path for candidate_workspace in source_workspaces
+                  for path in (repo / candidate_workspace).glob(f"*/*/inputs/switchbot_{token}_verification.json")
                   if path.parents[2] != release]
     if candidates and not verification.exists():
         origin = st.selectbox("再利用するSwitchBot入力検証", candidates,

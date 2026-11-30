@@ -73,6 +73,8 @@ uv run python scripts/evaluate_10_switchbot.py \
 
 下流生成画面は要求単位で1〜4並列を選べる。応答を台帳へ保存してから既存のrun出力を組み立てる。 生成完了後、画面の「生成結果を検証して評価10本体を実行」は同一release・入力検証・生成契約・20要求・成功状態・5 runとcheckpointの一致を再検査し、正式生成先の5ファイルを評価へ直接渡す。未完了・不一致の場合は停止する。旧ステップ3は従来の別保存先を参照する。
 
+正式生成はSolとOpusを選択できる。Opusは `configs/evaluation10_opus55.json` のrelease・契約・保存先をSolから分離し、GPT-6.2 Solの評価7正式manifestから固定したK/hとSwitchBot snapshot入力を検証する。Opus評価7の出力で条件を更新しない。生成工程は評価を呼び出さず、評価10本体は別操作である。
+
 APIなしでまずtrain側の状態表とSTNを固定する。
 
 ```bash

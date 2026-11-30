@@ -17,7 +17,7 @@ from app.evaluation7_selection import RELEASE_PATH
 from app.run_activity import lock_in_use
 from app.utils import redact_text
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MAX_WORKERS, MODEL, WORKSPACE, data_root, exclusive_lock, prepare_release, protocol_of,
+    MAX_WORKERS, MODEL, OPUS_MODEL, MODEL_PROTOCOLS, data_root, exclusive_lock, prepare_release, protocol_of,
 )
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, expected_cost, ledger_progress
 from src.behavior_pattern_mining.generation_release import read_json
@@ -29,10 +29,12 @@ def child_command(directory):
 
 
 def child_environment(directory, *, send=False):
+    release = read_json(directory / "freeze_manifest.json")
+    model = protocol_of(release)["models"][0]
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("BPM_", "BEDROCK_", "PYTHON"))
            or key == "BPM_EVALUATION7_OFFLINE"}
-    env.update(LLM_PROVIDER="bedrock", BEDROCK_MODEL_ID=MODEL, AWS_REGION="us-east-2",
+    env.update(LLM_PROVIDER="bedrock", BEDROCK_MODEL_ID=model, AWS_REGION="us-east-2",
                BEDROCK_MAX_TOKENS="8192", BPM_ALLOW_EXTERNAL_API="1" if send else "0",
                AWS_EC2_METADATA_DISABLED="true")
     if send:
@@ -103,6 +105,9 @@ def render_formal_scoring(directory, release, dry_run):
     active = scoring_running(directory)
     ready = status.get("generation_complete") is True and status.get("release") == release["sha256"]
     namespace = protocol_of(release)["protocol_id"]
+    if protocol_of(release)["models"][0] != MODEL:
+        st.info("Opusの評価7は参考用の生成のみです。Solの評価7選定結果を変更できません。")
+        return
     output = (directory / "source/results/gpt-6.2-sol" / namespace /
               "7_param_search_14d_5runs_individual_holdout")
     completion = output / "evaluation7_completion.json"
@@ -202,17 +207,20 @@ def _render_progress(directory, release, plan, rates, previous_running):
 def render_formal_generation(repo: Path, settings: dict):
     st.markdown("### 評価7の正式パターン生成")
     st.caption("Aruba・個別センサ・平滑化5秒・学習14日。K=10,15,20,25,30,35,40 × h=0,1,2,3 × 5 run × 4時間帯。")
-    st.caption("GPT-6.2 Sol · us-east-2 · temperature未指定 · 最大出力8,192トークン。処理はパターンの生成と保存までです。")
-    if settings["model_id"] != MODEL:
-        st.info("実行LLMモデルに GPT-6.2 Sol を選択すると正式生成を準備できます。")
+    model = settings["model_id"]
+    if model not in MODEL_PROTOCOLS:
+        st.info("GPT-6.2 SolまたはClaude Opus 5.5を選択してください。")
         return
-    workspace = repo / WORKSPACE
+    st.caption(f"{model} · us-east-2 · temperature未指定 · 最大出力8,192トークン。生成と保存のみを行います。")
+    if model == OPUS_MODEL:
+        st.caption("Opusの結果は参考用です。下流評価のK・hを変更しません。")
+    workspace = repo / MODEL_PROTOCOLS[model][2]
     choices = sorted((path.parent for path in workspace.glob("*/ready.json")),
                      key=lambda path: (path == repo / RELEASE_PATH, path.stat().st_mtime), reverse=True)
-    directory = release_picker(choices, "eval7_formal_release")
+    directory = release_picker(choices, f"eval7_formal_release_{model}")
 
     def prepare_and_verify():
-        prepared = prepare_release(repo)
+        prepared = prepare_release(repo, model)
         verify_from_web(prepared)
 
     if directory is None:

@@ -85,6 +85,8 @@ run平均・標本標準偏差はN/Aを除外する。全runがN/Aなら平均�
 
 下流生成画面は要求単位で1〜4並列を選べる。応答を台帳へ保存してから既存のrun出力を組み立てる。
 
+評価5の正式154日生成はGPT-6.2 SolまたはClaude Opus 5.5を選択できる。Opusは `configs/evaluation5_opus55.json` の専用releaseと名前空間を使い、154日状態表・state series・STNを同じGPT-6.2 Sol評価7選定K/hから検証して再利用する。Opus結果はSolの結果や評価7選定manifestを上書きしない。正式生成開始はreleaseと要求数を確認した明示操作であり、生成工程は採点を起動しない。
+
 ## 入力と出力
 
 ### 入力

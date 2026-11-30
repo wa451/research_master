@@ -13,7 +13,7 @@ from unittest.mock import patch
 from app.evaluation7_formal import child_command, child_environment, launch_from_web, running
 from scripts import run_evaluation7_generation_batch as batch
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MODEL, condition_name, data_root, exclusive_lock,
+    MODEL, OPUS_MODEL, condition_name, data_root, exclusive_lock,
 )
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, expected_cost, ledger_progress
 
@@ -25,12 +25,13 @@ class FormalWebTests(unittest.TestCase):
         self.root = Path(self.tmp.name) / "fixture"
         self.root.mkdir()
         self.release = {"sha256": "fixture", "payload": {"protocol": {
-            "protocol_id": "fixture-protocol", "aruba": {
+            "protocol_id": "fixture-protocol", "models": [MODEL], "aruba": {
                 "n_states": [10, 15, 20, 25], "hamming_thresholds": [0], "selection_model": MODEL,
             }, "run_ids": [1], "time_bands": ["Morning"],
         }}}
         self.config = SimpleNamespace(model_name=MODEL)
         self.status = self.root / "status.json"
+        (self.root / "freeze_manifest.json").write_text(json.dumps(self.release))
         for name in ("connect", "connect_ex", "sendto"):
             network_block = patch.object(socket.socket, name, side_effect=AssertionError("offline"))
             network_block.start()
@@ -52,6 +53,16 @@ class FormalWebTests(unittest.TestCase):
             actual = child_environment(self.root, send=True)
             self.assertEqual(actual["BEDROCK_MODEL_ID"], MODEL)
             self.assertEqual(actual["BPM_GENERATION_RELEASE"], str(self.root / "freeze_manifest.json"))
+
+    def test_opus_model_is_passed_to_its_isolated_worker(self):
+        release = dict(self.release)
+        release["payload"] = dict(self.release["payload"])
+        release["payload"]["protocol"] = dict(self.release["payload"]["protocol"])
+        release["payload"]["protocol"]["models"] = [OPUS_MODEL]
+        (self.root / "freeze_manifest.json").write_text(json.dumps(release))
+        environment = child_environment(self.root, send=True)
+        self.assertEqual(environment["BEDROCK_MODEL_ID"], OPUS_MODEL)
+        self.assertEqual(environment["BPM_ALLOW_EXTERNAL_API"], "1")
 
     def test_offline_launch_never_spawns(self):
         with patch.dict(os.environ, {"BPM_EVALUATION7_OFFLINE": "1"}), patch("subprocess.Popen") as process:

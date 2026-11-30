@@ -2,6 +2,8 @@
 
 > **モデル別保存:** 評価6detailsまたは154日proposed JSONは現在モデルの `results/<model>/` から読み、結果は `results/<model>/8_vs_llm_own_id_fixed/` または `results/<model>/8_proposed_own_id_fixed/` に保存する。照合用state seriesも同じモデルの `output/<model>/` から読む。評価8は新しいLLM呼出しを行わない。
 
+評価8の154日正式経路は評価5と共通のパターン生成workerを使用する。GPT-6.2 SolまたはClaude Opus 5.5の専用releaseで生成し、OpusはGPT-6.2 Sol評価7が選定したK/hとそのmanifestを検証する。生成出力はモデル別・評価別namespaceに保存し、評価8の集計・採点は生成と別操作である。
+
 ## 目的
 
 評価8は評価6のADL解釈ラベルset一致指標を置き換えない後段分析である。抽出済みパターンを代表状態系列上の出現回数でLow / Middle / Highに分け、高頻度パターンほどADLラベル整合性が安定するかを確認する。頻度が高いこと自体は有用性の十分条件として扱わない。

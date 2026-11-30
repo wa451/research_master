@@ -14,18 +14,20 @@ from app.downstream_progress import render_plan_status, render_progress
 from app.formal_controls import generation_confirmation, prepare_action, refresh_at_finish, release_picker
 from app.run_activity import lock_in_use
 from app.utils import redact_text
-from scripts.prepare_downstream_release import prepare
+from scripts.prepare_downstream_release import prepare, protocol_paths
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
-from src.behavior_pattern_mining.generation_release import sha256
+from src.behavior_pattern_mining.generation_release import read_json, sha256
 
 
 def _environment(repo, release, *, send=False):
+    protocol = read_json(release / "freeze_manifest.json")["payload"]["protocol"]
+    model_id = protocol["models"][0]
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("BPM_", "BEDROCK_", "PYTHON"))}
     env.update(BPM_GENERATION_RELEASE=str(release / "freeze_manifest.json"),
                BPM_SELECTION_RELEASE=str(repo / RELEASE_PATH / "freeze_manifest.json"),
                BPM_ALLOW_EXTERNAL_API="1" if send else "0", AWS_EC2_METADATA_DISABLED="true",
-               LLM_PROVIDER="bedrock", BEDROCK_MODEL_ID="us.openai.gpt-6.2-sol",
+               LLM_PROVIDER="bedrock", BEDROCK_MODEL_ID=model_id,
                AWS_REGION="us-east-2", BEDROCK_MAX_TOKENS="8192")
     return env
 
@@ -64,12 +66,16 @@ def _launch(command, repo, release, lock, log, *, send=False, pass_lock=False, a
 def render(repo: Path, settings: dict):
     st.markdown("### 154日・提案手法のパターン生成")
     st.caption("評価5と評価8で共用。評価7で選定したK・hを使用し、5 run × 4時間帯を生成します。")
-    if settings["model_id"] != "us.openai.gpt-6.2-sol":
-        st.info("GPT-6.2 Solを選択してください。")
+    model_id = settings["model_id"]
+    try:
+        _, workspace_relative, namespace = protocol_paths(model_id, settings.get("evaluation"))
+    except ValueError:
+        st.info("GPT-6.2 SolまたはClaude Opus 5.5を選択してください。")
         return
     manifest, k, h = settings["formal_selection"]
+    st.caption(f"K={k}、h={h} · GPT-6.2 Solの正式選定manifest: {manifest}")
     condition = f"aruba_154_{k}_{h}"
-    workspace = repo / "artifacts/downstream_gpt62_sol"
+    workspace = repo / workspace_relative
     current_runner = repo / "scripts/run_aruba_154_generation.py"
     current_extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
     parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
@@ -78,15 +84,16 @@ def render(repo: Path, settings: dict):
                       and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(current_extractor)),
-                     key=lambda path: ((path / f"downstream_gpt62_sol_v1/inputs/{condition}/input_preparation_154.json").is_file(),
+                      key=lambda path: ((path / f"{namespace}/inputs/{condition}/input_preparation_154.json").is_file(),
                                        path.stat().st_mtime), reverse=True)
     release = release_picker(choices, "aruba154_id")
     if release is None:
-        prepare_action("aruba154_release", lambda: prepare(repo))
+        prepare_action("aruba154_release", lambda: prepare(repo, model_id, settings.get("evaluation")))
         st.caption("次に154日分の入力を検証します。")
         return
     source = release / "source"
-    root = release / "downstream_gpt62_sol_v1"
+    namespace = read_json(release / "freeze_manifest.json")["payload"]["protocol"]["protocol_id"]
+    root = release / namespace
     inputs = root / f"inputs/{condition}"
     results = root / f"results/{condition}"
     plans = render_plan_status(release, [("提案手法", results, True)])
@@ -94,8 +101,14 @@ def render(repo: Path, settings: dict):
     gen_lock = results.parent / "generation.lock"
     preparing = _running(prep_lock)
     running = _running(gen_lock)
-    candidates = [path for path in workspace.glob(f"*/downstream_gpt62_sol_v1/inputs/{condition}/input_preparation_154.json")
+    source_workspaces = {values[1] for scopes in MODEL_PROTOCOLS.values() for values in scopes.values()}
+    candidates = [path for candidate_workspace in source_workspaces
+                  for path in (repo / candidate_workspace).glob(f"*/{namespace}/inputs/{condition}/input_preparation_154.json")
                   if path.parents[3] != release]
+    if not candidates:
+        candidates = [path for candidate_workspace in source_workspaces
+                      for path in (repo / candidate_workspace).glob(f"*/*/inputs/{condition}/input_preparation_154.json")
+                      if path.parents[3] != release]
     if not plans and candidates and not inputs.exists():
         origin = st.selectbox("再利用する検証済み154日入力", candidates,
                               format_func=lambda path: path.parents[3].name, key="aruba154_reuse_source")

@@ -14,7 +14,7 @@ class DownstreamProgressTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.protocol = {"run_ids": [1], "time_bands": ["Morning", "Night"],
+        self.protocol = {"models": ["model"], "run_ids": [1], "time_bands": ["Morning", "Night"],
                          "aruba": {"selection_model": "model"}}
         payload = {"protocol": self.protocol}
         self.release = self.root / digest(payload)

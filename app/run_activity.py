@@ -12,12 +12,14 @@ import streamlit as st
 from app.batch_runner import cancellation_request_path, discover_batch_statuses, read_json, request_batch_cancellation
 from app.command_builder import display_path
 from app.utils import load_history, redact_text
-from src.behavior_pattern_mining.evaluation.evaluation7_formal import WORKSPACE, data_root
+from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
+    MODEL_PROTOCOLS as EVALUATION7_MODEL_PROTOCOLS, WORKSPACE, data_root,
+)
+from scripts.prepare_downstream_release import MODEL_PROTOCOLS as DOWNSTREAM_MODEL_PROTOCOLS
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, ledger_progress
 
 
 _MODEL = "GPT-6.2 Sol"
-_DOWNSTREAM = "downstream_gpt62_sol_v1"
 _STATES = {
     "queued": "待機中",
     "running": "実行中",
@@ -129,7 +131,10 @@ def _evaluation7_activity(directory: Path, active: bool):
     release = read_json(directory / "freeze_manifest.json")
     log = directory / "generation.log"
     stop = directory / "stop.request"
-    job = Activity(("評価7",), "パターン生成", "要確認", path, updated=modified(path),
+    model_id = release.get("payload", {}).get("protocol", {}).get("models", ["取得不可"])[0] if release else "取得不可"
+    model_label = {"us.openai.gpt-6.2-sol": "GPT-6.2 Sol",
+                   "us.anthropic.claude-opus-5-5": "Claude Opus 5.5"}.get(model_id, model_id)
+    job = Activity(("評価7",), "パターン生成", "要確認", path, model=model_label, updated=modified(path),
                    log=log, stop=stop if active else None)
     try:
         if release is None or release["sha256"] != directory.name:
@@ -189,6 +194,10 @@ def _downstream_activity(root: Path, active: bool):
 
     release = root.parents[2]
     evaluations, title, targets = _downstream_target(root)
+    protocol = read_json(release / "freeze_manifest.json")["payload"]["protocol"]
+    model_id = protocol["models"][0]
+    model_label = {"us.openai.gpt-6.2-sol": "GPT-6.2 Sol",
+                   "us.anthropic.claude-opus-5-5": "Claude Opus 5.5"}.get(model_id, model_id)
     plans = []
     statuses = []
     updated = []
@@ -203,7 +212,8 @@ def _downstream_activity(root: Path, active: bool):
         updated.extend(value for value in (modified(status_path), modified(path)) if value)
 
     stop = root.parent / "stop.request"
-    job = Activity(evaluations, f"パターン生成・{title}", "要確認", root, updated=max(updated, default=None))
+    job = Activity(evaluations, f"パターン生成・{title}", "要確認", root, model=model_label,
+                   updated=max(updated, default=None))
     try:
         rows = request_rows(plans, active)
         job.state, job.progress, job.details = generation_summary(
@@ -296,48 +306,59 @@ def discover_activity(repo):
         tracked.details = {**tracked.details, **summary.details}
         tracked.updated = max(filter(None, (tracked.updated, summary.updated)), default=None)
 
-    for ready in (repo / WORKSPACE).glob("*/ready.json"):
-        directory = ready.parent
-        merge_generation(_evaluation7_activity(directory, lock_in_use(directory / "run.lock")), directory)
-        scoring_log = directory / "scoring.log"
-        if scoring_log.is_file() and not any(job.log == scoring_log for job in jobs):
-            completion = next((directory / "source/results").glob(
-                "gpt-6.2-sol/*/7_param_search_14d_5runs_individual_holdout/evaluation7_completion.json"), None)
-            state = "実行中" if lock_in_use(directory / "scoring.lock") else "正常完了" if completion else "要確認"
-            jobs.append(Activity(("評価7",), "採点とK・h選定", state, scoring_log, log=scoring_log,
-                                 updated=modified(completion or scoring_log)))
-    for release in (repo / "artifacts/downstream_gpt62_sol").glob("*/freeze_manifest.json"):
-        base = release.parent / _DOWNSTREAM / "results"
-        for root in base.glob("*"):
-            if not root.is_dir() or not _downstream_target(root)[0]:
-                continue
-            try:
-                # SwitchBot has a distinct lock per snapshot/input pair. Aruba
-                # shares one lock across methods, so the lock alone cannot identify a method.
-                switchbot = root.name.startswith("switchbot_")
-                lock = root / "generation.lock" if switchbot else base / "generation.lock"
-                tracked = latest_by_target.get(root)
-                active = bool(tracked and tracked.state in LIVE_STATES)
-                if switchbot and lock not in tracked_locks:
-                    active = lock_in_use(lock)
-                job = _downstream_activity(root, active)
-            except (OSError, KeyError, TypeError, ValueError):
-                job = Activity(_downstream_target(root)[0], "パターン生成", "要確認", root)
-            if job:
-                merge_generation(job, root)
-            if active and not job:
-                jobs.append(Activity(("評価10",), "入力の検証", "準備中", root))
-            if root / "evaluation.lock" not in tracked_locks and lock_in_use(root / "evaluation.lock"):
-                jobs.append(Activity(("評価10",), "採点", "実行中", root / "evaluation.lock"))
-        if base / "generation.lock" not in tracked_locks and lock_in_use(base / "generation.lock"):
-            jobs.append(Activity(("評価5", "評価6", "評価8"), "Arubaの下流処理", "実行中", base / "generation.lock",
-                                 detail="既存の共有ロックで稼働を検知。実行中の手法を特定できる記録がありません。"))
-        prep_log = release.parent / "prepare_154.log"
-        if prep_log.is_file() and not any(job.log == prep_log for job in jobs):
-            ready = any((release.parent / _DOWNSTREAM / "inputs").glob("aruba_154_*/input_preparation_154.json"))
-            state = "準備中" if lock_in_use(release.parent / "prepare_154.lock") else "準備完了" if ready else "要確認"
-            jobs.append(Activity(("評価5", "評価8"), "154日入力の準備", state, prep_log,
-                                 updated=modified(prep_log), log=prep_log))
+    for model_id, scopes in EVALUATION7_MODEL_PROTOCOLS.items():
+        workspace_name = scopes[2]
+        for ready in (repo / workspace_name).glob("*/ready.json"):
+            directory = ready.parent
+            merge_generation(_evaluation7_activity(directory, lock_in_use(directory / "run.lock")), directory)
+            scoring_log = directory / "scoring.log"
+            if model_id == "us.openai.gpt-6.2-sol" and scoring_log.is_file() and not any(job.log == scoring_log for job in jobs):
+                completion = next((directory / "source/results").glob(
+                    "gpt-6.2-sol/*/7_param_search_14d_5runs_individual_holdout/evaluation7_completion.json"), None)
+                state = "実行中" if lock_in_use(directory / "scoring.lock") else "正常完了" if completion else "要確認"
+                jobs.append(Activity(("評価7",), "採点とK・h選定", state, scoring_log, log=scoring_log,
+                                     updated=modified(completion or scoring_log)))
+    downstream_workspaces = {
+        (model_id, scope, values[1])
+        for model_id, scopes in DOWNSTREAM_MODEL_PROTOCOLS.items()
+        for scope, values in scopes.items()
+    }
+    for model_id, scope, workspace_name in sorted(downstream_workspaces, key=lambda row: (row[0], row[1])):
+        for release in (repo / workspace_name).glob("*/freeze_manifest.json"):
+            protocol = read_json(release)["payload"]["protocol"]
+            namespace = protocol["protocol_id"]
+            base = release.parent / namespace / "results"
+            for root in base.glob("*"):
+                if not root.is_dir() or not _downstream_target(root)[0]:
+                    continue
+                try:
+                    switchbot = root.name.startswith("switchbot_")
+                    lock = root / "generation.lock" if switchbot else base / "generation.lock"
+                    tracked = latest_by_target.get(root)
+                    active = bool(tracked and tracked.state in LIVE_STATES)
+                    if switchbot and lock not in tracked_locks:
+                        active = lock_in_use(lock)
+                    job = _downstream_activity(root, active)
+                except (OSError, KeyError, TypeError, ValueError):
+                    job = Activity(_downstream_target(root)[0], "パターン生成", "要確認", root)
+                if job:
+                    merge_generation(job, root)
+                if active and not job:
+                    jobs.append(Activity(("評価10",), "入力の検証", "準備中", root))
+                if root / "evaluation.lock" not in tracked_locks and lock_in_use(root / "evaluation.lock"):
+                    jobs.append(Activity(("評価10",), "採点", "実行中", root / "evaluation.lock"))
+            if base / "generation.lock" not in tracked_locks and lock_in_use(base / "generation.lock"):
+                jobs.append(Activity(("評価5", "評価6", "評価8"), "Arubaの下流処理", "実行中", base / "generation.lock",
+                                     detail="既存の共有ロックで稼働を検知。実行中の手法を特定できる記録がありません。"))
+            prep_log = release.parent / "prepare_154.log"
+            if prep_log.is_file() and not any(job.log == prep_log for job in jobs):
+                ready = any((release.parent / namespace / "inputs").glob("aruba_154_*/input_preparation_154.json"))
+                state = "準備中" if lock_in_use(release.parent / "prepare_154.lock") else "準備完了" if ready else "要確認"
+                evaluations = (scope,) if scope != "default" else ("評価5", "評価6", "評価8", "評価10")
+                jobs.append(Activity(evaluations, "154日入力の準備", state, prep_log,
+                                     model={"us.openai.gpt-6.2-sol": "GPT-6.2 Sol",
+                                            "us.anthropic.claude-opus-5-5": "Claude Opus 5.5"}.get(model_id, model_id),
+                                     updated=modified(prep_log), log=prep_log))
     return sorted(jobs, key=lambda job: job.updated or "", reverse=True)
 
 

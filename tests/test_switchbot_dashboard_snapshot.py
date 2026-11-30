@@ -14,7 +14,8 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
             root = Path(directory)
             release = root / 'artifacts/downstream_gpt62_sol/release'
             (release / 'source/scripts').mkdir(parents=True)
-            (release / 'freeze_manifest.json').touch()
+            (release / 'freeze_manifest.json').write_text(json.dumps({'payload': {'protocol': {
+                'protocol_id': 'downstream_gpt62_sol_v1'}}}))
             (release / 'source/scripts/run_switchbot_generation.py').touch()
             (release / 'source/scripts/evaluate_10_formal_generation.py').touch()
             inputs = root / 'inputs'
@@ -30,6 +31,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
                  patch.object(switchbot_generation, 'sha256', return_value='same'), \
                  patch.object(switchbot_generation, 'render_plan_status') as plans:
                 switchbot_generation.render(root, {'model_id': 'us.openai.gpt-6.2-sol',
+                    'evaluation': '評価10', 'formal_selection': ('selection.json', 15, 0),
                     'output_dir': str(inputs), 'snapshot': str(root / 'new-snapshot')})
             ui.error.assert_called_once()
             self.assertIn('一致しません', ui.error.call_args.args[0])
@@ -40,7 +42,8 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
             root = Path(directory)
             release = root / 'artifacts/downstream_gpt62_sol/release'
             (release / 'source/scripts').mkdir(parents=True)
-            (release / 'freeze_manifest.json').touch()
+            (release / 'freeze_manifest.json').write_text(json.dumps({'payload': {'protocol': {
+                'protocol_id': 'downstream_gpt62_sol_v1'}}}))
             (release / 'source/scripts/run_switchbot_generation.py').touch()
             (release / 'source/scripts/evaluate_10_formal_generation.py').touch()
             inputs, snapshot = root / 'new-inputs', root / 'new-snapshot'
@@ -59,6 +62,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
                  patch.object(switchbot_generation, '_running', return_value=False), \
                  patch.object(switchbot_generation, '_launch') as launch:
                 switchbot_generation.render(root, {'model_id': 'us.openai.gpt-6.2-sol',
+                    'evaluation': '評価10', 'formal_selection': ('selection.json', 15, 0),
                     'output_dir': str(inputs), 'snapshot': str(snapshot), 'dry_run': True, 'results_dir': 'results', 'method': 'llm'})
             command = launch.call_args.args[0]
             self.assertEqual(command[command.index('--inputs') + 1], str(inputs.resolve()))
@@ -72,7 +76,8 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
             root = Path(directory)
             release = root / 'artifacts/downstream_gpt62_sol/release'
             (release / 'source/scripts').mkdir(parents=True)
-            (release / 'freeze_manifest.json').touch()
+            (release / 'freeze_manifest.json').write_text(json.dumps({'payload': {'protocol': {
+                'protocol_id': 'downstream_gpt62_sol_v1'}}}))
             (release / 'source/scripts/run_switchbot_generation.py').touch()
             (release / 'source/scripts/evaluate_10_formal_generation.py').touch()
             ui = MagicMock()
@@ -82,6 +87,7 @@ class SwitchBotSnapshotPanelTests(unittest.TestCase):
                  patch.object(switchbot_generation, 'sha256', return_value='same'), \
                  patch.object(switchbot_generation, 'render_plan_status') as plans:
                 switchbot_generation.render(root, {'model_id': 'us.openai.gpt-6.2-sol',
+                    'evaluation': '評価10', 'formal_selection': ('selection.json', 15, 0),
                     'output_dir': 'missing', 'snapshot': 'new-snapshot'})
             ui.warning.assert_called_once()
             plans.assert_not_called()
