@@ -95,7 +95,7 @@ def prepared_grid(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return inputs, results, plan, release
 
 
-def test_contract_grid_without_api(prepared_grid, monkeypatch):
+def test_contract_grid_without_api(prepared_grid, monkeypatch, tmp_path, capsys):
     inputs, results, plan, release = prepared_grid
     monkeypatch.setattr(
         sys,
@@ -132,6 +132,50 @@ def test_contract_grid_without_api(prepared_grid, monkeypatch):
     assert not list(results.rglob("*.pending")) and not list(
         results.rglob("*_response.json")
     )
+    from scripts import estimate_hestia_generation_cost
+
+    rates = tmp_path / "rates.json"
+    rates.write_text(
+        json.dumps(
+            {
+                "us.openai.gpt-6.2-sol": {
+                    "input": 1,
+                    "output": 2,
+                    "threshold": 1,
+                    "high_input": 3,
+                    "high_output": 4,
+                }
+            }
+        )
+    )
+    capsys.readouterr()
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "estimate",
+            "--report",
+            str(results / "contract_preparation.json"),
+            "--rates-json",
+            str(rates),
+        ],
+    )
+    estimate_hestia_generation_cost.main()
+    cost = json.loads(capsys.readouterr().out)
+    sol = next(
+        item
+        for item in cost["groups"]
+        if item["model"] == "us.openai.gpt-6.2-sol" and item["dimension"] == "all"
+    )
+    fable = next(
+        item
+        for item in cost["groups"]
+        if item["model"] == "us.anthropic.claude-fable-5" and item["dimension"] == "all"
+    )
+    assert sol["requests"] == fable["requests"] == 1440
+    expected = (sol["input_tokens"] * 3 + sol["normal_output_tokens"] * 4) / 1_000_000
+    assert sol["scenarios_usd"]["normal_one"] == pytest.approx(expected)
+    assert fable["rates"] is None and "scenarios_usd" not in fable
 
 
 def test_missing_run_rejected_before_contract_creation(prepared_grid, monkeypatch):

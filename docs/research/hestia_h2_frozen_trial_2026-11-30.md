@@ -27,3 +27,5 @@ H-1の `full/runs/compact_base/seed_11` から `_materialize_run` で3日学習�
 候補protocol `configs/hestia_candidate_20261130_v1.json` は両候補モデルとH-1生成元ハッシュを含むが承認待ちである。契約作成・生成専用の `scripts/run_hestia_generation.py` を追加し、72条件の検証・144契約・2,880要求の集計と再実行を人工データで確認した。候補releaseではextractを拒否する。実データ72条件と最新版の凍結版での契約生成・正式CLIの統合確認は未完了である。
 
 再実行可能な統合テスト `tests/test_hestia_frozen_e2e.py` は、ローカルH-1 rawがある場合、独立checkout・venv・試験releaseを作り、実前処理worker、両候補モデルのモック、形式違反後の継続、完了済みraw・metricsの正確な復旧と再送防止を一時ディレクトリで検証する。通信は試験venvで遮断し、試験用成果物を正式成果物に使用しない。
+
+`scripts/estimate_hestia_generation_cost.py` は全144契約を実ファイルから照合し、各要求の文字数・バイト数・ローカルトークン概算を再計算したうえで、モデル・期間・住宅条件別の出力と費用シナリオを計算する。単価JSONは手動で指定し、省略時は料金未確定となる。通常出力は既定で1,000 token/要求という仮定であり、変更可能。任意の入力規模境界と高低単価が指定された場合は、要求ごとのローカル概算で区分する。実トークン数・料金区分・AWS請求額は保証しない。
