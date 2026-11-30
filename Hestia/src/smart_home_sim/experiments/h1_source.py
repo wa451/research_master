@@ -76,9 +76,23 @@ def materialize_h1_window(
         "plan": plan.model_dump(mode="json"),
     }:
         raise ValueError("H-1 raw run identity differs from its plan")
+    window_plan = _window_payload(plan, days)
     if output.exists():
-        raise FileExistsError(f"refusing to reuse existing H-1 window: {output}")
-    _materialize_run(raw, output, _window_payload(plan, days))
+        marker_path = output / "generated.json"
+        if not marker_path.is_file():
+            raise FileExistsError(f"incomplete H-1 window: {output}")
+        verify_h1_window(output, release)
+        previous = read_json(marker_path)
+        verify_files(output, previous["files"])
+        expected_settings = {
+            "condition": matching[0].model_dump(mode="json"),
+            "seed": seed,
+            "plan": window_plan.model_dump(mode="json"),
+        }
+        if read_json(output / "run.json") != expected_settings:
+            raise ValueError("existing H-1 window condition mismatch")
+        return
+    _materialize_run(raw, output, window_plan)
     window_marker = output / "generated.json"
     window = read_json(window_marker)
     window["formal_release_sha256"] = release["sha256"]

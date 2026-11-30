@@ -86,6 +86,9 @@ def test_new_window_is_bound_without_changing_raw(h1_fixture):
     assert marker["h1_source"]["raw_marker_sha256"] == before
     assert file_hash(raw / "generated.json") == before
     assert len((output / "input/train.txt").read_text().splitlines()) == 1
+    saved_marker = (output / "generated.json").read_bytes()
+    materialize_h1_window(h1, "compact_base", 11, 3, output, release)
+    assert (output / "generated.json").read_bytes() == saved_marker
     verify_h1_window(output, release)
     (raw / "input/sensors.txt").write_text("changed")
     with pytest.raises(ValueError, match="artifact changed"):
