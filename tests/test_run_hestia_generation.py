@@ -126,6 +126,8 @@ def test_contract_grid_without_api(prepared_grid, monkeypatch, tmp_path, capsys)
     ):
         script.main()
         script.main()
+        monkeypatch.setattr(sys, 'argv', ['run', '--stage', 'verify', '--inputs', str(inputs), '--results', str(results)])
+        script.main()
     report = json.loads((results / "contract_preparation.json").read_text())
     assert (report["contracts"], report["requests"], report["sent"]) == (144, 2880, 0)
     assert len(list(results.rglob("generation_contract.json"))) == 144
@@ -264,3 +266,111 @@ def test_approved_batch_without_api_permission_never_extracts(prepared_grid, mon
         script.main()
     extract.assert_not_called()
     assert not results.exists()
+
+
+@pytest.mark.parametrize(('workers', 'days', 'expected'), [(1, ['3'], 36), (2, [], 144)])
+def test_batch_parallel_models_and_incomplete_condition(prepared_grid, monkeypatch, workers, days, expected):
+    import threading
+    import time
+    from smart_home_sim.experiments.research import FormalGenerationIncomplete
+
+    inputs, results, plan, release = prepared_grid
+    protocol = release['payload']['protocol']
+    protocol['approval_status'] = 'approved_models_generation_not_authorized'
+    protocol['models'] = ['us.openai.gpt-6.2-sol', 'us.anthropic.claude-opus-5-5']
+    common = ['run', '--inputs', str(inputs), '--results', str(results)]
+    active = 0
+    maximum = 0
+    calls = []
+    mutex = threading.Lock()
+
+    def fake_extract(run, root, target, model, stop):
+        nonlocal active, maximum
+        with mutex:
+            active += 1
+            maximum = max(maximum, active)
+            calls.append((run, target, model))
+            first = len(calls) == 1
+        time.sleep(0.005)
+        with mutex:
+            active -= 1
+        if first:
+            raise FormalGenerationIncomplete('saved invalid response')
+
+    with (patch('src.behavior_pattern_mining.generation_release.active_release', return_value=release),
+          patch('smart_home_sim.experiments.plan.ExperimentPlan.model_validate', return_value=plan),
+          patch('src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan'),
+          patch('smart_home_sim.experiments.research.verify_prepared')):
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'contracts'])
+        script.main()
+        monkeypatch.setenv('BPM_ALLOW_EXTERNAL_API', '1')
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'extract', '--allow-api', '--all-models', '--workers', str(workers)] + (['--train-days'] + days if days else []))
+        with patch('smart_home_sim.experiments.research.extract', side_effect=fake_extract), pytest.raises(RuntimeError, match='1 incomplete'):
+            script.main()
+    status = json.loads((results / 'generation_batch_status.json').read_text())
+    assert maximum == workers and len(calls) == expected
+    assert {model for _, _, model in calls} == set(protocol['models'])
+    assert len({target for _, target, _ in calls}) == expected
+    assert not status['generation_complete'] and len(status['incomplete']) == 1 and status['workers'] == workers
+
+
+def test_batch_stops_assigning_after_fatal(prepared_grid, monkeypatch):
+    import threading
+    import time
+
+    inputs, results, plan, release = prepared_grid
+    model = release['payload']['protocol']['models'][0]
+    release['payload']['protocol']['approval_status'] = 'approved_models_generation_not_authorized'
+    common = ['run', '--inputs', str(inputs), '--results', str(results)]
+    both_started = threading.Barrier(2, timeout=5)
+    calls = []
+    mutex = threading.Lock()
+
+    def fake_extract(run, root, target, model_id, stop):
+        with mutex:
+            calls.append(run)
+            first = len(calls) == 1
+        both_started.wait()
+        if first:
+            raise RuntimeError('fatal worker')
+        deadline = time.monotonic() + 5
+        while not stop.exists() and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert stop.exists()
+
+    with (patch('src.behavior_pattern_mining.generation_release.active_release', return_value=release),
+          patch('smart_home_sim.experiments.plan.ExperimentPlan.model_validate', return_value=plan),
+          patch('src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan'),
+          patch('smart_home_sim.experiments.research.verify_prepared')):
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'contracts'])
+        script.main()
+        monkeypatch.setenv('BPM_ALLOW_EXTERNAL_API', '1')
+        monkeypatch.setenv('BEDROCK_MODEL_ID', model)
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'extract', '--allow-api', '--model-id', model, '--workers', '2'])
+        with patch('smart_home_sim.experiments.research.extract', side_effect=fake_extract), pytest.raises(RuntimeError, match='fatal worker'):
+            script.main()
+    status = json.loads((results / 'generation_batch_status.json').read_text())
+    assert len(calls) == 2 and status['state'] == 'failed' and len(status['completed']) == 1
+
+
+def test_batch_rejects_unresolved_pending_before_any_worker(prepared_grid, monkeypatch):
+    inputs, results, plan, release = prepared_grid
+    model = release['payload']['protocol']['models'][0]
+    release['payload']['protocol']['approval_status'] = 'approved_models_generation_not_authorized'
+    common = ['run', '--inputs', str(inputs), '--results', str(results)]
+    with (patch('src.behavior_pattern_mining.generation_release.active_release', return_value=release),
+          patch('smart_home_sim.experiments.plan.ExperimentPlan.model_validate', return_value=plan),
+          patch('src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan'),
+          patch('smart_home_sim.experiments.research.verify_prepared')):
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'contracts'])
+        script.main()
+        contracts = sorted((results / 'gpt-6.2-sol').rglob('generation_contract.json'))
+        requests = contracts[-1].parent / 'requests'
+        requests.mkdir()
+        (requests / 'test.pending').write_text(json.dumps({'request': 'test_attempt1'}))
+        monkeypatch.setenv('BPM_ALLOW_EXTERNAL_API', '1')
+        monkeypatch.setenv('BEDROCK_MODEL_ID', model)
+        monkeypatch.setattr(sys, 'argv', common + ['--stage', 'extract', '--allow-api', '--model-id', model, '--workers', '2'])
+        with patch('smart_home_sim.experiments.research.extract') as extract, pytest.raises(RuntimeError, match='unresolved pending'):
+            script.main()
+        extract.assert_not_called()

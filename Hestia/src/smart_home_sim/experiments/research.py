@@ -270,8 +270,13 @@ def _worker(
     run_id: int = 1,
     llm_output_dir: Path | None = None,
     expected_model_id: str | None = None,
+    stop_file: Path | None = None,
 ) -> None:
     environment = dict(os.environ)
+    if expected_model_id:
+        environment["BEDROCK_MODEL_ID"] = expected_model_id
+    if stop_file is not None:
+        environment["BPM_HESTIA_STOP_FILE"] = str(stop_file)
     if environment.get("BPM_GENERATION_RELEASE"):
         expected_worker = root / "Hestia/src/smart_home_sim/experiments/research_worker.py"
         if Path(__file__).with_name("research_worker.py").resolve() != expected_worker.resolve():
@@ -311,6 +316,8 @@ def _worker(
         and environment.get("BPM_GENERATION_RELEASE")
     ):
         raise _WorkerReportedIncomplete(f"inspect {log}")
+    if result.returncode == 76 and stop_file is not None and stop_file.exists():
+        raise InterruptedError("Hestia worker stopped before the next send")
     if result.returncode:
         raise RuntimeError(f"research {action} failed ({result.returncode}); inspect {log}")
 
@@ -424,6 +431,7 @@ def extract(
     research_root: Path,
     artifact_run: Path | None = None,
     model_id: str | None = None,
+    stop_file: Path | None = None,
 ) -> None:
     verify_prepared(run)
     root = research_root.resolve()
@@ -466,6 +474,8 @@ def extract(
     settings = read_json(run / "run.json")["plan"]
     incomplete = False
     for index in range(1, settings["llm_runs"] + 1):
+        if stop_file is not None and stop_file.exists():
+            raise InterruptedError("Hestia generation stopped before next run")
         marker = artifact_run / f"predictions/llm/complete_{index}.json"
         output = llm_output(run, index, artifact_run)
         if marker.exists():
@@ -523,7 +533,8 @@ def extract(
                     finally:
                         temporary.unlink()
                 try:
-                    _worker("extract", run, root, index, artifact_run / "predictions/llm", model_id)
+                    _worker("extract", run, root, index, artifact_run / "predictions/llm", model_id,
+                            **({"stop_file": stop_file} if stop_file is not None else {}))
                 except _WorkerReportedIncomplete:
                     if _verify_formal_run(
                         artifact_run / "predictions/llm", run, index, settings, model_id
@@ -551,6 +562,7 @@ def extract(
                 index,
                 artifact_run / "predictions/llm",
                 model_id,
+                **({"stop_file": stop_file} if stop_file is not None else {}),
             )
         except _WorkerReportedIncomplete:
             if _verify_formal_run(artifact_run / "predictions/llm", run, index, settings, model_id):

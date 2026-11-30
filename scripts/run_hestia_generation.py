@@ -4,9 +4,13 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import nullcontext
 import fcntl
 import json
 import os
+import re
+import signal
 import sys
 from pathlib import Path
 
@@ -17,13 +21,23 @@ sys.path.insert(0, str(ROOT / "Hestia/src"))
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", required=True, choices=("contracts", "extract"))
+    parser.add_argument("--stage", required=True, choices=("contracts", "verify", "extract"))
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--results", required=True, type=Path)
     parser.add_argument("--model-id")
+    parser.add_argument("--all-models", action="store_true")
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--train-days", type=int, nargs="+", help="selected release-bound training durations")
+    parser.add_argument("--lock-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--allow-api", action="store_true")
     args = parser.parse_args()
-    if args.stage == "contracts" and (
+    if not 1 <= args.workers <= 4:
+        parser.error("--workers must be between 1 and 4")
+    if args.all_models and args.model_id:
+        parser.error("--all-models and --model-id are mutually exclusive")
+    if args.train_days and args.stage != "extract":
+        parser.error("--train-days is only supported for extraction")
+    if args.stage in {"contracts", "verify"} and (
         args.allow_api or os.environ.get("BPM_ALLOW_EXTERNAL_API")
     ):
         raise ValueError("offline contract preparation refuses API permission")
@@ -49,9 +63,13 @@ def main() -> None:
     )
     from src.behavior_pattern_mining.llm.prompt_states import table_state_ids
     from src.behavior_pattern_mining.llm.provenance import (
+        confirmed_failure,
         ensure_generation_contract,
         generation_contract,
+        request_payload,
     )
+    from src.behavior_pattern_mining.llm.formal_generation import InvalidGenerationResponse, prepare_call
+    from src.behavior_pattern_mining.generation_release import digest
     from src.behavior_pattern_mining.llm.result_paths import result_name_for_model
 
     release = active_release()
@@ -68,6 +86,9 @@ def main() -> None:
     worker = read_json(Path(status["h1_root"]) / "full_worker.json")
     plan = ExperimentPlan.model_validate(worker["plan"])
     policy = protocol["hestia"]
+    if args.train_days and (len(set(args.train_days)) != len(args.train_days) or
+                            not set(args.train_days).issubset(policy["train_days"])):
+        raise ValueError("selected durations must be unique and belong to the release")
     validate_plan(plan.model_dump(mode="json"), release, policy["train_days"])
     relative_runs = [
         Path("windows") / f"train_{days}d" / "runs" / condition.id / f"seed_{seed}"
@@ -86,7 +107,7 @@ def main() -> None:
     }
     if actual != set(relative_runs):
         raise ValueError("Hestia prepared runs are missing or unexpected")
-    models = protocol["models"] if args.stage == "contracts" else [args.model_id]
+    models = protocol["models"] if args.stage != "extract" or args.all_models else [args.model_id]
     if args.stage == "extract":
         if protocol.get("approval_status", "").startswith("pending"):
             raise ValueError(
@@ -94,16 +115,21 @@ def main() -> None:
             )
         if not args.allow_api or os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1":
             raise ValueError("formal generation requires explicit API authorization")
-        if (
-            args.model_id not in protocol["models"]
-            or os.environ.get("BEDROCK_MODEL_ID") != args.model_id
-        ):
+        if not args.all_models and (args.model_id not in protocol["models"]
+            or os.environ.get("BEDROCK_MODEL_ID") != args.model_id):
             raise ValueError(
                 "requested model does not match the release and environment"
             )
     results.mkdir(parents=True, exist_ok=True)
-    with (results / ".generation.lock").open("a") as lock:
+    lock_path = results / ".generation.lock"
+    lock_context = lock_path.open("a") if args.lock_fd is None else nullcontext(args.lock_fd)
+    with lock_context as lock:
+        if args.lock_fd is not None and not os.path.samestat(os.fstat(lock), lock_path.stat()):
+            raise ValueError("inherited generation lock does not match the results directory")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        stop = results / ".generation.stop"
+        if args.stage == "extract" and args.lock_fd is None:
+            stop.unlink(missing_ok=True)
         rows = []
         for model in models:
             runtime = protocol["runtime"]
@@ -157,6 +183,25 @@ def main() -> None:
                     if not (directory / "generation_contract.json").is_file():
                         raise ValueError("pre-created generation contract is missing")
                     ensure_generation_contract(directory, contract, read_only=True)
+                    for pending in (directory / "requests").glob("*.pending"):
+                        saved = read_json(pending)
+                        request = saved.get("request", "")
+                        group = pending.stem
+                        identity = re.fullmatch(r"run(\d+)_state_transition_(.+)", group)
+                        band = group.rsplit("_", 1)[-1]
+                        mode_name = f"state_transition_{band}.json"
+                        if (not identity or int(identity.group(1)) not in protocol["run_ids"] or
+                            not request.startswith(group + "_attempt") or Path(request).name != request or
+                            mode_name not in prompts or
+                            not (pending.parent / f"{request}_response.json").is_file()):
+                            raise RuntimeError(f"unresolved pending request: {pending}")
+                        expected = digest(request_payload(config, prompts[mode_name]))
+                        if saved.get("request_sha256") != expected or saved.get("formal_release_sha256") != release["sha256"]:
+                            raise ValueError(f"pending request does not match the contract: {pending}")
+                        try:
+                            prepare_call(directory, request, release, expected, context["allowed_state_ids"])
+                        except InvalidGenerationResponse:
+                            confirmed_failure(directory, request, release, read_only=True, allow_durable_pending=True)
                 for band, message in prompts.items():
                     rows.append(
                         {
@@ -193,22 +238,73 @@ def main() -> None:
                 f"verified {report['contracts']} contracts, {report['requests']} unsent requests"
             )
             return
-        incomplete = []
-        model = args.model_id
-        for relative in relative_runs:
-            try:
-                extract(
-                    inputs / relative,
-                    ROOT,
-                    results / result_name_for_model(model) / relative,
-                    model,
-                )
-            except FormalGenerationIncomplete:
-                incomplete.append(str(relative))
-        if incomplete:
-            raise RuntimeError(
-                f"generation processed with {len(incomplete)} incomplete conditions"
-            )
+        if args.stage == "verify":
+            if len(rows) != 72 * 4 * len(models):
+                raise ValueError("contract request grid is incomplete")
+            print(f"verified {72 * len(models)} contracts, {len(rows) * policy['llm_runs']} requests; no API")
+            return
+        from src.behavior_pattern_mining.generation_release import atomic_write_text
+        status_file = results / "generation_batch_status.json"
+        selected_runs = [relative for relative in relative_runs
+                         if not args.train_days or int(relative.parts[1].removeprefix("train_").removesuffix("d")) in args.train_days]
+        queue = iter((model, relative) for relative in selected_runs for model in models)
+        completed, incomplete, active = [], [], {}
+        fatal = None
+
+        def save_status(state, error=None):
+            payload = {"release": release["sha256"], "models": models,
+                       "workers": args.workers, "state": state,
+                       "total_conditions": len(models) * len(selected_runs),
+                       "completed": completed, "incomplete": incomplete,
+                       "active": list(active.values()), "error": str(error) if error else None,
+                       "processing_complete": state == "processed",
+                       "generation_complete": state == "processed" and not incomplete}
+            atomic_write_text(status_file, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+
+        def request_stop(_signum, _frame):
+            stop.touch()
+
+        old_handlers = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
+        try:
+            with ThreadPoolExecutor(max_workers=args.workers) as executor:
+                while True:
+                    while len(active) < args.workers and not stop.exists():
+                        item = next(queue, None)
+                        if item is None:
+                            break
+                        model, relative = item
+                        future = executor.submit(extract, inputs / relative, ROOT,
+                            results / result_name_for_model(model) / relative, model, stop)
+                        active[future] = {"model": model, "condition": str(relative)}
+                    save_status("running")
+                    if not active:
+                        break
+                    done, _ = wait(active, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        identity = active.pop(future)
+                        try:
+                            future.result()
+                        except FormalGenerationIncomplete:
+                            incomplete.append(identity)
+                        except InterruptedError as exc:
+                            if not stop.exists():
+                                fatal = exc
+                                stop.touch()
+                        except BaseException as exc:
+                            if fatal is None:
+                                fatal = exc
+                            stop.touch()
+                        else:
+                            completed.append(identity)
+            state = "failed" if fatal else "cancelled" if stop.exists() else "processed"
+            save_status(state, fatal)
+            if fatal:
+                raise fatal
+            if incomplete:
+                raise RuntimeError(f"generation processed with {len(incomplete)} incomplete conditions")
+        finally:
+            for sig, previous in old_handlers.items():
+                signal.signal(sig, previous)
 
 
 if __name__ == "__main__":

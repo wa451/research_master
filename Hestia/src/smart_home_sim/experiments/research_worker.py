@@ -148,6 +148,13 @@ def main() -> None:
         )
     else:
         from src.behavior_pattern_mining.llm import pattern_extractor  # type: ignore
+        from src.behavior_pattern_mining.llm.provenance import formal_send_gate
+
+        stop_path = os.environ.get("BPM_HESTIA_STOP_FILE")
+        def before_send():
+            if stop_path and Path(stop_path).exists():
+                raise InterruptedError("Hestia generation stopped before next send")
+        gate_token = formal_send_gate.set(before_send) if stop_path else None
 
         llm_settings = json.loads((analysis / "llm_settings.json").read_text(encoding="utf-8"))
         pattern_extractor.PROMPT_TEMPLATE = (analysis / "prompt.md").read_text(encoding="utf-8")
@@ -171,6 +178,13 @@ def main() -> None:
                 raise
             # The parent must independently verify every saved request and response.
             raise SystemExit(75) from None
+        except InterruptedError:
+            if not stop_path or not Path(stop_path).exists():
+                raise
+            raise SystemExit(76) from None
+        finally:
+            if gate_token is not None:
+                formal_send_gate.reset(gate_token)
 
 
 if __name__ == "__main__":
