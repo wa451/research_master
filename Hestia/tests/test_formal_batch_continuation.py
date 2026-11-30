@@ -17,7 +17,7 @@ from src.behavior_pattern_mining.llm.provenance import (
     write_generation_status,
 )
 
-from smart_home_sim.experiments.research import _verify_formal_run
+from smart_home_sim.experiments.research import _verify_formal_run, _verify_precreated_contract
 
 
 @pytest.fixture(params=["us.openai.gpt-6.2-sol", "us.anthropic.claude-fable-5"])
@@ -29,6 +29,7 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pyte
             "protocol": {
                 "time_bands": bands,
                 "run_ids": [1],
+                "models": ["us.openai.gpt-6.2-sol", "us.anthropic.claude-fable-5"],
                 "completion": {"application_attempt_limit": 2},
             }
         },
@@ -50,6 +51,9 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pyte
     table.write_text("id\tsensor\n状態1\tM1\n状態2\tM2\n")
     preparation = run / "prepared.json"
     preparation.write_text("{}")
+    (run / "run.json").write_text(
+        json.dumps({"plan": {"n_states": 10, "hamming_threshold": 2, "train_days": 3}})
+    )
     (run / "analysis/prompt.md").write_text("{MODE} {JSON_DATA}")
     prompts = {}
     for band in bands:
@@ -116,6 +120,14 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pyte
 def test_failure_evidence_is_verified(processed_run):
     out, run, plan, model = processed_run
     assert _verify_formal_run(out, run, 1, plan, model) is True
+
+
+def test_precreated_contract_is_bound_to_prepared_run(processed_run):
+    out, run, _plan, model = processed_run
+    _verify_precreated_contract(out, run, model)
+    (run / "prepared.json").write_text('{"changed": true}')
+    with pytest.raises(ValueError, match="pre-created Hestia contract"):
+        _verify_precreated_contract(out, run, model)
 
 
 def test_changed_request_is_rejected(processed_run):

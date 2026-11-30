@@ -1,0 +1,169 @@
+"""Offline contract-grid orchestration; no scoring or network."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from scripts import run_hestia_generation as script
+
+
+@pytest.fixture
+def prepared_grid(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    namespace = "hestia_test"
+    inputs = tmp_path / namespace / "inputs"
+    results = tmp_path / namespace / "results"
+    inputs.mkdir(parents=True)
+    h1 = tmp_path / "h1"
+    h1.mkdir()
+    (h1 / "full_worker.json").write_text(json.dumps({"plan": {}}))
+    conditions = [SimpleNamespace(id=f"condition_{n}") for n in range(6)]
+    plan = SimpleNamespace(
+        conditions=conditions, seeds=[11, 22, 33], model_dump=lambda **_: {}
+    )
+    policy = {"train_days": [3, 7, 14, 28], "llm_runs": 5}
+    protocol = {
+        "protocol_id": namespace,
+        "hestia": policy,
+        "models": ["us.openai.gpt-6.2-sol", "us.anthropic.claude-fable-5"],
+        "time_bands": ["Morning", "Daytime", "Night", "Midnight"],
+        "approval_status": "pending_model_approval",
+        "runtime": {
+            "provider": "bedrock",
+            "temperature": None,
+            "region_name": "us-east-2",
+            "max_tokens": 8192,
+        },
+    }
+    release = {"sha256": "fixture", "payload": {"protocol": protocol}}
+    paths = []
+    for days in policy["train_days"]:
+        for condition in conditions:
+            for seed in plan.seeds:
+                rel = (
+                    Path("windows")
+                    / f"train_{days}d"
+                    / "runs"
+                    / condition.id
+                    / f"seed_{seed}"
+                )
+                paths.append(str(rel))
+                run = inputs / rel
+                networks = run / "analysis/networks"
+                networks.mkdir(parents=True)
+                (run / "run.json").write_text(
+                    json.dumps(
+                        {
+                            "plan": {
+                                "train_days": days,
+                                "n_states": 10,
+                                "hamming_threshold": 2,
+                            }
+                        }
+                    )
+                )
+                (run / "prepared.json").write_text("{}")
+                (run / "analysis/prompt.md").write_text("{MODE} {JSON_DATA}")
+                (networks / "states.txt").write_text(
+                    "id\tsensor\n状態1\tM1\n状態2\tM2\n"
+                )
+                for band in protocol["time_bands"]:
+                    (networks / f"state_transition_{band}.json").write_text(
+                        json.dumps(
+                            {
+                                "nodes": [{"state_id": "状態1"}, {"state_id": "状態2"}],
+                                "edges": [],
+                            }
+                        )
+                    )
+    (inputs / "preparation_status.json").write_text(
+        json.dumps(
+            {
+                "release": "fixture",
+                "complete": True,
+                "h1_root": str(h1),
+                "completed": paths,
+            }
+        )
+    )
+    monkeypatch.delenv("BPM_ALLOW_EXTERNAL_API", raising=False)
+    return inputs, results, plan, release
+
+
+def test_contract_grid_without_api(prepared_grid, monkeypatch):
+    inputs, results, plan, release = prepared_grid
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run",
+            "--stage",
+            "contracts",
+            "--inputs",
+            str(inputs),
+            "--results",
+            str(results),
+        ],
+    )
+    with (
+        patch(
+            "src.behavior_pattern_mining.generation_release.active_release",
+            return_value=release,
+        ),
+        patch(
+            "smart_home_sim.experiments.plan.ExperimentPlan.model_validate",
+            return_value=plan,
+        ),
+        patch(
+            "src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan"
+        ),
+        patch("smart_home_sim.experiments.research.verify_prepared"),
+    ):
+        script.main()
+        script.main()
+    report = json.loads((results / "contract_preparation.json").read_text())
+    assert (report["contracts"], report["requests"], report["sent"]) == (144, 2880, 0)
+    assert len(list(results.rglob("generation_contract.json"))) == 144
+    assert not list(results.rglob("*.pending")) and not list(
+        results.rglob("*_response.json")
+    )
+
+
+def test_missing_run_rejected_before_contract_creation(prepared_grid, monkeypatch):
+    inputs, results, plan, release = prepared_grid
+    next(inputs.rglob("run.json")).unlink()
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run",
+            "--stage",
+            "contracts",
+            "--inputs",
+            str(inputs),
+            "--results",
+            str(results),
+        ],
+    )
+    with (
+        patch(
+            "src.behavior_pattern_mining.generation_release.active_release",
+            return_value=release,
+        ),
+        patch(
+            "smart_home_sim.experiments.plan.ExperimentPlan.model_validate",
+            return_value=plan,
+        ),
+        patch(
+            "src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan"
+        ),
+        patch("smart_home_sim.experiments.research.verify_prepared"),
+        pytest.raises(ValueError, match="missing or unexpected"),
+    ):
+        script.main()
+    assert not results.exists()

@@ -134,6 +134,30 @@ def _verify_formal_run(directory: Path, run: Path, run_id: int, plan: dict, mode
     return failed
 
 
+def _verify_precreated_contract(directory: Path, run: Path, model_id: str) -> None:
+    """Allow a contract-only directory only when it belongs to this prepared run."""
+    from src.behavior_pattern_mining.generation_release import active_release, digest, sha256
+
+    release = active_release()
+    contract = read_json(directory / "generation_contract.json")
+    payload = contract["payload"]
+    context = payload["context"]
+    plan = read_json(run / "run.json")["plan"]
+    preparation = run / "prepared.json"
+    if (
+        not release
+        or contract.get("sha256") != digest(payload)
+        or payload.get("formal_release_sha256") != release["sha256"]
+        or payload["runtime"].get("model_name") != model_id
+        or model_id not in release["payload"]["protocol"]["models"]
+        or Path(context["input_preparation"]).resolve() != preparation.resolve()
+        or context["input_preparation_sha256"] != sha256(preparation)
+        or (context.get("K"), context.get("h"), context.get("days"))
+        != (plan["n_states"], plan["hamming_threshold"], plan["train_days"])
+    ):
+        raise ValueError("pre-created Hestia contract does not match this prepared run")
+
+
 def _validate_llm_output(path: Path) -> None:
     """Reject syntactically valid JSON that cannot be scored by evaluation."""
     try:
@@ -430,7 +454,13 @@ def extract(
         ):
             raise ValueError("LLM checkpoints belong to different inputs/settings")
     elif request.parent.exists() and any(request.parent.iterdir()):
-        raise ValueError("unbound LLM artifacts found; preserve them and use a new output")
+        if formal_release_sha() and {p.name for p in request.parent.iterdir()} == {
+            "generation_contract.json"
+        }:
+            _verify_precreated_contract(request.parent, run, model_id)
+            write_json(request, fingerprint)
+        else:
+            raise ValueError("unbound LLM artifacts found; preserve them and use a new output")
     else:
         write_json(request, fingerprint)
     settings = read_json(run / "run.json")["plan"]

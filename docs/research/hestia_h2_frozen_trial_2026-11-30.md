@@ -23,3 +23,5 @@ H-1の `full/runs/compact_base/seed_11` から `_materialize_run` で3日学習�
 `scripts/prepare_hestia_h1_windows.py` は、H-1に紐付いたreleaseを前提に既存workerで72条件の期間窓を順に準備し、同一release・入力の再開時には各成果物を再照合する。API許可が設定されている環境では起動を拒否する。72条件の制御・再開は人工データで確認したが、正式入力72条件の準備や後続の契約作成はまだ行っていない。
 
 さらに、コミット `c074179` を含む別worktreeで試験用protocolとrelease `69946cd622e1dd703a147ba07689973c30c9065c10f73f422bfe7e6beb77843b` を作成した。H-1のcompact_base・seed 11から3日窓を新releaseに紐付け、正式モードの親処理から実workerを実行して前処理した。GPT-6.2 SolとFableそれぞれで、最初のモック応答を不正JSON、残りを空配列とし、5 run×4時間帯の20要求が処理された後に不完全終了することを確認した。成功runのraw・metricsを削除して再開した場合、完了記録内のmetrics原本と保存済み応答から元のバイト列を復旧し、いずれのモデルでもモック送信数は20のままだった。試験環境の `sitecustomize.py` は外部通信を拒否し、LLM呼び出しのみをモックした。試験用releaseは正式releaseではない。
+
+候補protocol `configs/hestia_candidate_20261130_v1.json` は両候補モデルとH-1生成元ハッシュを含むが承認待ちである。契約作成・生成専用の `scripts/run_hestia_generation.py` を追加し、72条件の検証・144契約・2,880要求の集計と再実行を人工データで確認した。候補releaseではextractを拒否する。実データ72条件と最新版の凍結版での契約生成・正式CLIの統合確認は未完了である。
