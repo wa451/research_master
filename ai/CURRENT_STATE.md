@@ -1,10 +1,7 @@
 # 現在のチェックポイント
 
-更新日: 2026-11-29。対象は評価Webアプリのモデル選択と前処理の再利用。
+更新日: 2026-11-30。Hestia正式生成は未開始。外部APIは明示許可まで使用しない。
 
-- 正式生成の明示指示まではBedrock・Gemini・CountTokens・接続確認を含む外部APIを使用しない。旧LLM応答は新しい正式実験の成果物にしない。Hestiaは保留。
-- GPT-6.2 Sol `us.openai.gpt-6.2-sol`、Claude Opus 5.5 `us.anthropic.claude-opus-5-5` はユーザー提供ID。実API・権限・料金・推論設定の対応は未確認。
-- 旧モデル向けrelease `7fe18bcab143109678da24de6e9c92603f3cd272d89f13621fd21e6f6ddf40b4` と560件の未送信計画は `artifacts/evaluation7_generation_checkpointfix_20261129/` に保存。モデルとソースを変更した現在の作業ツリーでは凍結照合に失敗する。上書きせず、新モデル用のprotocol・release・契約が必要。
-- Webの検証付き再利用は [preparation_cache.py](../app/preparation_cache.py) と [操作手順](../docs/operations/dashboard.md)。状態表・STNおよびstate-series-onlyに限定し、入力・条件・コード・環境・出力を照合する。検証記録がない旧出力は自動採用・上書きしない。LLM成果物と評価結果はこのキャッシュで共有しない。
-- 画面動作・dry-run・再利用異常系は [test_dashboard_preparation_cache.py](../tests/test_dashboard_preparation_cache.py)、[test_dashboard_model_selection.py](../tests/test_dashboard_model_selection.py)、[test_dashboard_background_batches.py](../tests/test_dashboard_background_batches.py) を参照。モデル利用権限や実推論の成否は確認していない。
-- 旧 `picture/` と修正後の14日準備入力は、28条件すべてで状態表・全4帯STNの組が完全一致しなかった。存在だけを根拠に正式入力として再利用しない。
+- 並列生成release `e770ec6b8b19d3ee60bc07da81f7148861b8822174e449d553f5e522c2f4b660` は `artifacts/hestia_parallel_generation/` に保存。72条件の前処理を旧releaseから検証付きで再利用し、144契約・2,880要求（両モデル各1,440）、送信・応答・pendingは0件。
+- 評価9の正式生成画面は `app/hestia_formal_generation.py`、生成入口は `scripts/run_hestia_generation.py`。隔離モックで両モデル・並列・中断・復旧・重複防止を検証済み。実API・AWS利用条件とvenv全体の改変検出は未確認。
+- 既存の別作業の未コミット変更および評価7の実行環境は対象外。正式開始前にAWS利用条件を確認し、ユーザーの明示許可を得る。
