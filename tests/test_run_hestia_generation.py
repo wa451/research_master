@@ -167,3 +167,40 @@ def test_missing_run_rejected_before_contract_creation(prepared_grid, monkeypatc
     ):
         script.main()
     assert not results.exists()
+
+
+def test_candidate_release_never_starts_extraction(prepared_grid, monkeypatch):
+    inputs, results, plan, release = prepared_grid
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run",
+            "--stage",
+            "extract",
+            "--inputs",
+            str(inputs),
+            "--results",
+            str(results),
+            "--model-id",
+            "us.openai.gpt-6.2-sol",
+        ],
+    )
+    with (
+        patch(
+            "src.behavior_pattern_mining.generation_release.active_release",
+            return_value=release,
+        ),
+        patch(
+            "smart_home_sim.experiments.plan.ExperimentPlan.model_validate",
+            return_value=plan,
+        ),
+        patch(
+            "src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan"
+        ),
+        patch("smart_home_sim.experiments.research.extract") as extract,
+        pytest.raises(ValueError, match="candidate release requires model approval"),
+    ):
+        script.main()
+    extract.assert_not_called()
+    assert not results.exists()
