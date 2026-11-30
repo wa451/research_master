@@ -7,7 +7,7 @@ import pytest
 from src.behavior_pattern_mining.generation_release import digest
 
 from smart_home_sim.experiments.artifacts import file_hash, tree_hashes, write_json
-from smart_home_sim.experiments.h1_source import H1_COMMIT, materialize_h1_window
+from smart_home_sim.experiments.h1_source import H1_COMMIT, materialize_h1_window, verify_h1_window
 from smart_home_sim.experiments.plan import load_plan
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,6 +86,10 @@ def test_new_window_is_bound_without_changing_raw(h1_fixture):
     assert marker["h1_source"]["raw_marker_sha256"] == before
     assert file_hash(raw / "generated.json") == before
     assert len((output / "input/train.txt").read_text().splitlines()) == 1
+    verify_h1_window(output, release)
+    (raw / "input/sensors.txt").write_text("changed")
+    with pytest.raises(ValueError, match="artifact changed"):
+        verify_h1_window(output, release)
 
 
 def test_modified_raw_is_rejected_before_output(h1_fixture):

@@ -84,9 +84,39 @@ def materialize_h1_window(
     window["formal_release_sha256"] = release["sha256"]
     window["h1_source"] = {
         "source_commit": H1_COMMIT,
+        "h1_root": str(root),
         "provenance_sha256": binding["provenance_sha256"],
         "worker_sha256": binding["worker_sha256"],
         "raw_marker_sha256": markers[relative],
         "raw_marker_relative_path": relative,
     }
     write_json(window_marker, window)
+
+
+def verify_h1_window(output: Path, release: dict) -> None:
+    """Recheck the bound raw source whenever a prepared window is consumed."""
+    window = read_json(output / "generated.json")
+    source = window["h1_source"]
+    root = Path(source["h1_root"]).resolve()
+    binding = release["payload"]["protocol"]["hestia"]["h1_raw"]
+    if (
+        window.get("formal_release_sha256") != release["sha256"]
+        or source.get("source_commit") != H1_COMMIT
+        or binding.get("source_commit") != H1_COMMIT
+        or source.get("provenance_sha256") != binding.get("provenance_sha256")
+        or source.get("worker_sha256") != binding.get("worker_sha256")
+        or file_hash(root / "provenance.json") != binding.get("provenance_sha256")
+        or file_hash(root / "full_worker.json") != binding.get("worker_sha256")
+    ):
+        raise ValueError("H-1 window source differs from the active release")
+    relative = Path(source["raw_marker_relative_path"])
+    raw_marker = (root / relative).resolve()
+    if root not in raw_marker.parents:
+        raise ValueError("H-1 raw marker is outside its source")
+    worker = read_json(root / "full_worker.json")
+    if (
+        worker["generated_markers"].get(relative.as_posix()) != source["raw_marker_sha256"]
+        or file_hash(raw_marker) != source["raw_marker_sha256"]
+    ):
+        raise ValueError("H-1 raw marker changed")
+    verify_files(raw_marker.parent, read_json(raw_marker)["files"])

@@ -292,6 +292,12 @@ def prepare(run: Path, research_root: Path) -> None:
     formal_sha = formal_release_sha()
     if formal_sha and generated.get("formal_release_sha256") != formal_sha:
         raise ValueError("Hestia generated inputs belong to a different release")
+    if formal_sha and "h1_source" in generated:
+        from src.behavior_pattern_mining.generation_release import active_release
+
+        from smart_home_sim.experiments.h1_source import verify_h1_window
+
+        verify_h1_window(run, active_release())
     source = research_provenance(root)
     marker = run / "prepared.json"
     if marker.exists():
@@ -354,6 +360,12 @@ def verify_prepared(run: Path) -> None:
         or prepared.get("formal_release_sha256") != formal_sha
     ):
         raise ValueError("Hestia prepared inputs belong to a different release")
+    if formal_sha and "h1_source" in generated:
+        from src.behavior_pattern_mining.generation_release import active_release
+
+        from smart_home_sim.experiments.h1_source import verify_h1_window
+
+        verify_h1_window(run, active_release())
     verify_files(run, generated["files"])
     expected = prepared["files"]
     verify_files(run, expected)
