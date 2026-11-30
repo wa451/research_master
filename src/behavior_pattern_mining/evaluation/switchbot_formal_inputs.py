@@ -124,7 +124,7 @@ def reuse_verification(input_dir, record_path, release, origin_release_path, ori
     if _verification_ast(old_module) != _verification_ast(current_module):
         raise ValueError("SwitchBot verification implementation changed between releases")
     old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
-    names = REUSE_DEPENDENCIES
+    names = REUSE_DEPENDENCIES - {module_name}
     if any(name not in old_files or name not in new_files or old_files[name] != new_files[name]
            for name in names):
         raise ValueError("SwitchBot preparation code changed between releases")
