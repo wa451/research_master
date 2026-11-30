@@ -768,6 +768,22 @@ def main(
             contract_context["allowed_state_ids"].append("その他")
         contract_context["input_preparation"] = str(input_preparation.resolve())
         contract_context["input_preparation_sha256"] = sha256(input_preparation)
+    if release and dataset_name == "hestia":
+        if input_modes_dir is None or input_preparation is None:
+            raise ValueError("formal Hestia generation requires verified preparation")
+        run = input_modes_dir.resolve().parent.parent
+        if input_preparation.resolve() != run / "prepared.json":
+            raise ValueError("formal Hestia preparation path mismatch")
+        from smart_home_sim.experiments.research import verify_prepared
+
+        verify_prepared(run)
+        plan = json.loads((run / "run.json").read_text(encoding="utf-8"))["plan"]
+        if (plan["n_states"], plan["hamming_threshold"], plan["train_days"]) != (
+            effective_n_states, effective_hamming_threshold, effective_days
+        ):
+            raise ValueError("formal Hestia generation condition mismatch")
+        contract_context["input_preparation"] = str(input_preparation.resolve())
+        contract_context["input_preparation_sha256"] = sha256(input_preparation)
     contract = generation_contract(
         llm_config, {path.name: build_mode_user_message(path) for path in mode_files}, contract_context,
     )

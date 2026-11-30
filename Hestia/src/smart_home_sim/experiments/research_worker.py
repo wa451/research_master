@@ -163,6 +163,7 @@ def main() -> None:
                 n_states=plan["n_states"],
                 hamming_threshold=plan["hamming_threshold"],
                 dataset_name="hestia",
+                input_preparation=args.run / "prepared.json",
                 expected_model_id=args.expected_model_id,
             )
         except pattern_extractor.GenerationIncomplete:

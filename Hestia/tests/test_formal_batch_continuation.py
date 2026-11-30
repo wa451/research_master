@@ -48,6 +48,8 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pyte
     networks.mkdir(parents=True)
     table = networks / "states.txt"
     table.write_text("id\tsensor\n状態1\tM1\n状態2\tM2\n")
+    preparation = run / "prepared.json"
+    preparation.write_text("{}")
     (run / "analysis/prompt.md").write_text("{MODE} {JSON_DATA}")
     prompts = {}
     for band in bands:
@@ -65,6 +67,8 @@ def processed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pyte
         "allowed_state_ids": ["状態1", "状態2"],
         "state_table": str(table),
         "state_table_sha256": sha256(table),
+        "input_preparation": str(preparation),
+        "input_preparation_sha256": sha256(preparation),
     }
     runtime = {
         k: getattr(config, k)

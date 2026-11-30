@@ -68,6 +68,12 @@ def _verify_formal_run(directory: Path, run: Path, run_id: int, plan: dict, mode
         or sha256(state_table) != context["state_table_sha256"]
     ):
         raise ValueError("formal state table mismatch")
+    preparation = run / "prepared.json"
+    if (
+        Path(context["input_preparation"]).resolve() != preparation.resolve()
+        or sha256(preparation) != context["input_preparation_sha256"]
+    ):
+        raise ValueError("formal Hestia preparation mismatch")
     table = state_table.read_text(encoding="utf-8")
     if context["allowed_state_ids"] != table_state_ids(table) + (
         ["その他"] if "その他\t" in table else []
