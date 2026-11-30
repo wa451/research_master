@@ -50,8 +50,10 @@ class Aruba154PlanTests(unittest.TestCase):
             selection.write_text("{}")
             protocol = {"release_scope": "downstream_generation", "selection_parent_sha256": "parent",
                         "protocol_id": "downstream_test", "aruba": {"smoothing_window_sec": 5}}
-            origin = {"sha256": "old", "payload": {"protocol": protocol, "files": {"src/a.py": "hash"}}}
-            child = {"sha256": "new", "payload": {"protocol": protocol, "files": {"src/a.py": "hash"}}}
+            origin = {"sha256": "old", "payload": {"protocol": protocol,
+                       "files": {"scripts/prepare_aruba_offline.py": "hash"}}}
+            child = {"sha256": "new", "payload": {"protocol": protocol,
+                      "files": {"scripts/prepare_aruba_offline.py": "hash"}}}
             record = {"status": "complete", "release": "old", "days": 154, "smoothing_window_sec": 5,
                       "source": str(selection), "sensor_map": str(selection), "selection_manifest": str(selection),
                       "state_table": str(source / "states.txt"), "state_series": str(source / "state_series.csv"),
@@ -63,7 +65,7 @@ class Aruba154PlanTests(unittest.TestCase):
                 self.assertEqual(updated["release"], "new")
                 self.assertEqual(updated["reused_from_release"], "old")
                 self.assertEqual((destination / "states.txt").read_text(), "states.txt")
-                child["payload"]["files"]["src/a.py"] = "changed"
+                child["payload"]["files"]["scripts/prepare_aruba_offline.py"] = "changed"
                 with self.assertRaisesRegex(ValueError, "preparation code changed"):
                     reuse(root / "freeze.json", source, root / "downstream_test" / "other", child)
 

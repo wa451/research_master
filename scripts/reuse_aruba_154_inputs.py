@@ -42,13 +42,19 @@ def reuse(origin_release_path, origin_inputs, destination, release):
     if protocol["protocol_id"] not in destination.parts:
         raise ValueError("destination is outside the downstream protocol namespace")
     relevant_scripts = {"scripts/prepare_aruba_offline.py", "scripts/run_build_network_from_labeled_casas.py"}
+    relevant_prefixes = tuple(
+        f"src/behavior_pattern_mining/{directory}/"
+        for directory in ("config", "data", "states", "network", "visualization")
+    )
+    relevant_modules = {"src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py"}
     old_files, new_files = origin["payload"]["files"], release["payload"]["files"]
     unrelated = {"src/behavior_pattern_mining/llm/direct_log_extractor.py",
                  "src/behavior_pattern_mining/llm/pattern_extractor.py",
                  "src/behavior_pattern_mining/llm/parallel_generation.py",
                  "src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py"}
     names = {name for name in old_files.keys() | new_files.keys()
-             if (name.startswith("src/") or name in relevant_scripts) and name not in unrelated}
+             if (name.startswith(relevant_prefixes) or name in relevant_scripts | relevant_modules)
+             and name not in unrelated}
     for name in names:
         if old_files.get(name) == new_files.get(name):
             continue
