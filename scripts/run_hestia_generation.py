@@ -43,6 +43,7 @@ def main() -> None:
         raise ValueError("offline contract preparation refuses API permission")
     from smart_home_sim.experiments.artifacts import read_json
     from smart_home_sim.experiments.plan import ExperimentPlan
+    from smart_home_sim.experiments.h1_source import analysis_plan_from_h1
     from smart_home_sim.experiments.research import (
         FormalGenerationIncomplete,
         extract,
@@ -84,7 +85,7 @@ def main() -> None:
     if status.get("release") != release["sha256"] or status.get("complete") is not True:
         raise ValueError("Hestia inputs are incomplete or belong to another release")
     worker = read_json(Path(status["h1_root"]) / "full_worker.json")
-    plan = ExperimentPlan.model_validate(worker["plan"])
+    plan = analysis_plan_from_h1(ExperimentPlan.model_validate(worker["plan"]), release)
     policy = protocol["hestia"]
     if args.train_days and (len(set(args.train_days)) != len(args.train_days) or
                             not set(args.train_days).issubset(policy["train_days"])):

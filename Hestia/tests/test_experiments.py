@@ -125,8 +125,8 @@ def test_full_evaluation_plan_has_only_base_and_large_variability() -> None:
     examples = Path(__file__).resolve().parents[1] / "examples/experiments"
     plan = load_plan(examples / "noise_free.yaml")
     assert (plan.train_days, plan.test_days) == (14, 7)
-    assert plan.n_states == 10
-    assert plan.hamming_threshold == 2
+    assert plan.n_states == 15
+    assert plan.hamming_threshold == 0
     assert plan.smoothing_window_sec == 5
     assert plan.llm_runs == 5
     assert plan.min_train_support == 2
@@ -159,8 +159,8 @@ def test_full_evaluation_plan_has_only_base_and_large_variability() -> None:
     assert [condition.id for condition in controlled.conditions] == ["compact_controlled"]
     for preset in (pilot, controlled):
         assert (preset.n_states, preset.hamming_threshold, preset.smoothing_window_sec) == (
-            10,
-            2,
+            15,
+            0,
             5,
         )
         assert preset.llm_runs == 1
@@ -175,7 +175,7 @@ def test_generated_plan_uses_aligned_defaults(tmp_path: Path, pilot: bool) -> No
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
     plan = load_plan(path)
-    assert (plan.n_states, plan.hamming_threshold, plan.smoothing_window_sec) == (10, 2, 5)
+    assert (plan.n_states, plan.hamming_threshold, plan.smoothing_window_sec) == (15, 0, 5)
     assert (plan.train_days, plan.test_days, plan.llm_runs) == ((2, 2, 1) if pilot else (14, 7, 5))
     assert plan.min_train_support == 2
     assert plan.baseline_top_k == 20

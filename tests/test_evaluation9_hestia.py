@@ -125,7 +125,7 @@ class Evaluation9Tests(unittest.TestCase):
         for plan in (pilot, smoke, full, duration):
             self.assertEqual(
                 (plan.n_states, plan.hamming_threshold, plan.smoothing_window_sec),
-                (10, 2, 5),
+                (15, 0, 5),
             )
 
         self.assertEqual(pilot_path.name, "noise_free_pilot.yaml")
@@ -363,7 +363,7 @@ class Evaluation9Tests(unittest.TestCase):
 
     def test_legacy_hestia_parameters_require_a_new_experiment(self):
         _, full = load_preset_plan(PROJECT_ROOT / "Hestia", "本実験")
-        for key, legacy in (("n_states", 15), ("hamming_threshold", 0),
+        for key, legacy in (("n_states", 10), ("hamming_threshold", 2),
                             ("smoothing_window_sec", 0), ("llm_runs", 3)):
             with self.subTest(parameter=key), tempfile.TemporaryDirectory() as directory:
                 experiment = Path(directory)

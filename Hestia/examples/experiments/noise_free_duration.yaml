@@ -6,8 +6,8 @@ start_datetime: 2025-01-06T00:00:00+09:00
 train_days: 28
 test_days: 7
 seeds: [11, 22, 33]
-n_states: 10
-hamming_threshold: 2
+n_states: 15
+hamming_threshold: 0
 smoothing_window_sec: 5
 min_train_support: 2
 baseline_top_k: 20

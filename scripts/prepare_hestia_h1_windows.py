@@ -25,7 +25,7 @@ def main() -> None:
         raise ValueError("offline preparation refuses the API permission setting")
     from smart_home_sim.experiments.artifacts import read_json
     from smart_home_sim.experiments.duration import _window_payload
-    from smart_home_sim.experiments.h1_source import materialize_h1_window
+    from smart_home_sim.experiments.h1_source import analysis_plan_from_h1, materialize_h1_window
     from smart_home_sim.experiments.plan import ExperimentPlan
     from smart_home_sim.experiments.research import prepare, verify_prepared
 
@@ -45,7 +45,7 @@ def main() -> None:
         h1 / "full_worker.json"
     ) != binding.get("worker_sha256"):
         raise ValueError("H-1 records differ from release")
-    plan = ExperimentPlan.model_validate(read_json(h1 / "full_worker.json")["plan"])
+    plan = analysis_plan_from_h1(ExperimentPlan.model_validate(read_json(h1 / "full_worker.json")["plan"]), release)
     output.mkdir(parents=True, exist_ok=True)
     with (output / ".preparation.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -1,12 +1,14 @@
 # 評価9: Hestia合成ログによる系列回収・ADL意味対応
 
-2026-10-30の[正式再生成protocol](../research/regeneration_protocol_2026-10-30.md)では、K=10/h=2/平滑化5秒・各seedの5 LLM runを事前固定した独立制御実験とする。Arubaの新validation最適値を転用した実験とは呼ばない。過去のK=15/h=0/平滑化0秒・3 runの掲載結果を新条件の性能へ付け替えない。
+2026-11-30のユーザー指定により、新規生成は評価7の検証済み選定に合わせてK=15/h=0/平滑化5秒・各seedの5 LLM runを使用する。旧正式releaseのK=10/h=2は別条件として保持し、新しい条件の結果に付け替えない。過去のK=15/h=0/平滑化0秒・3 runとも別実験である。
 
 > **モデル別保存:** `experiment.json`、生成ログ、truth、prepared state/networkは従来どおり `output/<model>/9_hestia/` に置く。LLM JSON・mode checkpoint・usage・LLM個別採点は `results/<model>/9_hestia/<experiment>/artifacts/`、集計は同experiment直下へ保存する。Hestia CLIにはmodel-specific artifact rootが自動で渡され、別モデルのcomplete markerを参照しない。
 
 新規前処理では `analysis/states.txt` と同一の状態表を `analysis/networks/states.txt` にも保存し、正式生成の共通extractorがSTNと同じ準備済み状態表を参照できるようにする。既存のprepared成果物は書き換えず、新しい準備成果物を作成する。
 
 正式なHestia生成契約は、該当runの `prepared.json` を実ファイルから検証したうえで、そのパスとSHA-256を含む。条件・モデルの異なる成果物を流用せず、準備記録の検証に失敗した場合は送信前に停止する。
+
+H-1 rawログの記録と、releaseが固定する分析用K/hは区別する。raw生成時のplanとファイルを検証した後、分析用K/hだけを新releaseに合わせたwindowを別途作り、前処理する。その他の条件はreleaseと一致しなければ停止する。既存の前処理済み状態表やSTNは異なるK/hへ流用しない。
 
 `reuse_hestia_formal_inputs.py` は、旧releaseの全入力と研究コード・環境を検証し、前処理に影響しない送信制御の変更だけを許す場合に限って、別ディレクトリへ72条件をコピーする。状態表・STNなどは変更せず、新release用の生成・前処理記録と旧新ハッシュの対応表を保存する。コピー先は新規に限定し、旧成果物を更新しない。
 
@@ -172,7 +174,7 @@ Hestiaの汎用条件として維持するが、この本実験planには含め�
 
 各condition × seedについて35日ログを1回だけ生成し、Day 29〜35を共通testとする。trainはtest直前から遡るため、3日=Day 26〜28、7日=Day 22〜28、14日=Day 15〜28、28日=Day 1〜28である。同じrawログと同じtestを使うpaired comparisonであり、期間ごとのシミュレーション差を持ち込まない。`output/<model>/9_hestia/duration/raw/`が18個のraw run、`windows/train_{3,7,14,28}d/`が期間依存成果物である。派生windowにはraw生成markerのhash、window開始、train/test日数を保存し、状態表・network・checkpointを期間間で混同しない。
 
-各windowは対象train sliceだけで代表状態、canonical gold/catalog、状態遷移network、frequency候補、LLM入力を作る。testはそのwindowの代表状態表へ固定写像し、K、h、閾値、canonical選択、抽出には使用しない。28日状態表を短い条件へ流用しない。モデル、prompt、K=10、h=2、平滑化5秒、targets、時間帯、採点は本実験と同一である。
+各windowは対象train sliceだけで代表状態、canonical gold/catalog、状態遷移network、frequency候補、LLM入力を作る。testはそのwindowの代表状態表へ固定写像し、K、h、閾値、canonical選択、抽出には使用しない。28日状態表を短い条件へ流用しない。新規生成のモデル、prompt、K=15、h=0、平滑化5秒、targets、時間帯、採点は全windowで同一である。
 
 canonical goldはtrain期間ごとに変化し得る。このためexact-match `precision/recall/f1` は母集合が完全に同じ性能尺度とは限らず、単純な大小だけで結論を出さない。主比較では `adl_macro_f1`、`test_target_episode_coverage`、`test_visible_catalog_recall`を併読する。14日差分は同じcondition・seedを対応づけた「各期間の値 − 14日値」（相対変化率ではない差分）であり、LLM反復をseed内平均してからseed間平均・標本標準偏差を求める。
 
@@ -203,11 +205,11 @@ uv run python scripts/evaluate_9_duration.py --stage evaluate --method both
 
 ## パラメータと注意点
 
-2026-10-29に、評価6・10等の現行採用条件へ生成側の初期値を統一した。共通設定ファイルの互換既定K=15/h=1ではなく、評価7で選定済みのK=10/h=2と平滑化5秒を使う。これはHestiaのtestを用いた再選定ではなく、STN境界修正後の最適性を確認したものでもない。
+2026-10-29のK=10/h=2から、2026-11-30のユーザー指定で評価7の検証済み選定値K=15/h=0へ変更する。Hestiaのtestを用いた選定ではない。
 
 | パラメータ | デフォルト |
 |---|---|
-| 代表状態数 / Hamming閾値 / 遅延OFF | K=10 / h=2 / 5秒（全4 planと新規生成planに共通） |
+| 代表状態数 / Hamming閾値 / 遅延OFF | K=15 / h=0 / 5秒（4つの評価9 preset） |
 | 本実験のtrain / test | 14日 / 7日（新規生成planも同じ） |
 | 本実験・期間感度のLLM反復 | 各condition・seedにつき5 run |
 | Pilot / controlled pilot | train 2日 / test 2日、seed=[11]、LLM 1 runを維持 |

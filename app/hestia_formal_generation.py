@@ -9,6 +9,7 @@ import subprocess
 import streamlit as st
 
 from app.activity_worker import launch_tracked
+from app.evaluation7_selection import RELEASE_ID, verified_selection
 from app.formal_controls import api_disabled
 from app.run_activity import lock_in_use
 from app.utils import redact_text
@@ -22,7 +23,7 @@ WORKSPACE = Path("artifacts/hestia_parallel_generation")
 
 
 def paths(release: Path):
-    namespace = "hestia_opus_20261130"
+    namespace = "hestia_k15_h0_20261130"
     return release / namespace / "inputs", release / namespace / "results"
 
 
@@ -47,6 +48,7 @@ def releases(repo: Path):
             if (directory.name == record["sha256"] == ready["release"] == report["release"]
                     and report["contracts"] == 144 and report["requests"] == 2880
                     and tuple(protocol["models"]) == MODELS and tuple(protocol["hestia"]["train_days"]) == DAYS
+                    and (protocol["hestia"]["n_states"], protocol["hestia"]["hamming_threshold"]) == (15, 0)
                     and all(sha256(repo / name) == sha256(directory / 'source' / name) for name in code_paths)
                     and (inputs / "preparation_status.json").is_file()
                     and (directory / "source/.venv/bin/python").is_file()):
@@ -85,7 +87,15 @@ def command(release: Path, stage: str, models=(), days=(), workers=1):
     return cmd
 
 
+def check_selection(repo: Path, release: Path):
+    manifest, k, h = verified_selection(repo)
+    policy = read_json(release / 'freeze_manifest.json')['payload']['protocol']['hestia']
+    if (k, h) != (policy['n_states'], policy['hamming_threshold']) or sha256(manifest) != policy['selection_manifest_sha256'] or policy['selection_release_sha256'] != RELEASE_ID:
+        raise ValueError('評価7の選定条件またはmanifestがreleaseと一致しません。')
+
+
 def verify(release: Path):
+    check_selection(Path(__file__).resolve().parents[1], release)
     result = subprocess.run(command(release, "verify"), cwd=release / "source",
                             env=environment(release), capture_output=True, text=True, timeout=300)
     if result.returncode:
@@ -96,6 +106,7 @@ def verify(release: Path):
 def launch(repo: Path, release: Path, models, days, workers):
     if os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
         raise RuntimeError("この起動設定では外部APIを使用できません。")
+    check_selection(repo, release)
     inputs, results = paths(release)
     del inputs
     lock = results / ".generation.lock"
@@ -165,7 +176,7 @@ def render_progress(release, models, days):
 
 def render(repo: Path, settings: dict):
     st.subheader("Hestia 正式パターン生成")
-    st.caption("固定された前処理・生成契約を使用します。採点やK・h選定は行いません。")
+    st.caption("評価7で選定した K=15・h=0 の前処理・生成契約を使用します。採点やK・h選定は行いません。")
     candidates = releases(repo)
     if not candidates:
         st.warning("利用可能なHestia並列生成releaseがありません。凍結と契約の準備が必要です。")

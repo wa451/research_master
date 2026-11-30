@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "protocol_id": "hestia_k15_h0_20261130",
+  "models": [
+    "us.openai.gpt-6.2-sol",
+    "us.anthropic.claude-opus-5-5"
+  ],
+  "runtime": {
+    "provider": "bedrock",
+    "region_name": "us-east-2",
+    "temperature": null,
+    "max_tokens": 8192
+  },
+  "transport": {
+    "read_timeout": 600,
+    "connect_timeout": 60,
+    "retry_mode": "standard",
+    "total_max_attempts": 1
+  },
+  "run_ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "time_bands": [
+    "Morning",
+    "Daytime",
+    "Night",
+    "Midnight"
+  ],
+  "aruba": {
+    "sensor_representation": "individual",
+    "generation_days": 14,
+    "validation_days": [
+      15,
+      154
+    ],
+    "test_days": [
+      155,
+      220
+    ],
+    "smoothing_window_sec": 5,
+    "selection_model": "us.openai.gpt-5.6-sol",
+    "n_states": [
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40
+    ],
+    "hamming_thresholds": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "selection_metric": "mean_multilabel_f1",
+    "selection_label_mode": "nine",
+    "match_mode": "exact",
+    "min_overlap_ratio_for_true_label": 0.1,
+    "downstream_condition": "new_validation_manifest_shared_by_both_models_and_methods"
+  },
+  "wakeup": {
+    "generation_semantics": "post_wakeup_activity_context",
+    "event_definition": "main-sleep-event-v1",
+    "event_scope": "secondary_temporal_support_diagnostic",
+    "event_used_for_selection": false,
+    "combined_event10_f1": false,
+    "prompt_change": false
+  },
+  "completion": {
+    "required": "all_requested_runs_all_time_bands_both_methods",
+    "empty_array": "completed_zero_prediction_no_retry",
+    "invalid_response": "terminal_retained_blocks_formal_comparison",
+    "transport_failure": "bounded_resume_same_contract",
+    "application_attempt_limit": 2,
+    "missing_runs": "error_no_imputation_no_dropping",
+    "empty_run_set_f1": 0.0,
+    "empty_event_denominator": null,
+    "legacy_scoring": "unchanged_outside_formal_protocol"
+  },
+  "hestia": {
+    "condition_policy": "evaluation7_selected_condition_shared",
+    "n_states": 15,
+    "hamming_threshold": 0,
+    "smoothing_window_sec": 5,
+    "seeds": [
+      11,
+      22,
+      33
+    ],
+    "llm_runs": 5,
+    "train_days": [
+      3,
+      7,
+      14,
+      28
+    ],
+    "test_days": [
+      29,
+      35
+    ],
+    "condition_count": 6,
+    "h1_raw": {
+      "source_commit": "5411191e7fa2e5a795a4ed1118c046abbab3a3e2",
+      "provenance_sha256": "27e75b6b0656fe2ab85ce75dcab01623464f3c89745d2f11b0f354d3ccae33b8",
+      "worker_sha256": "b47449542430f7e0c646d999218ae596a01e0c3de95bd89e0458e7c5848de625"
+    },
+    "selection_release_sha256": "d243a2b55c528bf367c8b356c97330deb72a4f3c439ad4f48abf88f43cc16806",
+    "selection_manifest_sha256": "7a68a04f2e6c2bafb8e7dde40eae8285019be4c999be9559ac0ee747ebe5e952"
+  },
+  "switchbot": {
+    "condition_policy": "wait_for_new_aruba_validation_manifest",
+    "split": "existing_70_30"
+  },
+  "stage_order": [
+    "freeze",
+    "aruba_sol_validation_generate_and_select",
+    "aruba_full_and_strict_both_models",
+    "evaluation8_from_new_details",
+    "switchbot_with_new_selected_condition"
+  ],
+  "independent_stage": "hestia_after_freeze",
+  "input_boundary": "new_inputs_required_old_outputs_not_relabelled",
+  "release_scope": "hestia_generation_preparation",
+  "approval_status": "approved_models_generation_not_authorized",
+  "model_configuration_notes": {
+    "us.anthropic.claude-opus-5-5": {
+      "adaptive_thinking": "always enabled (user-provided model specification)",
+      "effort": "service default medium (user-provided model specification)",
+      "settings_sent": "neither thinking nor effort override is sent"
+    }
+  }
+}

@@ -26,7 +26,7 @@ def prepared_grid(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     plan = SimpleNamespace(
         conditions=conditions, seeds=[11, 22, 33], model_dump=lambda **_: {}
     )
-    policy = {"train_days": [3, 7, 14, 28], "llm_runs": 5}
+    policy = {"train_days": [3, 7, 14, 28], "llm_runs": 5, "n_states": 10, "hamming_threshold": 2}
     protocol = {
         "protocol_id": namespace,
         "hestia": policy,

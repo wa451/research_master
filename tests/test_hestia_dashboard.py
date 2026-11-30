@@ -28,7 +28,7 @@ def test_only_releases_matching_current_generation_code_are_shown(tmp_path):
     inputs, results = hestia.paths(release)
     inputs.mkdir(parents=True); results.mkdir(parents=True)
     (inputs / 'preparation_status.json').write_text('{}')
-    (release / 'freeze_manifest.json').write_text(json.dumps({'sha256':release.name, 'payload':{'protocol':{'models':list(hestia.MODELS), 'hestia':{'train_days':list(hestia.DAYS)}}}}))
+    (release / 'freeze_manifest.json').write_text(json.dumps({'sha256':release.name, 'payload':{'protocol':{'models':list(hestia.MODELS), 'hestia':{'train_days':list(hestia.DAYS), 'n_states':15, 'hamming_threshold':0}}}}))
     (release / 'ready.json').write_text(json.dumps({'release':release.name}))
     (results / 'contract_preparation.json').write_text(json.dumps({'release':release.name, 'contracts':144, 'requests':2880}))
     assert hestia.releases(repo) == [release]
@@ -50,6 +50,21 @@ def test_commands_bound_to_fixed_models_and_days(tmp_path, monkeypatch):
                                   ([hestia.MODELS[0]] * 2, [3], 1), ([hestia.MODELS[0]], [3], 5)]:
         with pytest.raises(ValueError):
             hestia.command(release, 'extract', models, days, workers)
+
+
+def test_selection_must_match_release(tmp_path, monkeypatch):
+    release = tmp_path / 'release'
+    release.mkdir()
+    manifest = tmp_path / 'selection.json'
+    manifest.write_text('{}')
+    policy = {'n_states': 15, 'hamming_threshold': 0, 'selection_manifest_sha256': hestia.sha256(manifest),
+              'selection_release_sha256': hestia.RELEASE_ID}
+    (release / 'freeze_manifest.json').write_text(json.dumps({'payload': {'protocol': {'hestia': policy}}}))
+    monkeypatch.setattr(hestia, 'verified_selection', lambda repo: (manifest, 15, 0))
+    hestia.check_selection(tmp_path, release)
+    monkeypatch.setattr(hestia, 'verified_selection', lambda repo: (manifest, 10, 0))
+    with pytest.raises(ValueError, match='評価7'):
+        hestia.check_selection(tmp_path, release)
 
 
 def test_progress_reads_durable_records(tmp_path):
@@ -75,6 +90,7 @@ def test_launch_hands_off_result_lock_and_fixed_target(tmp_path, monkeypatch):
     def fake_launch(repo, cmd, **kwargs):
         captured.update(cmd=cmd, **kwargs)
     monkeypatch.setattr(hestia, 'launch_tracked', fake_launch)
+    monkeypatch.setattr(hestia, 'check_selection', lambda *args: None)
     hestia.launch(tmp_path, release, [hestia.MODELS[1]], [7], 2)
     assert captured['cmd'][captured['cmd'].index('--model-id') + 1] == hestia.MODELS[1]
     assert '--lock-fd' in captured['cmd'] and captured['descriptors']

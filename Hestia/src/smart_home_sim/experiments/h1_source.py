@@ -11,11 +11,22 @@ from smart_home_sim.experiments.plan import ExperimentPlan
 H1_COMMIT = "5411191e7fa2e5a795a4ed1118c046abbab3a3e2"
 
 
+def analysis_plan_from_h1(raw_plan: ExperimentPlan, release: dict) -> ExperimentPlan:
+    """Bind analysis-only K/h to the release without changing raw log identity."""
+    from src.behavior_pattern_mining.evaluation.evaluation9_formal import validate_plan
+
+    policy = release["payload"]["protocol"]["hestia"]
+    plan = ExperimentPlan.model_validate({**raw_plan.model_dump(mode="json"),
+                                          "n_states": policy["n_states"],
+                                          "hamming_threshold": policy["hamming_threshold"]})
+    validate_plan(plan.model_dump(mode="json"), release, policy["train_days"])
+    return plan
+
+
 def materialize_h1_window(
     h1_root: Path, condition_id: str, seed: int, days: int, output: Path, release: dict
 ) -> None:
     """Create a fresh window; never change or relabel the original raw log."""
-    from src.behavior_pattern_mining.evaluation.evaluation9_formal import validate_plan
     from src.behavior_pattern_mining.generation_release import active_release, digest
 
     if release.get("sha256") != digest(release.get("payload")):
@@ -47,8 +58,8 @@ def materialize_h1_window(
         raise ValueError("H-1 environment record changed")
     if file_hash(root / "runner_used.py") != provenance.get("runner_sha256"):
         raise ValueError("H-1 generator record changed")
-    plan = ExperimentPlan.model_validate(worker["plan"])
-    validate_plan(plan.model_dump(mode="json"), release, policy["train_days"])
+    raw_plan = ExperimentPlan.model_validate(worker["plan"])
+    plan = analysis_plan_from_h1(raw_plan, release)
     if days not in policy["train_days"] or seed not in plan.seeds:
         raise ValueError("requested Hestia window is outside the fixed protocol")
     matching = [item for item in plan.conditions if item.id == condition_id]
@@ -73,7 +84,7 @@ def materialize_h1_window(
     if settings != {
         "condition": matching[0].model_dump(mode="json"),
         "seed": seed,
-        "plan": plan.model_dump(mode="json"),
+        "plan": raw_plan.model_dump(mode="json"),
     }:
         raise ValueError("H-1 raw run identity differs from its plan")
     window_plan = _window_payload(plan, days)
