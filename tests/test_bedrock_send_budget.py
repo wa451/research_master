@@ -101,6 +101,24 @@ class BedrockSendBudgetTests(unittest.TestCase):
         self.assertEqual(self.records()[0]["usage"]["provider_response"]["stopReason"], "end_turn")
         self.assertNotIn("ResponseMetadata", self.records()[0]["usage"]["provider_response"])
 
+    def test_opus_reasoning_response_is_saved_and_replayed_without_resend(self):
+        fixture = response(200, {"output": {"message": {"role": "assistant", "content": [
+            {"reasoningContent": {"reasoningText": {"text": "fixture reasoning", "signature": "fixture"}}},
+            {"text": "[]"}]}}, "stopReason": "end_turn",
+            "usage": {"inputTokens": 3, "outputTokens": 5, "totalTokens": 8}})
+        with patch("botocore.httpsession.URLLib3Session.send", return_value=fixture) as send:
+            config = self.cfg("us.anthropic.claude-opus-5-5")
+            self.assertEqual(self.run_request(config)[0], "[]")
+            self.assertEqual(self.run_request(config)[0], "[]")
+            self.assertEqual(send.call_count, 1)
+            body = json.loads(send.call_args.args[0].body)
+            self.assertEqual(body["inferenceConfig"], {"maxTokens": 8192})
+            self.assertNotIn("additionalModelRequestFields", body)
+        saved = self.records()[0]
+        self.assertEqual(saved["raw_response"], "[]")
+        self.assertIn("reasoningContent", saved["usage"]["provider_response"]["output"]["message"]["content"][0])
+        self.assertEqual(saved["usage"]["provider_usage"]["outputTokens"], 5)
+
     def test_max_tokens_is_saved_but_never_replayed_as_complete_or_resent(self):
         from src.behavior_pattern_mining.llm.formal_generation import IncompleteGenerationResponse
 
