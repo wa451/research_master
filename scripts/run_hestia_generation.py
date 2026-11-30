@@ -253,7 +253,7 @@ def main() -> None:
 
         def save_status(state, error=None):
             payload = {"release": release["sha256"], "models": models,
-                       "workers": args.workers, "state": state,
+                       "days": args.train_days or policy["train_days"], "workers": args.workers, "state": state,
                        "total_conditions": len(models) * len(selected_runs),
                        "completed": completed, "incomplete": incomplete,
                        "active": list(active.values()), "error": str(error) if error else None,

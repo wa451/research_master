@@ -136,12 +136,14 @@ def render_progress(release, models, days):
     running = lock_in_use(results / ".generation.lock")
     if running:
         st.info("生成処理中です。ブラウザを閉じても処理は継続します。")
+        if status and status.get('state') == 'running':
+            st.caption(f"実行中の並列数: {status.get('workers', '不明')}")
         if st.button("中断を要求", key="hestia_stop"):
             (results / ".generation.stop").touch()
             st.rerun()
     elif status:
         st.caption(f"直近バッチ: {status.get('state', '不明')}")
-    if counts['pending']:
+    if counts['pending'] and not running:
         st.warning("配送状態が未確定の要求があります。記録を確認するまで再送できません。")
 
 
@@ -153,9 +155,23 @@ def render(repo: Path, settings: dict):
         st.warning("利用可能なHestia並列生成releaseがありません。凍結と契約の準備が必要です。")
         return
     release = st.selectbox("正式release", candidates, format_func=lambda p: p.name, key="hestia_release")
-    selection = st.multiselect("生成モデル", MODELS, default=list(MODELS), key="hestia_models")
-    days = st.multiselect("学習期間（日）", DAYS, default=list(DAYS), key="hestia_days")
-    workers = st.number_input("同時並列数", min_value=1, max_value=4, value=1, step=1, key="hestia_workers")
+    _, results = paths(release)
+    try:
+        status = read_json(results / "generation_batch_status.json")
+    except (OSError, ValueError):
+        status = {}
+    default_models = status.get('models', list(MODELS))
+    default_days = status.get('days', list(DAYS))
+    default_workers = status.get('workers', 1)
+    if not default_models or not set(default_models).issubset(MODELS):
+        default_models = list(MODELS)
+    if not default_days or not set(default_days).issubset(DAYS):
+        default_days = list(DAYS)
+    if not isinstance(default_workers, int) or not 1 <= default_workers <= 4:
+        default_workers = 1
+    selection = st.multiselect("生成モデル", MODELS, default=default_models, key="hestia_models")
+    days = st.multiselect("学習期間（日）", DAYS, default=default_days, key="hestia_days")
+    workers = st.number_input("同時並列数", min_value=1, max_value=4, value=default_workers, step=1, key="hestia_workers")
     if not selection or not days:
         st.info("モデルと学習期間を選択してください。")
         return

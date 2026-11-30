@@ -312,6 +312,7 @@ def test_batch_parallel_models_and_incomplete_condition(prepared_grid, monkeypat
     assert {model for _, _, model in calls} == set(protocol['models'])
     assert len({target for _, target, _ in calls}) == expected
     assert not status['generation_complete'] and len(status['incomplete']) == 1 and status['workers'] == workers
+    assert status['days'] == ([3] if days else [3, 7, 14, 28])
 
 
 def test_batch_stops_assigning_after_fatal(prepared_grid, monkeypatch):
