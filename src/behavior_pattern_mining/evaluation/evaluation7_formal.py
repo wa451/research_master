@@ -113,11 +113,13 @@ def validate_protocol(protocol):
         raise ValueError("評価7用の固定モデル・実行条件が一致しません。")
 
 
-def _function_ast(path, name):
+def _preprocessing_ast(path):
     tree = ast.parse(Path(path).read_text(encoding="utf-8"))
-    function = next((node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                     and node.name == name), None)
-    return ast.dump(function, include_attributes=False) if function else None
+    reusable_only = {"coalesce_adjacent_states", "prepare_154_inputs", "selected_14_preparation"}
+    tree.body = [node for node in tree.body if not (
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in reusable_only
+    )]
+    return ast.dump(tree, include_attributes=False)
 
 
 def _preprocessing_compatible(repo, origin_dir, old_files, current_files):
@@ -128,9 +130,8 @@ def _preprocessing_compatible(repo, origin_dir, old_files, current_files):
         if old_files.get(name) == current_files.get(name):
             continue
         if (name == "src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py"
-                and _function_ast(origin_dir / "source" / name, "verify_14_preparation")
-                == _function_ast(repo / name, "verify_14_preparation")
-                and _function_ast(repo / name, "verify_14_preparation") is not None):
+                and _preprocessing_ast(origin_dir / "source" / name)
+                == _preprocessing_ast(repo / name)):
             continue
         raise ValueError(f"再利用元から前処理コードが変化しました: {name}")
 

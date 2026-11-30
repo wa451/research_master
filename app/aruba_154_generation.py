@@ -14,7 +14,7 @@ from app.downstream_progress import render_plan_status, render_progress
 from app.formal_controls import generation_confirmation, prepare_action, refresh_at_finish, release_picker
 from app.run_activity import lock_in_use
 from app.utils import redact_text
-from scripts.prepare_downstream_release import prepare, protocol_paths
+from scripts.prepare_downstream_release import MODEL_PROTOCOLS, prepare, protocol_paths
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
 from src.behavior_pattern_mining.generation_release import read_json, sha256
 

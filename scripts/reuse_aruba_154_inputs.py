@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 from pathlib import Path
 import shutil
@@ -16,10 +17,20 @@ from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import BANDS, NA
 from src.behavior_pattern_mining.generation_release import active_release, check_release, sha256
 
 
+def _preprocessing_ast(path):
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    reusable_only = {"coalesce_adjacent_states", "prepare_154_inputs", "selected_14_preparation"}
+    tree.body = [node for node in tree.body if not (
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in reusable_only
+    )]
+    return ast.dump(tree, include_attributes=False)
+
+
 def reuse(origin_release_path, origin_inputs, destination, release):
     origin_release_path, origin_inputs, destination = map(
         lambda path: Path(path).resolve(), (origin_release_path, origin_inputs, destination)
     )
+    destination_release_path = destination.parents[2]
     origin = check_release(origin_release_path, origin_release_path.parent / "source")
     old_protocol = origin["payload"]["protocol"]
     protocol = release["payload"]["protocol"]
@@ -38,8 +49,14 @@ def reuse(origin_release_path, origin_inputs, destination, release):
                  "src/behavior_pattern_mining/evaluation/switchbot_formal_inputs.py"}
     names = {name for name in old_files.keys() | new_files.keys()
              if (name.startswith("src/") or name in relevant_scripts) and name not in unrelated}
-    if any(old_files.get(name) != new_files.get(name) for name in names):
-        raise ValueError("154-day preparation code changed between releases")
+    for name in names:
+        if old_files.get(name) == new_files.get(name):
+            continue
+        if (name == "src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py"
+                and _preprocessing_ast(origin_release_path.parent / "source" / name)
+                == _preprocessing_ast(destination_release_path / "source" / name)):
+            continue
+        raise ValueError(f"154-day preparation code changed between releases: {name}")
     record = verify_154_inputs(origin_inputs, origin)
     if destination.exists():
         return verify_154_inputs(destination, release)
