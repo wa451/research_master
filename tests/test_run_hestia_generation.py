@@ -248,3 +248,19 @@ def test_candidate_release_never_starts_extraction(prepared_grid, monkeypatch):
         script.main()
     extract.assert_not_called()
     assert not results.exists()
+
+@pytest.mark.parametrize("model", ["us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"])
+def test_approved_batch_without_api_permission_never_extracts(prepared_grid, monkeypatch, model):
+    inputs, results, plan, release = prepared_grid
+    release["payload"]["protocol"]["approval_status"] = "approved_models_generation_not_authorized"
+    release["payload"]["protocol"]["models"] = ["us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"]
+    monkeypatch.delenv("BPM_ALLOW_EXTERNAL_API", raising=False)
+    monkeypatch.setattr(sys, "argv", ["run", "--stage", "extract", "--allow-api", "--inputs", str(inputs), "--results", str(results), "--model-id", model])
+    with (patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release),
+          patch("smart_home_sim.experiments.plan.ExperimentPlan.model_validate", return_value=plan),
+          patch("src.behavior_pattern_mining.evaluation.evaluation9_formal.validate_plan"),
+          patch("smart_home_sim.experiments.research.extract") as extract,
+          pytest.raises(ValueError, match="explicit API authorization")):
+        script.main()
+    extract.assert_not_called()
+    assert not results.exists()
