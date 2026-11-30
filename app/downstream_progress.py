@@ -1,11 +1,13 @@
 """Read downstream generation plans and durable request progress for the dashboard."""
-from collections import Counter
 import json
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
-from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
+from app.run_activity import generation_summary, lock_in_use
+from app.utils import redact_text
+from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates
 from src.behavior_pattern_mining.generation_release import check_release, digest, read_json, sha256
 
 
@@ -66,6 +68,7 @@ def check_plans(release: Path, methods, frozen=None):
 
 def request_rows(plans, running):
     rows = []
+    rates = Rates()
     for label, directory, mode_names, cells in plans:
         requests = directory / "requests"
         release_id = read_json(directory / "generation_plan.json")["release"]
@@ -99,7 +102,12 @@ def request_rows(plans, running):
                         except (KeyError, ValueError, TypeError):
                             state = "要確認"
                 else:
-                    state = "再試行待ち" if running and last.get("retryable") else "要確認"
+                    if last.get("status") in {"service_error", "pre_send_failure"}:
+                        state = "失敗" if not last.get("retryable") or len(responses) >= 2 else (
+                            "再試行待ち" if running else "未実行"
+                        )
+                    else:
+                        state = "要確認"
             if not integrity:
                 state = "要確認"
             elif pending.exists():
@@ -110,80 +118,91 @@ def request_rows(plans, running):
                         state = "処理中・未確定" if running else "pending"
                 except (OSError, ValueError, TypeError):
                     state = "処理中・未確定" if running else "pending"
-            rows.append({"手法": label, "run": run, "時間帯": band, "状態": state, "試行": len(responses)})
+            row = {"手法": label, "run": run, "時間帯": band, "状態": state, "試行": 0,
+                   "pending": int(state in {"pending", "処理中・未確定"}),
+                   "input_tokens": 0, "output_tokens": 0, "missing_usage": 0, "usd": 0.0,
+                   "timed_responses": 0, "response_seconds": 0.0}
+            if integrity:
+                for response in responses:
+                    if response.get("status") == "pre_send_failure":
+                        continue
+                    row["試行"] += 1
+                    usage = response.get("usage") or {}
+                    incoming, outgoing = usage.get("prompt_tokens"), usage.get("response_tokens")
+                    if isinstance(incoming, int) and isinstance(outgoing, int) and incoming >= 0 and outgoing >= 0:
+                        row["input_tokens"] += incoming
+                        row["output_tokens"] += outgoing
+                        row["usd"] += rates.cost(incoming, outgoing)
+                    else:
+                        row["missing_usage"] += 1
+                    duration = response.get("duration_sec")
+                    if isinstance(duration, (float, int)) and duration >= 0:
+                        row["timed_responses"] += 1
+                        row["response_seconds"] += duration
+            rows.append(row)
     return rows
 
 
-def release_running(lock):
-    if not lock.parent.is_dir():
+def response_statuses(plans):
+    statuses = []
+    for _, directory, _, _ in plans:
+        try:
+            statuses.append(read_json(directory / "generation_status.json"))
+        except (OSError, ValueError, TypeError):
+            statuses.append({})
+    return statuses
+
+
+def generation_complete(plans):
+    statuses = response_statuses(plans)
+    if not statuses or not all(status.get("processing_complete") is True and
+                               status.get("generation_complete") is True and not status.get("failures")
+                               for status in statuses):
         return False
     try:
-        with exclusive_lock(lock):
-            return False
-    except RuntimeError:
-        return True
+        status, _, _ = generation_summary(request_rows(plans, False), statuses, active=False)
+        return status == "正常完了"
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
 
 
 def render_plan_status(release, methods):
     try:
-        frozen = verified_release(release)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        st.warning(f"releaseを確認できません: {exc}")
-        return None
-    st.success("releaseは確認済みです。再度のrelease準備は不要です。")
-    try:
-        plans = check_plans(release, methods, frozen)
+        return check_plans(release, methods)
     except FileNotFoundError:
-        st.info("生成契約は未準備です。準備ボタンを実行してください。")
         return None
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        st.warning(f"生成契約を確認できません: {exc}")
+        with st.expander("準備記録を確認"):
+            st.warning(redact_text(str(exc)))
         return None
-    st.success("生成契約と要求一覧は確認済みです。再度の契約準備は不要です。")
-    st.caption("選定結果と保存済み応答を含め、開始時に再検証します。")
-    return plans
 
 
-@st.fragment(run_every=3)
-def render_progress(plans, lock, log):
-    st.markdown("#### 生成の進捗")
+@st.fragment(run_every=4)
+def render_progress(plans, lock, log, key):
     try:
-        running = release_running(lock)
-        state_key = f"downstream_running_{lock}"
+        running = lock_in_use(lock)
+        state_key = f"downstream_running_{key}_{lock}"
         previous_running = st.session_state.get(state_key)
         st.session_state[state_key] = running
         if previous_running is not None and previous_running != running:
             st.rerun()
         rows = request_rows(plans, running)
-        counts = Counter(row["状態"] for row in rows)
-        processed = counts["正常"] + counts["空結果"] + counts["失敗"]
-        st.progress(processed / len(rows), text=f"応答処理 {processed} / {len(rows)} 要求")
-        columns = st.columns(5)
-        for column, label, value in zip(columns, ("未実行", "処理中・未確定", "正常・空結果", "失敗", "pending・要確認"),
-                                        (counts["未実行"], counts["処理中・未確定"], counts["正常"] + counts["空結果"],
-                                         counts["失敗"], counts["pending"] + counts["要確認"] + counts["再試行待ち"])):
-            column.metric(label, value)
-        st.caption(f"記録された送信試行 {sum(row['試行'] for row in rows)}回 · 約3秒ごとに更新")
-        complete = all((directory / "generation_status.json").is_file()
-                       and read_json(directory / "generation_status.json").get("processing_complete") is True
-                       and read_json(directory / "generation_status.json").get("generation_complete") is True
-                       for _, directory, _, _ in plans)
-        if running:
-            st.info("同じreleaseの処理が進行中です。応答受信後にrun別ファイルを保存します。")
-        elif complete and counts["失敗"] == 0 and processed == len(rows):
-            st.success("すべての要求とrun出力が完了しています。")
-        elif processed == len(rows) and counts["失敗"]:
-            st.warning("すべての応答を処理しました。失敗した要求の記録を確認してください。")
-        elif counts["pending"] or counts["要確認"]:
-            st.warning("送信状態や保存記録の確認が必要な要求があります。")
-        elif processed == len(rows):
-            st.warning("応答は保存済みです。run出力の完了記録を確認してください。")
-        else:
-            st.caption("停止中です。保存済みの記録から進捗を表示しています。")
+        state, (done, total), details = generation_summary(
+            rows, response_statuses(plans), active=running, stopping=(lock.parent / "stop.request").exists(),
+        )
+        st.progress(done / total, text=f"{state}　{done} / {total} 要求")
+        st.caption(" · ".join(f"{label} {value}" for label, value in details.items()))
         with st.expander("要求別の進捗とログ"):
-            st.dataframe(rows, hide_index=True, width="stretch")
+            group = st.selectbox("使用量の内訳", ["手法", "run", "時間帯"], key=f"{key}_usage_group")
+            frame = pd.DataFrame(rows)
+            metrics = ["試行", "input_tokens", "output_tokens", "missing_usage", "usd"]
+            st.dataframe(frame.groupby(group)[metrics].sum().reset_index(), hide_index=True, width="stretch")
+            st.dataframe(frame, hide_index=True, width="stretch")
             if log.is_file():
-                from app.utils import redact_text
-                st.code(redact_text("\n".join(log.read_text(encoding="utf-8").splitlines()[-60:])))
+                from app.evaluation7_formal import _tail_log
+                st.code(_tail_log(log), language="text")
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        st.warning(f"進捗を表示できません: {exc}")
+        st.warning(f"進捗を表示できません。{redact_text(str(exc))}")
+
+
+release_running = lock_in_use

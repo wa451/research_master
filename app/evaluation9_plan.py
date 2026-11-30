@@ -112,10 +112,14 @@ def _canonical_plan_bytes(plan: ExperimentPlan) -> bytes:
     ).encode("utf-8")
 
 
+def effective_plan_path(plan: ExperimentPlan, directory: Path) -> Path:
+    digest = hashlib.sha256(_canonical_plan_bytes(plan)).hexdigest()[:16]
+    return directory / f"evaluation9_{digest}.yaml"
+
+
 def save_effective_plan(plan: ExperimentPlan, directory: Path) -> Path:
     """Persist a content-addressed YAML plan, reusing an identical existing file."""
-    digest = hashlib.sha256(_canonical_plan_bytes(plan)).hexdigest()[:16]
-    path = directory / f"evaluation9_{digest}.yaml"
+    path = effective_plan_path(plan, directory)
     if path.exists():
         if load_plan(path) != plan:
             raise ValueError(f"effective plan hash collision: {path}")

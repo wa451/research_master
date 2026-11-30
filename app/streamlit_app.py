@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import mimetypes
 import sys
 from pathlib import Path
 
@@ -18,7 +18,15 @@ from app.aruba_154_generation import render as render_aruba_154_generation  # no
 from app.aruba_14_direct_generation import render as render_aruba_14_direct_generation  # noqa: E402
 from app.aruba_14_strict_generation import render as render_aruba_14_strict_generation  # noqa: E402
 from app.switchbot_generation import render as render_switchbot_generation  # noqa: E402
-from app.evaluation7_selection import verified_selection  # noqa: E402
+from app.dashboard_overview import (  # noqa: E402
+    EVALUATIONS,
+    FORMAL_MODEL,
+    read_selection as cached_formal_selection,
+    render_overview,
+    selection_for_display,
+)
+from app.formal_controls import api_disabled  # noqa: E402
+from app.run_activity import discover_activity, render_activity  # noqa: E402
 from app.command_builder import (  # noqa: E402
     PROJECT_ROOT,
     EvaluationStep,
@@ -44,8 +52,9 @@ from app.batch_runner import (  # noqa: E402
     create_batch_artifacts,
     discover_batch_statuses,
     launch_batch_worker,
-    recent_finished_batches,
-    request_batch_cancellation,
+    read_json as read_batch_status,
+    timestamp,
+    write_json as write_batch_status,
 )
 from app.evaluation9_plan import (  # noqa: E402
     DURATION_PRESET,
@@ -54,6 +63,7 @@ from app.evaluation9_plan import (  # noqa: E402
     archive_evaluation9_outputs,
     build_effective_plan,
     current_preparation_provenance_suffix,
+    effective_plan_path,
     estimate_scale,
     experiment_snapshot_matches,
     load_preset_plan,
@@ -83,7 +93,7 @@ from app.utils import (  # noqa: E402
     load_history,
     metric_columns,
     now_stamp,
-    run_command,
+    redact_text,
 )
 from experiment_config import (  # noqa: E402
     SMOOTHING_WINDOW_SEC,
@@ -113,28 +123,16 @@ DEFAULT_HAMMING_THRESHOLD = 2
 FABLE5_MODEL_ID = "us.anthropic.claude-fable-5"
 
 
-@st.cache_data(ttl=60, show_spinner=False)
-def cached_formal_selection(root: str, manifest_mtime: int, completion_mtime: int):
-    return verified_selection(Path(root))
-
-
 def selected_aruba_condition(common: dict) -> tuple[Path | None, int, int]:
     if common["model_id"] not in NEW_MODEL_IDS:
         return None, DEFAULT_N_STATES, DEFAULT_HAMMING_THRESHOLD
-    from app.evaluation7_selection import MANIFEST_PATH
-    manifest = PROJECT_ROOT / MANIFEST_PATH
-    completion = manifest.parent / "evaluation7_completion.json"
-    try:
-        selection = cached_formal_selection(str(PROJECT_ROOT), manifest.stat().st_mtime_ns, completion.stat().st_mtime_ns)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        st.error(f"評価7の正式選定を検証できません: {exc}")
+    selection, reason = selection_for_display(PROJECT_ROOT, cached_formal_selection)
+    if not selection:
+        st.error(f"評価7の選定条件が必要です。{reason}")
         st.stop()
-    st.caption(f"評価7の正式選定  K={selection[1]}、h={selection[2]}（GPT-6.2 Sol、validation）")
-    if common["model_id"] == "us.openai.gpt-6.2-sol":
-        st.caption("下流生成に使用するreleaseと生成契約の準備状態は、画面上部で確認できます。")
-    else:
-        st.warning("正式な下流生成には、この選定を引き継いだ別のreleaseと生成契約の準備が必要です。")
+    st.caption(f"評価7の正式選定　K={selection[1]}、h={selection[2]}（GPT-6.2 Sol、validation）")
     return selection
+
 
 NEW_MODEL_IDS = {"us.openai.gpt-6.2-sol", "us.anthropic.claude-opus-5-5"}
 
@@ -475,52 +473,34 @@ def model_environment_preview(settings: dict) -> str:
     return " ".join(f"{key}={value}" for key, value in sorted(overrides.items()))
 
 
-def common_sidebar() -> dict:
-    st.sidebar.header("共通設定")
-    evaluation = st.sidebar.radio(
-        "評価・テストを選択",
-        ["評価4", "評価5", "評価6", "評価7", "評価8", "評価9", "評価10", "APIテスト"],
-        horizontal=True,
-    )
+def common_sidebar(evaluation=None) -> dict:
+    if evaluation is None:
+        evaluation = st.sidebar.radio("評価を選択", [*EVALUATIONS, "APIテスト"], horizontal=True)
+    st.sidebar.header("実験条件")
     model_id = st.sidebar.selectbox(
         "実行LLMモデル",
         [model.model_id for model in DASHBOARD_MODELS],
-        index=[model.model_id for model in DASHBOARD_MODELS].index(
-            DEFAULT_DASHBOARD_MODEL_ID
-        ),
+        index=[model.model_id for model in DASHBOARD_MODELS].index(DEFAULT_DASHBOARD_MODEL_ID),
         format_func=lambda value: dashboard_model(value).label,
-        help="選択値はこの画面が起動する評価プロセスだけに渡されます。.env は変更しません。",
+        help="選択値はこの画面が起動するプロセスに適用されます。",
+        key="dashboard_model",
     )
     model = dashboard_model(model_id)
     model_root = model.results_root(PROJECT_ROOT)
     model_output = model.output_root(PROJECT_ROOT)
-    st.sidebar.caption(
-        f"保存先: `{display_path(model_output)}`, `{display_path(model_root)}` / provider: `{model.provider}`"
-    )
-    if model.model_id in NEW_MODEL_IDS:
-        st.sidebar.info("新モデルの正式実験には、モデルIDと生成条件を含む新しいrelease・生成契約が必要です。画面の既定K/hは正式な選定結果ではありません。旧モデルのLLM応答は使用しません。")
-    runner = st.sidebar.selectbox("Python実行方法", ["uv run python", "python", ".venv/bin/python"], index=0)
-    run_name = st.sidebar.text_input("run名（ログ用）", "manual")
-    smoothing_window_sec = st.sidebar.number_input(
-        "チャタリング除去時間（秒）",
-        min_value=0,
-        value=SMOOTHING_WINDOW_SEC,
-        step=1,
-        help="同じセンサの遅延OFF窓幅です。0で無効化します。",
-        disabled=evaluation in {"評価9", "APIテスト"},
-    )
-    dry_run = st.sidebar.checkbox("dry-run（実行せずコマンドだけ記録）", value=False)
-    st.sidebar.caption(
-        "秒数を変更して既存条件を作り直す場合は「全ステップを再実行」を選んでください。"
-        "現在の成果物名には秒数が含まれません。"
-    )
-    if evaluation == "評価9":
-        st.sidebar.caption(
-            "評価9のseedとLLM run数は評価9画面で編集できます。"
-            "日数・平滑化は選択した実験planを使い、共通の平滑化設定は適用しません。"
+    with st.sidebar.expander("詳細設定"):
+        runner = st.selectbox("Python実行方法", ["uv run python", "python", ".venv/bin/python"], index=0)
+        run_name = st.text_input("run名（ログ用）", "manual")
+        smoothing_window_sec = st.number_input(
+            "チャタリング除去時間（秒）", min_value=0, value=SMOOTHING_WINDOW_SEC, step=1,
+            help="同じセンサの遅延OFF窓幅です。0で無効化します。",
+            disabled=evaluation in {"評価9", "APIテスト"},
         )
-    elif evaluation != "APIテスト":
-        st.sidebar.caption("seed / overwrite は既存CLI引数がないためUI化していません。")
+        dry_run = st.checkbox("実行プレビューのみ（dry-run）", value=False)
+        st.caption(f"保存先  `{display_path(model_output)}` / `{display_path(model_root)}`")
+        st.caption("平滑化時間を変える場合は、出力先を確認してから全ステップの再実行を選びます。")
+    if dry_run:
+        st.sidebar.info("実行プレビューのみ")
     return {
         "evaluation": evaluation,
         "runner": runner,
@@ -1480,11 +1460,11 @@ def render_eval9_settings(common: dict) -> dict:
         "生成ログ・中間成果物ディレクトリ", key="eval9_experiment"
     )
     output_dir = st.text_input("評価9の集計先", key="eval9_output_dir")
-    effective_plan_path = save_effective_plan(
+    plan_path = effective_plan_path(
         effective_plan,
         Path(common["model_output_root"]) / "logs" / "evaluation_dashboard" / "evaluation9_plans",
     )
-    st.caption(f"実行用plan: `{effective_plan_path.relative_to(PROJECT_ROOT)}`")
+    st.caption(f"実行用plan: `{plan_path.relative_to(PROJECT_ROOT)}`")
 
     resolved_experiment = Path(experiment).expanduser()
     if not resolved_experiment.is_absolute():
@@ -1526,7 +1506,7 @@ def render_eval9_settings(common: dict) -> dict:
     )
     preparation_matches = preparation_provenance_matches(resolved_experiment)
     if snapshot_matches is False or preparation_matches is False:
-        plan_hash = effective_plan_path.stem.rsplit("_", 1)[-1][:8]
+        plan_hash = plan_path.stem.rsplit("_", 1)[-1][:8]
         directory_name = preset_directory_name(preset)
         suggested_suffix = plan_hash
         if preparation_matches is False:
@@ -1606,7 +1586,7 @@ def render_eval9_settings(common: dict) -> dict:
         st.stop()
 
     method = st.selectbox("採点する手法", ["both", "frequency", "llm"])
-    allow_api = st.checkbox("LLM抽出のAPI呼出しを許可（費用が発生します）", value=False)
+    allow_api = st.checkbox("LLM抽出のAPI呼出しを許可（費用が発生します）", value=False, disabled=api_disabled(common))
     if not allow_api:
         st.success("API許可OFF: この設定変更および実行ではGemini APIを呼びません（0回）。")
     st.caption(
@@ -1623,7 +1603,8 @@ def render_eval9_settings(common: dict) -> dict:
         **common,
         "hestia_root": hestia_root,
         "plan": str(base_plan_path),
-        "effective_plan": str(effective_plan_path),
+        "effective_plan": str(plan_path),
+        "effective_plan_payload": effective_plan,
         "preset": preset,
         "seeds": effective_plan.seeds,
         "llm_runs": effective_plan.llm_runs,
@@ -1691,8 +1672,10 @@ def render_eval10_settings(common: dict) -> dict:
     selected_manifest_path, _, _ = selected_aruba_condition(common)
     if selected_manifest_path is not None:
         eval7_default = rel_default(selected_manifest_path)
-    eval7_best_condition_manifest = st.text_input("評価7の選定manifest", eval7_default,
-        key=f"eval10_selection_manifest_{common['model_id']}")
+    formal = common.get("formal_route", False)
+    eval7_best_condition_manifest = eval7_default if formal else st.text_input(
+        "評価7の選定manifest", eval7_default, key=f"eval10_selection_manifest_{common['model_id']}"
+    )
     train_ratio = st.number_input(
         "学習期間比率", min_value=0.1, max_value=0.9, value=0.7, step=0.1
     )
@@ -1706,7 +1689,7 @@ def render_eval10_settings(common: dict) -> dict:
     min_train_occurrences = st.number_input("学習側の最小出現回数", min_value=1, value=2, step=1)
     top_k_per_mode = st.number_input("時間帯ごとの最大頻出系列数", min_value=1, value=20, step=1)
     method = st.selectbox("採点する手法", ["llm", "both", "frequency"])
-    overwrite_results = st.checkbox(
+    overwrite_results = not formal and st.checkbox(
         "既存の評価10集計CSV/JSONを上書きする",
         value=False,
         help=(
@@ -1719,7 +1702,7 @@ def render_eval10_settings(common: dict) -> dict:
             "既存の評価10集計CSV/JSONをこの設定・既存LLM runで置き換えます。"
             "前の集計値が必要なら先に別場所へ保存してください。"
         )
-    allow_api = st.checkbox("LLM抽出のAPI呼出しを許可（費用が発生します）", value=False)
+    allow_api = not formal and st.checkbox("LLM抽出のAPI呼出しを許可（費用が発生します）", value=False, disabled=api_disabled(common))
     if allow_api:
         st.warning("一括実行またはステップ2でBedrock APIを5 run分呼びます。")
     return {
@@ -1757,72 +1740,44 @@ def render_hestia_studio(_common: dict) -> None:
     render_hestia_studio_component()
 
 
+API_SCRIPTS = {
+    "scripts/run_llm_extraction.py", "scripts/run_direct_log_baseline.py",
+    "scripts/run_evaluation6_strict_ablation.py", "scripts/test_llm_pattern_response.py",
+}
+
+
+def can_send_api(step):
+    return "--allow-api" in step.command or not API_SCRIPTS.isdisjoint(step.command)
+
+
+def confirm_compatible_api(steps, settings, key):
+    if not any(map(can_send_api, steps)) or settings["dry_run"]:
+        return True
+    if api_disabled(settings):
+        st.caption("外部APIは無効です。")
+        return False
+    import hashlib
+    signature = hashlib.sha256(json.dumps([step.command for step in steps]).encode("utf-8")).hexdigest()
+    return st.checkbox("対象の実験条件と料金を確認し、有料API送信を許可する", key=f"{key}_{signature}",
+                       help="互換手順の費用は、モデル・入力・再試行の設定により変動します。")
+
+
 def render_step(step: EvaluationStep, settings: dict) -> None:
-    expanded = not (step.step_id.startswith("eval7_") and step.step_id != "eval7_evaluate")
-    with st.expander(step.title, expanded=expanded):
+    generated_on_dispatch = Path(settings["effective_plan"]) if settings.get("effective_plan_payload") is not None else None
+    missing = [path for path in step.required_inputs if not path.exists() and path != generated_on_dispatch]
+    if missing:
+        st.caption(f"必要な入力が {len(missing)} 件未準備です。前の工程か入力先を確認してください。")
+    enabled = confirm_compatible_api([step], settings, f"api_{step.step_id}_{settings['model_id']}")
+    if st.button("コマンドを記録" if settings["dry_run"] else "この工程を実行",
+                 key=f"run_{step.step_id}", disabled=not enabled or (bool(missing) and not settings["dry_run"])):
+        enqueue_steps([step], settings, step.title)
+    with st.expander("入出力・コマンド"):
         st.caption(step.description)
-        st.caption(
-            f"実行LLM: {settings['model_label']} / {model_environment_preview(settings)}"
-        )
         st.code(command_preview(step.command), language="bash")
-
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown("入力ファイル")
-            st.dataframe(file_status_rows(step.required_inputs), hide_index=True, use_container_width=True)
-        with col2:
-            st.markdown("出力ファイル")
-            st.dataframe(file_status_rows(step.expected_outputs), hide_index=True, use_container_width=True)
-
-        missing_inputs = [path for path in step.required_inputs if not path.exists()]
-        if missing_inputs:
-            st.warning("不足している入力があります。前段ステップを実行するか、パスを確認してください。")
-
-        button_label = "dry-run記録" if settings["dry_run"] else "このステップを実行"
-        if st.button(button_label, key=f"run_{step.step_id}"):
-            selected_log_root = log_root(settings)
-            log_dir = ensure_log_dir(selected_log_root, settings["evaluation"], settings["run_name"])
-            log_path = log_dir / f"{step.step_id}.log"
-            record = {
-                "evaluation": settings["evaluation"],
-                "step_id": step.step_id,
-                "title": step.title,
-                "dry_run": settings["dry_run"],
-                "command": step.command,
-                "command_preview": command_preview(step.command),
-                "model_id": settings["model_id"],
-                "model_label": settings["model_label"],
-                "model_environment": settings["model_environment"],
-                "log_path": display_path(log_path),
-            }
-            append_history(selected_log_root, record)
-            if settings["dry_run"]:
-                log_path.write_text(
-                    f"# 実行環境: {model_environment_preview(settings)}\n"
-                    f"$ {command_preview(step.command)}\n",
-                    encoding="utf-8",
-                )
-                st.info(f"dry-runとして記録しました: {display_path(log_path)}")
-                return
-
-            output_box = st.empty()
-
-            def update_output(text: str) -> None:
-                output_box.text_area("実行ログ", text, height=320)
-
-            with st.spinner("実行中..."):
-                result = run_command(
-                    step.command,
-                    cwd=PROJECT_ROOT,
-                    log_path=log_path,
-                    on_output=update_output,
-                    environment_overrides=settings["model_environment"],
-                )
-            if result.returncode == 0:
-                st.success(f"成功: {result.elapsed_seconds:.1f}s / log: {display_path(result.log_path)}")
-            else:
-                st.error(f"失敗: exit={result.returncode} / {result.elapsed_seconds:.1f}s / log: {display_path(result.log_path)}")
-                st.text_area("ログ末尾", result.output[-8000:], height=260)
+        st.caption("入力")
+        st.dataframe(file_status_rows(step.required_inputs), hide_index=True, width="stretch")
+        st.caption("出力")
+        st.dataframe(file_status_rows(step.expected_outputs), hide_index=True, width="stretch")
 
 
 def render_llm_response_smoke_test(settings: dict) -> None:
@@ -1833,7 +1788,7 @@ def render_llm_response_smoke_test(settings: dict) -> None:
         "このテストは評価4〜10の実験・一括実行には含めません。"
         "指定した1時間帯に対して実APIを1回だけ呼びます。"
     )
-    if not settings["smoke_test_allow_api"]:
+    if not settings["smoke_test_allow_api"] and not settings["dry_run"]:
         st.info(
             "API許可OFF: コマンドは実行できません。上のチェックボックスで1リクエストを明示許可してください。"
         )
@@ -1857,6 +1812,7 @@ FINAL_EVALUATION_STEP_IDS = {
     "eval6_compare",
     "eval6_strict_evaluate",
     "eval7_evaluate",
+    "eval8_frequency_stratified",
     "eval9_evaluate",
     "eval10_evaluate",
 }
@@ -1875,6 +1831,8 @@ def is_final_evaluation_step(step: EvaluationStep) -> bool:
 
 
 def batch_target_steps(steps: list[EvaluationStep], mode: str) -> list[EvaluationStep]:
+    if mode == "評価・採点のみ":
+        return [step for step in steps if is_final_evaluation_step(step)]
     if mode == "全ステップを再実行":
         return steps
     if mode == "前処理を検証して再利用 + 評価本体":
@@ -1898,6 +1856,8 @@ def batch_target_steps(steps: list[EvaluationStep], mode: str) -> list[Evaluatio
 
 
 def batch_mode_description(mode: str) -> str:
+    if mode == "評価・採点のみ":
+        return "保存済みの入力で評価します。不足している場合は、前の工程を完了してください。"
     if mode == "全ステップを再実行":
         return "表示中の全ステップを上から順に実行します。既存出力があっても各コマンドを再実行します。"
     if mode == "不足ファイル生成 + 評価本体":
@@ -1931,113 +1891,57 @@ def conflicting_active_batch_outputs(steps: list[EvaluationStep]) -> list[Path]:
 
 
 @st.fragment(run_every=2)
-def render_background_batch_monitor() -> None:
-    """Keep task progress visible while the user configures another evaluation."""
-    statuses = discover_batch_statuses(PROJECT_ROOT / "output")
-    active = [(path, status) for path, status in statuses if status.get("status") in ACTIVE_BATCH_STATUSES]
-    finished = recent_finished_batches(PROJECT_ROOT / "output")
-    if not active and not finished:
-        return
-
-    st.markdown("### バックグラウンド一括実行")
-    st.caption("約2秒ごとに更新します。評価を切り替えても、開始済みの一括実行は継続します。中断は実行中の評価コマンドも停止します。")
-    for status_path, status in active:
-        completed = int(status.get("completed_steps", 0))
-        total = max(int(status.get("total_steps", 0)), 1)
-        current_title = status.get("current_step_title")
-        label = batch_progress_text(completed, total, str(current_title) if current_title else None)
-        progress_column, cancel_column = st.columns([5, 1])
-        with progress_column:
-            st.progress(completed / total, text=label)
-            st.caption(
-                f"{status.get('evaluation', '評価')} / {status.get('model_label', 'モデル未設定')} / "
-                f"状態: {status.get('status')} / 管理ファイル: {display_path(status_path)}"
-            )
-        with cancel_column:
-            if st.button(
-                "中断",
-                key=f"cancel_background_batch_{status_path}",
-                type="secondary",
-                help="この一括実行と、現在実行中の評価コマンドを停止します。",
-                use_container_width=True,
-            ):
-                cancelled, message = request_batch_cancellation(status_path)
-                if cancelled:
-                    st.success(message)
-                else:
-                    st.warning(message)
-
-    if finished:
-        st.markdown("#### 最近終了した一括実行")
-        st.caption("直近5件を表示します。失敗時は停止したステップとログを確認できます。")
-    for status_path, status in finished:
-        state = str(status.get("status", "unknown"))
-        completed = int(status.get("completed_steps", 0))
-        total = max(int(status.get("total_steps", 0)), 1)
-        summary = (
-            f"{status.get('evaluation', '評価')} / {status.get('model_label', 'モデル未設定')} / "
-            f"{completed}/{total} ステップ / 終了: {status.get('finished_at', '不明')}"
-        )
-        if state == "succeeded":
-            st.success(f"完了: {summary}")
-        elif state == "cancelled":
-            st.warning(f"中断: {summary}")
-        else:
-            stopped_step = next(
-                (
-                    step
-                    for step in status.get("steps", [])
-                    if step.get("status") in {"failed", "blocked_missing_inputs"}
-                ),
-                {},
-            )
-            detail = str(stopped_step.get("title", "不明なステップ"))
-            returncode = stopped_step.get("returncode")
-            if returncode is not None:
-                detail += f"（終了コード {returncode}）"
-            st.error(f"失敗: {summary} / 停止: {detail}")
-            if reason := stopped_step.get("error") or status.get("error"):
-                st.caption(f"理由: {reason}")
-            if log_path := stopped_step.get("log_path"):
-                st.caption(f"失敗ログ: {display_path(Path(str(log_path)))}")
-        st.caption(f"管理ファイル: {display_path(status_path)}")
-
-
 def render_batch_runner(steps: list[EvaluationStep], settings: dict) -> None:
-    st.markdown("### 一括実行")
-    mode = st.radio(
-        "一括実行モード",
-        ["不足ファイル生成のみ", "不足ファイル生成 + 評価本体", "前処理を検証して再利用 + 評価本体", "全ステップを再実行"],
-        horizontal=True,
-    )
+    st.subheader("実行する工程")
+    modes = {
+        "不足ファイル生成のみ": "前処理・生成のみ",
+        "評価・採点のみ": "評価・採点のみ",
+        "不足ファイル生成 + 評価本体": "前処理・生成から採点まで",
+        "前処理を検証して再利用 + 評価本体": "前処理を検証して再利用し、採点まで",
+        "全ステップを再実行": "既存出力を含めて全工程を再実行",
+    }
+    options = [mode for mode in modes if mode != "評価・採点のみ" or any(map(is_final_evaluation_step, steps))]
+    mode = st.selectbox("実行範囲", options, format_func=modes.get, key=f"batch_mode_{settings['evaluation']}")
     st.caption(batch_mode_description(mode))
-    if mode == "前処理を検証して再利用 + 評価本体":
-        st.caption("状態表・STNと状態系列単独の初回作成後に検証記録を保存します。既存ファイルに記録がない場合は停止します。Python実行方法に .venv/bin/python が必要です。LLM生成CLIは既存契約を確認します。不足する場合のAPI使用は別途許可が必要です。")
-    elif mode in {"不足ファイル生成のみ", "不足ファイル生成 + 評価本体"}:
-        st.caption("従来モードはファイルの存在でスキップします。入力・条件の一致はこの判定では確認されません。")
+    if mode in {"不足ファイル生成のみ", "不足ファイル生成 + 評価本体"}:
+        st.caption("出力ファイルが存在する工程は再利用します。条件や入力の変更後は保存先と個別工程を確認してください。")
 
     targets = batch_target_steps(steps, mode)
     if not targets:
-        st.success("このモードで実行対象になるステップはありません。")
+        st.success("選択した工程の出力は揃っています。")
         return
-
-    with st.expander("一括実行対象", expanded=False):
+    with st.expander("実行対象を確認"):
         for step in targets:
-            missing_outputs = ", ".join(display_path(path) for path in missing_expected_outputs(step))
-            suffix = f" / 不足出力: `{missing_outputs}`" if missing_outputs else ""
-            st.markdown(f"- {step.title}{suffix}")
+            st.text(step.title)
 
-    label = "dry-runで一括実行コマンドを記録" if settings["dry_run"] else "選択モードで一括実行"
-    if not st.button(label, key=f"run_all_{settings['evaluation']}_{mode}"):
-        return
+    enabled = confirm_compatible_api(targets, settings, f"batch_api_{settings['evaluation']}_{mode}_{settings['model_id']}")
+    if st.button("コマンドを記録" if settings["dry_run"] else modes[mode] + "を実行",
+                 key=f"run_all_{settings['evaluation']}_{mode}", type="primary", disabled=not enabled):
+        enqueue_steps(targets, settings, mode)
 
-    conflicts = conflicting_active_batch_outputs(targets)
+
+def enqueue_steps(targets, settings, mode):
+    from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
+
+    path = PROJECT_ROOT / "output/dashboard_activity/dispatch.lock"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with exclusive_lock(path):
+            dispatch_steps(targets, settings, mode)
+    except (OSError, RuntimeError, ValueError) as exc:
+        st.error(f"実行を登録できません。{redact_text(str(exc))}")
+
+
+def dispatch_steps(targets, settings, mode):
+    conflicts = [] if settings["dry_run"] else conflicting_active_batch_outputs(targets)
     if conflicts:
         st.error("同じ出力先を使う一括実行がすでに動作中です。完了後に開始してください。")
         st.code("\n".join(display_path(path) for path in conflicts), language="text")
         return
 
     selected_log_root = log_root(settings)
+    if settings.get("effective_plan_payload") is not None:
+        save_effective_plan(settings["effective_plan_payload"], Path(settings["effective_plan"]).parent)
     log_dir = ensure_log_dir(selected_log_root, settings["evaluation"], f"{settings['run_name']}_batch")
     plan_path = log_dir / "batch_plan.json"
     planned_steps = [
@@ -2060,16 +1964,21 @@ def render_batch_runner(steps: list[EvaluationStep], settings: dict) -> None:
         "dry_run": settings["dry_run"],
         "project_root": str(PROJECT_ROOT),
         "log_root": str(selected_log_root),
-        "model_environment": settings["model_environment"],
-        "declared_output_paths": sorted(batch_declared_output_paths(targets)),
+        "model_environment": (settings["model_environment"] if any(map(can_send_api, targets))
+                              else {**settings["model_environment"], "BPM_ALLOW_EXTERNAL_API": "0"}),
+        "declared_output_paths": [] if settings["dry_run"] else sorted(batch_declared_output_paths(targets)),
         "steps": planned_steps,
     }
     status_path = create_batch_artifacts(plan_path, plan)
-    worker = launch_batch_worker(plan_path, log_dir / "batch_worker.log")
-    st.success(
-        f"バックグラウンドで開始しました（PID: {worker.pid}）。評価を切り替えても継続します。"
-    )
-    st.info(f"一括実行ログ: {display_path(log_dir)} / 状態: {display_path(status_path)}")
+    try:
+        launch_batch_worker(plan_path, log_dir / "batch_worker.log")
+    except OSError as exc:
+        status = read_batch_status(status_path) or {}
+        write_batch_status(status_path, {**status, "status": "failed", "error": redact_text(str(exc)),
+                                 "finished_at": timestamp(), "updated_at": timestamp()})
+        st.error("プロセスを起動できませんでした。実行管理でログを確認してください。")
+        return
+    st.success("実行管理に登録しました。画面を切り替えても処理は継続します。")
 
 
 def infer_evaluation_for_results(selected_dir: Path, files: list[Path], current_evaluation: str | None) -> str | None:
@@ -2169,6 +2078,7 @@ def load_cross_model_csv(
             # pandas treats the literal status "N/A" as NaN by default.
             frame["fragmentation_status"] = frame["fragmentation_status"].fillna("N/A")
         frame.insert(0, "モデル", label)
+        frame["出所"] = display_path(path)
         frames.append(frame)
     return (
         pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(),
@@ -2215,12 +2125,8 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
     models = NEW_MODEL_COMPARISON_MODELS if pair.startswith("GPT-6.2") else MODEL_COMPARISON_MODELS
     from functools import partial
     load_comparison = partial(load_cross_model_csv, models=models)
-    comparison_delta = partial(model_metric_delta, models=models)
-    st.caption(
-        "同じ評価内の同一指標だけを比較します。評価間で分母・期間・正解の有無が異なるため、"
-        "数値を横断して総合順位にはしません。平均±標準偏差は各CSVに記録されたrun集計です。"
-        "この表示はCSVの探索のみでreleaseや入力条件の一致を検証しないため、比較前に成果物の出所を確認してください。"
-    )
+    st.info("候補の集計を表示しています。評価期間・入力・ラベル定義・実験条件を照合するには、出所の詳細結果を開いてください。")
+
 
     if current_evaluation == "評価5":
         frame, missing = load_comparison(
@@ -2229,7 +2135,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         )
         frame = frame[frame["method"] == "proposed"] if not frame.empty else frame
         columns = [
-            "モデル",
+            "モデル", "出所",
             "num_runs",
             "output_record_count",
             "useful_non_redundant_pattern_rate",
@@ -2245,15 +2151,6 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         ]
         if not frame.empty:
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            useful_delta = comparison_delta(frame, "useful_non_redundant_pattern_rate")
-            contextless_delta = comparison_delta(frame, "contextless_useless_rate")
-            st.markdown(
-                "**考察**\n"
-                f"- Claude−GPT の有用・非冗長率差は {format_model_delta(useful_delta)}、"
-                f"文脈なし無用率差は {format_model_delta(contextless_delta)} です。"
-                "出力数と率を併せて確認してください。\n"
-                "- 修正版のペアなしrunはN/Aで、平均から除外します。旧結果の0とは区別し、有効/N/A run数を確認してください。断片化抑制の優劣を結論づける根拠にはしません。"
-            )
         else:
             st.info("評価5の両モデル結果がまだ揃っていません。")
 
@@ -2262,7 +2159,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ("6_adl_match_individual_holdout_test_direct_time_split/evaluation6_method_comparison.csv",)
         )
         columns = [
-            "モデル",
+            "モデル", "出所",
             "method",
             "num_runs",
             "avg_num_patterns",
@@ -2274,15 +2171,6 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         if not frame.empty:
             st.markdown("**Full-pipeline（Day 155–220 holdout）**")
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            proposed_delta = comparison_delta(frame, "end_to_end_mean_multilabel_f1", method="proposed")
-            direct_delta = comparison_delta(frame, "end_to_end_mean_multilabel_f1", method="direct_log_baseline")
-            st.markdown(
-                "**考察**\n"
-                f"- end-to-end F1のClaude−GPT差は、提案法 {format_model_delta(proposed_delta)}、"
-                f"Direct LLM {format_model_delta(direct_delta)} です。"
-                "両モデルで提案法が同一モデルのDirect LLMを上回るかを併読し、モデル差とSTNを含む提案法の差を混同しません。\n"
-                "- この比較はFull-pipelineです。STN表現だけの寄与はStrict Ablationを別途確認してください。"
-            )
 
         strict, strict_missing = load_comparison(
             (
@@ -2292,7 +2180,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         ) if models == MODEL_COMPARISON_MODELS else (pd.DataFrame(), [])
         if not strict.empty:
             strict_columns = [
-                "モデル",
+                "モデル", "出所",
                 "method",
                 "common_runs",
                 "mean_multilabel_f1",
@@ -2300,11 +2188,6 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ]
             st.markdown("**Strict Ablation**")
             st.dataframe(strict[[column for column in strict_columns if column in strict]], hide_index=True, use_container_width=True)
-            strict_delta = comparison_delta(strict, "mean_multilabel_f1", method="proposed_strict")
-            st.caption(
-                f"提案法StrictのClaude−GPT F1差は {format_model_delta(strict_delta)} です。"
-                " 同一モデル内の proposed_strict と llm_only_strict の差を、STN表現の検証として解釈します。"
-            )
         missing.extend(strict_missing)
 
     elif current_evaluation == "評価7":
@@ -2316,7 +2199,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ("8_vs_llm_own_id_fixed/fixed/evaluation8_occurrence_weighted_summary.csv",)
         )
         columns = [
-            "モデル",
+            "モデル", "出所",
             "method",
             "num_runs",
             "num_patterns",
@@ -2329,15 +2212,6 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         if not frame.empty:
             st.markdown("**14日比較・出現数重み付き集計**")
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            proposed_delta = comparison_delta(frame, "weighted_multilabel_f1", method="proposed")
-            direct_delta = comparison_delta(frame, "weighted_multilabel_f1", method="direct_log_baseline")
-            st.markdown(
-                "**考察**\n"
-                f"- 重み付きF1のClaude−GPT差は、提案法 {format_model_delta(proposed_delta)}、"
-                f"Direct LLM {format_model_delta(direct_delta)} です。"
-                "各pattern ID自身の出現だけを重み付けしているため、頻出系列のラベル整合性を強く反映します。\n"
-                "- 頻出系列への重み付けは希少だが重要な行動の性能を表すものではありません。頻度帯別CSVも併せて確認してください。"
-            )
         else:
             st.info("評価8の両モデル結果がまだ揃っていません。")
 
@@ -2355,7 +2229,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
                 & (frame["method"] == "llm")
             ]
             columns = [
-                "モデル",
+                "モデル", "出所",
                 "complete_runs",
                 "missing_runs",
                 "invalid_runs",
@@ -2368,15 +2242,6 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ]
             st.markdown("**期間感度・14日学習・overall（3 seed × 3 LLM run）**")
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            f1_delta = comparison_delta(frame, "f1_mean")
-            coverage_delta = comparison_delta(frame, "test_target_episode_coverage_mean")
-            st.markdown(
-                "**考察**\n"
-                f"- Claude−GPT差はsequence F1で {format_model_delta(f1_delta)}、"
-                f"test target episode coverageで {format_model_delta(coverage_delta)} です。"
-                "いずれも完全状態列一致を含む厳しい合成ログ診断であり、ArubaのADL F1や実宅の再出現率と同じ尺度ではありません。\n"
-                "- 比較前に両モデルの実験条件と完了状態を確認してください。"
-            )
         else:
             st.info("評価9の両モデルの期間感度結果がまだ揃っていません。")
 
@@ -2385,7 +2250,7 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
             ("10_real_home_temporal_generalization/2026-08-19_2026-09-02/evaluation10_summary.csv",)
         )
         columns = [
-            "モデル",
+            "モデル", "出所",
             "complete_runs",
             "requested_runs",
             "pattern_count_mean",
@@ -2401,15 +2266,6 @@ def render_cross_model_comparison(current_evaluation: str | None) -> None:
         ]
         if not frame.empty:
             st.dataframe(frame[[column for column in columns if column in frame]], hide_index=True, use_container_width=True)
-            recurrence_delta = comparison_delta(frame, "test_supported_pattern_fraction_mean")
-            coverage_delta = comparison_delta(frame, "test_transition_coverage_mean")
-            st.markdown(
-                "**考察**\n"
-                f"- Claude−GPT差は、将来期間に再出現した抽出パターン割合で {format_model_delta(recurrence_delta)}、"
-                f"test遷移被覆率で {format_model_delta(coverage_delta)} です。"
-                "再出現数の比較は出力量の差にも影響されます。\n"
-                "- 実宅ログにADL正解はないため、これは時間的再出現の診断であり、ADL認識精度やモデルの正確性を示す結果ではありません。"
-            )
         else:
             st.info("評価10の両モデル結果がまだ揃っていません。")
 
@@ -2595,18 +2451,28 @@ def render_reviewer_response_results(current_evaluation: str | None) -> None:
 
 def render_results(default_dirs: list[Path], current_evaluation: str | None = None) -> None:
     st.subheader("結果表示")
-    render_cross_model_comparison(current_evaluation)
-    if current_evaluation in {"評価5", "評価6", "評価7", "評価8", "評価9", "評価10"}:
-        st.divider()
-    render_reviewer_response_results(current_evaluation)
-    if reviewer_response_result_dirs():
-        st.divider()
-        st.markdown("### 個別ファイル・過去runの比較")
+    mode = st.radio("表示内容", ["評価結果", "モデル別の集計", "複数runの詳細", "既存の比較資料"], horizontal=True)
+    if mode == "モデル別の集計":
+        render_cross_model_comparison(current_evaluation)
+        return
+    if mode == "複数runの詳細":
+        render_run_comparison()
+        return
+    if mode == "既存の比較資料":
+        render_reviewer_response_results(current_evaluation)
+        return
     all_dirs = discover_result_dirs()
     for directory in default_dirs:
         if directory.exists() and directory not in all_dirs:
             all_dirs.append(directory)
-    all_dirs = sorted(set(all_dirs))
+    formal_dirs = sorted((PROJECT_ROOT / "results").glob(
+        f"*/downstream_gpt62_sol_v1/*/evaluation{str(current_evaluation).removeprefix('評価')}_154days"
+    ))
+    if current_evaluation == "評価10":
+        formal_dirs.extend(sorted((PROJECT_ROOT / "results").glob("*/10_real_home_temporal_generalization/*")))
+    formal_dirs = [directory for directory in formal_dirs if directory.is_dir()]
+    all_dirs = list(dict.fromkeys([*(directory for directory in default_dirs if directory.is_dir()),
+                                   *formal_dirs, *sorted(set(all_dirs))]))
     if not all_dirs:
         st.info("表示できる結果ディレクトリがまだありません。")
         return
@@ -2626,6 +2492,21 @@ def render_results(default_dirs: list[Path], current_evaluation: str | None = No
     selected_file_label = st.selectbox("表示ファイル", file_labels)
     selected_file = files[file_labels.index(selected_file_label)]
     description = result_file_description(evaluation, selected_file)
+    with selected_file.open("rb") as source:
+        st.download_button("表示中の結果をダウンロード", source, file_name=selected_file.name,
+                           mime=mimetypes.guess_type(selected_file)[0], on_click="ignore")
+
+    with st.expander("実験条件・出所"):
+        st.code(display_path(selected_file), language="text")
+        summaries = [p for p in sorted(selected_file.parent.glob("evaluation*_summary.json")) if p != selected_file]
+        if not summaries:
+            st.caption("隣接する実験条件の記録を検出できません。")
+        for summary in summaries:
+            st.caption(summary.name)
+            try:
+                st.json(json.loads(summary.read_text(encoding="utf-8")), expanded=False)
+            except (OSError, ValueError):
+                st.caption("記録を読み取れません。")
 
     if selected_file.suffix == ".csv":
         df = pd.read_csv(selected_file)
@@ -2705,18 +2586,25 @@ def render_results(default_dirs: list[Path], current_evaluation: str | None = No
                 }
             )
 
-    st.markdown("**複数run比較**")
-    comparison_files = [path for path in discover_result_files([PROJECT_ROOT / "results"]) if path.name in {"evaluation8_by_frequency_band_by_method.csv", "evaluation8_by_frequency_band_by_run.csv", "evaluation7_condition_summary.csv", "evaluation6_method_comparison.csv", "evaluation6_llm_usage_comparison.csv", "evaluation5_summary_by_method.csv", "evaluation5_summary_by_method_by_run.csv", "adl_interval_hit_metrics.csv"}]
-    if comparison_files:
-        chosen = st.multiselect("比較に使うCSV", [display_path(path) for path in comparison_files], default=[display_path(comparison_files[0])])
-        frames = []
-        label_to_path = {display_path(path): path for path in comparison_files}
-        for label in chosen:
-            df = pd.read_csv(label_to_path[label])
-            df.insert(0, "source", label)
-            frames.append(df)
-        if frames:
-            render_csv_result_table(pd.concat(frames, ignore_index=True), key_prefix="run_comparison")
+
+
+def render_run_comparison():
+    st.caption("同じ種類の集計を選ぶと、ファイルの出所を確認しながら閲覧できます。")
+    filenames = (
+        "evaluation8_by_frequency_band_by_method.csv", "evaluation8_by_frequency_band_by_run.csv",
+        "evaluation7_condition_summary.csv", "evaluation6_method_comparison.csv", "evaluation6_llm_usage_comparison.csv",
+        "evaluation5_summary_by_method.csv", "evaluation5_summary_by_method_by_run.csv", "adl_interval_hit_metrics.csv",
+    )
+    candidates = [path for path in (PROJECT_ROOT / "results").rglob("*.csv") if path.name in filenames]
+    if not candidates:
+        st.info("表示できる集計がまだありません。")
+        return
+    filename = st.selectbox("集計の種類", sorted({path.name for path in candidates}))
+    by_label = {display_path(path): path for path in sorted(candidates) if path.name == filename}
+    for label in st.multiselect("調べる集計", list(by_label), default=list(by_label)[:1]):
+        with st.expander(label, expanded=True):
+            st.caption("出所の実験条件を確認してください。異なる実験は個別に表示します。")
+            render_csv_result_table(pd.read_csv(by_label[label]), key_prefix=f"run_comparison_{label}")
 
 
 def render_logs(common: dict) -> None:
@@ -2755,82 +2643,157 @@ def default_result_dirs(settings: dict) -> list[Path]:
     return [output_dir / suffix if output_dir.name != suffix else output_dir, PROJECT_ROOT / settings["intermediate_output_dir"]]
 
 
+VIEWS = {
+    "overview": "全体像", "evaluate": "評価", "activity": "実行管理",
+    "results": "結果", "tools": "研究ツール",
+}
+
+
+def open_evaluation(number):
+    st.session_state["dashboard_view"] = "evaluate"
+    st.session_state["dashboard_evaluation"] = number
+    save_navigation()
+
+
+def save_navigation():
+    st.query_params["view"] = st.session_state["dashboard_view"]
+    st.query_params["evaluation"] = st.session_state["dashboard_evaluation"]
+
+
+def render_cli_workflow(common):
+    evaluation = common["evaluation"]
+    settings_renderer, builder = {
+        "評価4": (render_eval4_settings, build_evaluation4_steps),
+        "評価5": (render_eval5_settings, build_evaluation5_steps),
+        "評価6": (render_eval6_settings, build_evaluation6_steps),
+        "評価7": (render_eval7_settings, build_evaluation7_steps),
+        "評価8": (render_eval8_settings, build_evaluation8_steps),
+        "評価9": (render_eval9_settings, build_evaluation9_steps),
+        "評価10": (render_eval10_settings, build_evaluation10_steps),
+    }[evaluation]
+    with st.expander("入力・条件の設定", expanded=evaluation == "評価9"):
+        settings = settings_renderer(common)
+    if evaluation == "評価6" and settings["comparison_track"] == "strict_ablation":
+        builder = build_evaluation6_strict_ablation_steps
+    steps = builder(settings)
+    st.session_state[f"results_{evaluation}"] = default_result_dirs(settings)
+    render_batch_runner(steps, settings)
+    st.markdown("#### 個別工程")
+    for step in steps:
+        with st.expander(step.title):
+            render_step(step, settings)
+
+
+def render_evaluation(common):
+    evaluation = common["evaluation"]
+    info = EVALUATIONS[evaluation]
+    st.header(f"{evaluation}　{info.title}")
+    st.write(info.purpose)
+    st.caption(f"{info.dataset} · {info.conditions} · {common['model_label']}")
+    if evaluation in {"評価4", "評価9"}:
+        render_cli_workflow(common)
+        return
+
+    route = st.radio("実験経路", ["正式実験", "従来の実験・互換手順"], horizontal=True,
+                     key=f"route_{evaluation}")
+    if route == "従来の実験・互換手順":
+        st.warning("過去条件の再現と既存CLIの操作に使用します。保存先と成果物の出所を確認してください。")
+        render_cli_workflow(common)
+        return
+    if common["model_id"] != FORMAL_MODEL:
+        st.info("利用できる正式生成経路は GPT-6.2 Sol です。サイドバーでモデルを選んでください。")
+        return
+    if info.dependency:
+        selection, reason = selection_for_display(PROJECT_ROOT)
+        if not selection:
+            st.warning("評価7の正式な選定条件が必要です。評価7でパターン生成と採点を完了してください。")
+            if reason != "評価7の正式選定待ち":
+                with st.expander("検証の詳細"):
+                    st.text(reason)
+            st.button("評価7の画面を開く", on_click=open_evaluation, args=("評価7",))
+            return
+        st.caption(f"検証済みの選定条件　K={selection[1]}、h={selection[2]}")
+        common = {**common, "formal_selection": selection}
+
+    if evaluation == "評価7":
+        render_formal_generation(PROJECT_ROOT, common)
+    elif evaluation in {"評価5", "評価8"}:
+        render_aruba_154_generation(PROJECT_ROOT, common)
+        if evaluation == "評価8":
+            st.caption("14日比較には評価6の正式な詳細結果が必要です。")
+    elif evaluation == "評価6":
+        track = st.radio("生成する手法", ["Full LLM単独", "Strict"], horizontal=True)
+        if track == "Full LLM単独":
+            render_aruba_14_direct_generation(PROJECT_ROOT, common)
+        else:
+            render_aruba_14_strict_generation(PROJECT_ROOT, common)
+        st.caption("正式採点は両手法の入力・生成記録を照合する必要があります。画面からの正式採点は未接続です。")
+    else:
+        with st.expander("データと学習条件"):
+            settings = render_eval10_settings({**common, "formal_route": True})
+        preparation = build_evaluation10_steps(settings)[0]
+        render_switchbot_workflow(settings, preparation)
+        st.session_state[f"results_{evaluation}"] = default_result_dirs(settings)
+
+
+def render_switchbot_workflow(settings, preparation):
+    ready = all(path.is_file() for path in preparation.expected_outputs)
+    st.markdown("#### 前処理")
+    if ready:
+        st.caption("前処理記録を保存済みです。次の工程で入力を照合します。")
+    else:
+        render_step(preparation, settings)
+        refresh_preprocessing(preparation.expected_outputs)
+    render_switchbot_generation(PROJECT_ROOT, settings)
+
+
+@st.fragment(run_every=4)
+def refresh_preprocessing(outputs):
+    if all(path.is_file() for path in outputs):
+        st.rerun()
+
+
 def main() -> None:
     st.set_page_config(page_title="研究評価ダッシュボード", layout="wide")
+    st.markdown("""<style>
+    @media (max-width: 640px) {
+        .stMain h1 {font-size: clamp(1.4rem, 6.25vw, 1.75rem); overflow-wrap: anywhere;}
+        .stMain h2 {font-size: 1.5rem;}
+        .stMain .block-container {padding-top: 3.75rem;}
+    }
+    </style>""", unsafe_allow_html=True)
     st.title("研究評価ダッシュボード")
-    st.caption("評価4〜10、APIテスト、Hestia Studioを1つにまとめたローカル研究Webアプリです。")
+    view = st.query_params.get("view", "overview")
+    evaluation = st.query_params.get("evaluation", "評価7")
+    st.session_state.setdefault("dashboard_view", view if view in VIEWS else "overview")
+    st.session_state.setdefault("dashboard_evaluation", evaluation if evaluation in EVALUATIONS else "評価7")
+    view = st.radio("画面", list(VIEWS), horizontal=True, format_func=VIEWS.get,
+                    key="dashboard_view", on_change=save_navigation, label_visibility="collapsed")
+    # Keep the evaluation selection across pages and browser reloads.
+    evaluation = st.sidebar.selectbox("評価", list(EVALUATIONS), key="dashboard_evaluation",
+                                      on_change=save_navigation)
+    common = common_sidebar(evaluation)
 
-    common = common_sidebar()
-    run_tab, studio_tab, result_tab, log_tab = st.tabs(
-        ["ステップ実行", "Hestia Studio", "結果比較", "ログ確認"]
-    )
-
-    with run_tab:
-        if common["evaluation"] == "評価7":
-            render_formal_generation(PROJECT_ROOT, common)
-        elif common["evaluation"] in ("評価5", "評価8"):
-            render_aruba_154_generation(PROJECT_ROOT, common)
-        elif common["evaluation"] == "評価6":
-            render_aruba_14_direct_generation(PROJECT_ROOT, common)
-            render_aruba_14_strict_generation(PROJECT_ROOT, common)
-        render_background_batch_monitor()
-        if common["evaluation"] == "APIテスト":
-            settings = render_api_smoke_test_settings(common)
-            steps = []
-        elif common["evaluation"] == "評価4":
-            settings = render_eval4_settings(common)
-            steps = build_evaluation4_steps(settings)
-        elif common["evaluation"] == "評価5":
-            settings = render_eval5_settings(common)
-            steps = build_evaluation5_steps(settings)
-        elif common["evaluation"] == "評価6":
-            settings = render_eval6_settings(common)
-            steps = (
-                build_evaluation6_strict_ablation_steps(settings)
-                if settings["comparison_track"] == "strict_ablation"
-                else build_evaluation6_steps(settings)
-            )
-        elif common["evaluation"] == "評価7":
-            with st.expander("従来の評価7の設定"):
-                settings = render_eval7_settings(common)
-            steps = build_evaluation7_steps(settings)
-        elif common["evaluation"] == "評価8":
-            settings = render_eval8_settings(common)
-            steps = build_evaluation8_steps(settings)
-        elif common["evaluation"] == "評価9":
-            settings = render_eval9_settings(common)
-            steps = build_evaluation9_steps(settings)
+    if view == "overview":
+        render_overview(PROJECT_ROOT, common, discover_activity(PROJECT_ROOT), open_evaluation)
+    elif view == "evaluate":
+        render_evaluation(common)
+    elif view == "activity":
+        render_activity(PROJECT_ROOT)
+    elif view == "results":
+        from app.evaluation7_selection import MANIFEST_PATH
+        default_dirs = st.session_state.get(f"results_{evaluation}", [])
+        if evaluation == "評価7":
+            default_dirs = [(PROJECT_ROOT / MANIFEST_PATH).parent, *default_dirs]
+        render_results(default_dirs, evaluation)
+    else:
+        tool = st.radio("ツール", ["Hestia Studio", "コマンド履歴", "APIテスト"], horizontal=True)
+        if tool == "Hestia Studio":
+            render_hestia_studio(common)
+        elif tool == "コマンド履歴":
+            render_logs(common)
         else:
-            settings = render_eval10_settings(common)
-            render_switchbot_generation(PROJECT_ROOT, settings)
-            steps = build_evaluation10_steps(settings)
-
-        st.info(
-            f"この評価のLLM: {common['model_label']}。中間生成物・ログは "
-            f"`{model_output_relative(common)}/`、LLM出力と評価結果は "
-            f"`{model_results_relative(common)}/` に分離して保存します。"
-        )
-        st.markdown("### ステップ")
-        if common["evaluation"] == "APIテスト":
-            render_llm_response_smoke_test(settings)
-        elif common["evaluation"] == "評価7":
-            with st.expander("従来の評価7のステップ・評価本体"):
-                render_batch_runner(steps, settings)
-                for step in steps:
-                    render_step(step, settings)
-        else:
-            render_batch_runner(steps, settings)
-            for step in steps:
-                render_step(step, settings)
-
-    with result_tab:
-        render_results(default_result_dirs(settings), common["evaluation"])
-
-    with studio_tab:
-        render_hestia_studio(common)
-
-    with log_tab:
-        render_logs(common)
+            render_llm_response_smoke_test(render_api_smoke_test_settings({**common, "evaluation": "APIテスト"}))
 
 
 if __name__ == "__main__":

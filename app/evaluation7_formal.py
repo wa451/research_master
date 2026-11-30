@@ -10,10 +10,14 @@ import sys
 import pandas as pd
 import streamlit as st
 
+from app.activity_worker import launch_tracked
 from app.command_builder import command_preview
+from app.formal_controls import api_disabled, prepare_action, release_picker
+from app.evaluation7_selection import RELEASE_PATH
+from app.run_activity import lock_in_use
 from app.utils import redact_text
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MAX_WORKERS, MODEL, ORIGIN, WORKSPACE, data_root, exclusive_lock, prepare_release, protocol_of,
+    MAX_WORKERS, MODEL, WORKSPACE, data_root, exclusive_lock, prepare_release, protocol_of,
 )
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, expected_cost, ledger_progress
 from src.behavior_pattern_mining.generation_release import read_json
@@ -38,11 +42,7 @@ def child_environment(directory, *, send=False):
 
 def running(directory, *, workspace=False):
     lock = directory.parent / "generation.lock" if workspace else directory / "run.lock"
-    try:
-        with exclusive_lock(lock):
-            return False
-    except RuntimeError:
-        return True
+    return lock_in_use(lock)
 
 
 def verify_from_web(directory):
@@ -70,34 +70,27 @@ def launch_from_web(directory, release_id, workers, rates, budget):
                                               "--workers", str(workers), "--rates", *(str(v) for v in vars(rates).values())]
         if budget is not None:
             command += ["--budget", str(budget)]
-        with (directory / "generation.log").open("a", encoding="utf-8") as log:
-            log.write("\n$ " + command_preview(command) + "\n")
-            log.flush()
-            subprocess.Popen(command, cwd=directory / "source", env=child_environment(directory, send=True),
-                             stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                             pass_fds=(descriptor, workspace_lock), start_new_session=True)
+        launch_tracked(directory.parents[2], command, cwd=directory / "source",
+                       env=child_environment(directory, send=True), log=directory / "generation.log",
+                       lock=directory / "run.lock", descriptors=(descriptor, workspace_lock),
+                       evaluations=("評価7",), title="パターン生成", target=directory,
+                       workers=workers, stop=directory / "stop.request")
 
 
 def scoring_running(directory):
-    try:
-        with exclusive_lock(directory / "scoring.lock"):
-            return False
-    except RuntimeError:
-        return True
+    return lock_in_use(directory / "scoring.lock")
 
 
 def launch_scoring(directory):
-    command = [sys.executable, "-B", "-u", str(Path(__file__).resolve().parents[1] /
-               "scripts/run_evaluation7_formal_scoring.py"), "--release", str(directory), "--execute"]
-    with exclusive_lock(directory / "scoring.lock") as descriptor:
+    repo = Path(__file__).resolve().parents[1]
+    command = [sys.executable, "-B", "-u", str(repo / "scripts/run_evaluation7_formal_scoring.py"),
+               "--release", str(directory), "--execute"]
+    lock = directory / "scoring.lock"
+    with exclusive_lock(lock) as descriptor:
         command += ["--lock-fd", str(descriptor)]
-        with (directory / "scoring.log").open("a", encoding="utf-8") as log:
-            log.write("\n$ " + command_preview(command) + "\n")
-            log.flush()
-            subprocess.Popen(command, cwd=Path(__file__).resolve().parents[1],
-                             env=child_environment(directory), stdin=subprocess.DEVNULL,
-                             stdout=log, stderr=subprocess.STDOUT, pass_fds=(descriptor,),
-                             start_new_session=True)
+        launch_tracked(repo, command, cwd=repo, env=child_environment(directory),
+                       log=directory / "scoring.log", lock=lock, descriptors=(descriptor,),
+                       evaluations=("評価7",), title="採点とK・h選定")
 
 
 @st.fragment(run_every=3)
@@ -113,7 +106,6 @@ def render_formal_scoring(directory, release, dry_run):
     output = (directory / "source/results/gpt-6.2-sol" / namespace /
               "7_param_search_14d_5runs_individual_holdout")
     completion = output / "evaluation7_completion.json"
-    st.caption(f"選定結果の保存先  {output}")
     if active:
         st.info("評価7本体を実行中です。ブラウザを閉じても処理は継続します。")
     elif completion.exists():
@@ -122,14 +114,15 @@ def render_formal_scoring(directory, release, dry_run):
         if manifest.exists():
             selected = read_json(manifest)
             st.write(f"選定結果  K={selected['K']}、h={selected['h']}")
-            st.caption(f"選定manifest  {manifest}")
+            with st.expander("選定記録"):
+                st.code(str(manifest), language="text")
     elif output.exists() and any(output.iterdir()):
         st.error("評価出力が途中まで保存されています。再実行前にログと出力を確認してください。")
     elif not ready:
         st.warning("正式生成560件の正常完了が必要です。")
     elif dry_run:
         st.info("dry-run中です。評価7本体は実行されません。")
-    if st.button("評価7本体を実行してK・hを選定", key=f"eval7_score_{directory.name}",
+    if st.button("評価・採点のみを実行してK・hを選定", key=f"eval7_score_{directory.name}",
                  disabled=active or not ready or dry_run or (output.exists() and any(output.iterdir()))):
         try:
             launch_scoring(directory)
@@ -164,13 +157,11 @@ def _render_progress(directory, release, plan, rates, previous_running):
     finished = success + counts["失敗"]
     st.markdown("#### 生成の進捗")
     st.progress(finished / len(rows), text=f"処理結果あり {finished} / {len(rows)} 要求")
-    cols = st.columns(6)
-    for col, (label, value) in zip(cols, (
+    st.caption(" · ".join(f"{label} {value}" for label, value in (
         ("未実行", counts["未実行"]), ("実行中", counts["実行中"]), ("正常完了", success),
         ("うち空結果", counts["空結果"]), ("失敗", counts["失敗"]),
         ("pending", sum(row["pending"] for row in rows)),
-    )):
-        col.metric(label, value)
+    )))
     aggregates = {key: sum(row[key] for row in rows)
                   for key in ("attempts", "input_tokens", "output_tokens", "usd", "missing_usage")}
     st.caption(f"記録上の送信試行 {aggregates['attempts']:,} · 入力 {aggregates['input_tokens']:,} tokens · "
@@ -195,10 +186,12 @@ def _render_progress(directory, release, plan, rates, previous_running):
         st.warning(f"{label}により新規送信を停止しました。")
     with st.expander("条件別・run別・時間帯別の内訳と実行ログ"):
         frame = pd.DataFrame(rows)
-        for title, columns in (("条件別", ["K", "h"]), ("run別", ["run"]), ("時間帯別", ["時間帯"])):
-            st.caption(title)
-            st.dataframe(frame.groupby([*columns, "状態"]).size().unstack(fill_value=0).reset_index(),
-                         hide_index=True, width="stretch")
+        groups = {"条件別": ["K", "h"], "run別": ["run"], "時間帯別": ["時間帯"]}
+        group = st.selectbox("内訳", list(groups), key=f"eval7_usage_group_{directory.name}")
+        columns = groups[group]
+        outcomes = frame.groupby([*columns, "状態"]).size().unstack(fill_value=0)
+        usage = frame.groupby(columns)[["attempts", "input_tokens", "output_tokens", "missing_usage", "usd"]].sum()
+        st.dataframe(outcomes.join(usage).reset_index(), hide_index=True, width="stretch")
         st.caption("要求単位")
         st.dataframe(frame, hide_index=True, width="stretch")
         log = directory / "generation.log"
@@ -214,22 +207,19 @@ def render_formal_generation(repo: Path, settings: dict):
         st.info("実行LLMモデルに GPT-6.2 Sol を選択すると正式生成を準備できます。")
         return
     workspace = repo / WORKSPACE
-    reuse = st.checkbox("ハッシュ検証済みの既存前処理を再利用", value=True, key="eval7_formal_reuse")
-    if st.button("前処理を検証して正式release・560要求を準備", disabled=not reuse, key="eval7_formal_prepare"):
-        try:
-            with st.spinner("ソースと28条件の前処理・プロンプトを照合しています"):
-                prepared = prepare_release(repo)
-                verify_from_web(prepared)
-            st.success(f"準備・凍結ソースの検証完了  {prepared.name}")
-        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    choices = sorted(workspace.glob("*/ready.json"), key=lambda path: path.stat().st_mtime, reverse=True)
-    if not choices:
-        st.info(f"再利用元  {ORIGIN}。準備ボタンで外部APIを使わずに検証します。")
+    choices = sorted((path.parent for path in workspace.glob("*/ready.json")),
+                     key=lambda path: (path == repo / RELEASE_PATH, path.stat().st_mtime), reverse=True)
+    directory = release_picker(choices, "eval7_formal_release")
+
+    def prepare_and_verify():
+        prepared = prepare_release(repo)
+        verify_from_web(prepared)
+
+    if directory is None:
+        st.caption("28条件の保存済み前処理を検証し、560要求分の実行準備を行います。")
+        prepare_action("eval7_formal_prepare", prepare_and_verify)
         return
-    ids = [path.parent.name for path in choices]
-    selected = st.selectbox("正式release", ids, key="eval7_formal_release")
-    directory = workspace / selected
+    selected = directory.name
     try:
         ready = read_json(directory / "ready.json")
         release = read_json(directory / "freeze_manifest.json")
@@ -240,11 +230,13 @@ def render_formal_generation(repo: Path, settings: dict):
     except (OSError, ValueError, KeyError) as exc:
         st.error(redact_text(str(exc)))
         return
-    st.success(f"前処理を再利用  状態表 {ready['state_tables']} · 状態系列 {ready['state_series']} · "
-               f"STN {ready['networks']} · プロンプト {ready['prompts']}。準備済みの要求 {ready['requests']} 件。")
-    st.caption(f"保存先  {directory}")
-    st.caption("正式生成の実行時にreleaseと台帳を再照合します。採点・評価・K/h選定・下流生成は別工程です。")
-    workers = st.slider("同時並列実行数（1は順次実行）", 1, MAX_WORKERS, 1, key="eval7_formal_workers")
+    prepare_action("eval7_prepared", prepare_and_verify, ready=True)
+    with st.expander("前処理と保存先"):
+        st.caption(f"再利用　状態表 {ready['state_tables']} · 状態系列 {ready['state_series']} · "
+                   f"STN {ready['networks']} · プロンプト {ready['prompts']}")
+        st.code(str(directory), language="text")
+    workers = st.slider("同時に処理する条件数の上限", 1, MAX_WORKERS, 1, key="eval7_formal_workers",
+                        help="K・hの組を最大この数だけ並行処理します。並列数を増やすとAPIの利用枠に早く達する場合があります。")
     with st.expander("費用の前提と停止額"):
         a, b = st.columns(2)
         with a:
@@ -264,41 +256,51 @@ def render_formal_generation(repo: Path, settings: dict):
     st.caption(f"通常 {estimate['normal_usd']:,.2f} USD · 全件最大出力 {estimate['max_output_usd']:,.2f} USD · "
                f"全件を最大2試行と仮定 {estimate['two_attempts_usd']:,.2f} USD")
     is_running = running(directory)
-    if st.button("凍結コード・560要求・保存済み台帳を検証（dry-run）", disabled=is_running, key="eval7_formal_verify"):
-        try:
-            with st.spinner("外部APIを使わずに凍結ソースから検証しています"):
-                st.success(verify_from_web(directory).strip())
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    verification_log = directory / "verification.log"
-    if verification_log.is_file():
-        with st.expander("最新のオフライン検証ログ"):
+    with st.expander("保存記録の再検証"):
+        if st.button("オフラインで検証", disabled=is_running, key="eval7_formal_verify"):
+            try:
+                with st.spinner("保存済みの入力と応答を確認中"):
+                    st.code(verify_from_web(directory).strip(), language="text")
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                st.error(redact_text(str(exc)))
+        verification_log = directory / "verification.log"
+        if verification_log.is_file():
             st.code(_tail_log(verification_log), language="text")
-    offline = os.environ.get("BPM_EVALUATION7_OFFLINE") == "1"
-    sending_disabled = settings["dry_run"] or offline
+    sending_disabled = api_disabled(settings)
+    status_path = directory / "batch_status.json"
+    status = read_json(status_path) if status_path.is_file() else {}
+    generated = (status.get("release") == selected and status.get("generation_complete") is True
+                 and status.get("processing_complete") is True and not status.get("failures"))
     another_release_running = not is_running and running(directory, workspace=True)
     if another_release_running:
         st.info("評価7の別のreleaseを生成中です。")
     if sending_disabled:
         st.info("外部APIへの送信は無効です。準備と検証を実施できます。")
-    with st.form(f"eval7_formal_confirm_{selected}", clear_on_submit=True):
-        st.markdown("#### 有料の正式生成を開始・再開")
-        st.caption(f"今回の並列数 {workers}。処理中のAWSリクエストは中断後もAWS側で継続する場合があります。")
-        confirmation = st.checkbox("上の条件・保存先・費用を確認し、このreleaseの有料Bedrock送信を許可する",
-                                   disabled=sending_disabled)
-        code = st.text_input(f"確認のためrelease ID末尾8文字を入力  {selected[-8:]}", disabled=sending_disabled)
-        submitted = st.form_submit_button("生成のみを開始・再開", disabled=is_running or another_release_running or sending_disabled)
-        if submitted:
-            if sending_disabled or not confirmation or code.strip() != selected[-8:]:
-                st.error("送信許可を選択し、表示されたrelease IDの末尾を入力してください。")
-            else:
-                try:
-                    launch_from_web(directory, selected, workers, rates, limit or None)
-                    st.rerun()
-                except (OSError, ValueError, RuntimeError) as exc:
-                    st.error(redact_text(str(exc)))
+    if generated:
+        st.success("560要求のパターン生成が完了しています。保存済みの出力で採点に進めます。")
+    else:
+        with st.form(f"eval7_formal_confirm_{selected}", clear_on_submit=True):
+            st.markdown("#### パターン生成")
+            st.caption(f"並列条件数 {workers}。中断後は送信済みの応答を保存します。")
+            confirmation = st.checkbox("実験条件と費用を確認し、有料API送信を許可する",
+                                       disabled=sending_disabled)
+            with st.expander("保存先と確認コード"):
+                st.code(str(directory), language="text")
+                code = st.text_input(f"確認コード　{selected[-8:]}", disabled=sending_disabled)
+            submitted = st.form_submit_button("パターン生成のみを開始・再開", type="primary",
+                                              disabled=is_running or another_release_running or sending_disabled)
+            if submitted:
+                if sending_disabled or not confirmation or code.strip() != selected[-8:]:
+                    st.error("有料送信の許可と確認コードを入力してください。")
+                else:
+                    try:
+                        launch_from_web(directory, selected, workers, rates, limit or None)
+                        st.rerun()
+                    except (OSError, ValueError, RuntimeError) as exc:
+                        st.error(redact_text(str(exc)))
     render_formal_scoring(directory, release, settings["dry_run"])
     try:
-        _render_progress(directory, release, plan, rates, is_running)
+        with st.expander("生成状況と実行ログ", expanded=is_running):
+            _render_progress(directory, release, plan, rates, is_running)
     except (OSError, KeyError, ValueError) as exc:
         st.error(f"進捗台帳を読めません: {redact_text(str(exc))}")

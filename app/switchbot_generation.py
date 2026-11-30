@@ -1,14 +1,15 @@
 """Dashboard controls for verified SwitchBot generation."""
 from pathlib import Path
 from hashlib import sha256 as hash_bytes
-import os
 import subprocess
 import sys
 
 import streamlit as st
 
-from app.aruba_154_generation import _launch, _run_offline, _running
-from app.downstream_progress import render_plan_status, render_progress
+from app.aruba_154_generation import _launch, _run_offline, _running, prepare_plan, render_downstream_generation
+from app.formal_controls import prepare_action, refresh_at_finish
+from app.downstream_progress import generation_complete, render_plan_status
+from app.evaluation7_formal import _tail_log
 from app.utils import redact_text
 from scripts.prepare_downstream_release import prepare
 from src.behavior_pattern_mining.generation_release import read_json, sha256
@@ -35,24 +36,9 @@ def render(repo: Path, settings: dict):
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(extractor)),
                      key=lambda path: ((path / "downstream_gpt62_sol_v1/results" / f"switchbot_{token}" / "patterns/generation_plan.json").is_file(), path.stat().st_mtime), reverse=True)
-    if choices:
-        st.info("対応するreleaseが見つかりました。選択したreleaseを下で確認します。")
-    if st.button("SwitchBot用releaseを準備", key="switchbot_release"):
-        try:
-            st.success(f"凍結済みrelease  {prepare(repo).name}")
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    if not choices:
-        return
-    release = st.selectbox("SwitchBotの下流release", choices, format_func=lambda path: path.name, key="switchbot_id")
     preparation_file = inputs / "preparation.json"
     if not preparation_file.is_file():
-        st.warning("選択したsnapshotの前処理は未作成です。下のステップ1で前処理を準備してください。")
-        st.info("未完了: 前処理 → 入力再検証 → 20要求の契約準備 → dry-run。完了後に正式生成を開始できます。")
-        st.button("SwitchBot入力を再構築して検証", disabled=True, key="switchbot_verify_missing")
-        st.button("SwitchBotの生成契約と20要求を準備", disabled=True, key="switchbot_prepare_missing")
-        st.button("SwitchBotのdry-run", disabled=True, key="switchbot_dry_missing")
-        st.button("SwitchBotの生成のみを開始・再開", disabled=True, key="switchbot_start_missing")
+        st.warning("次の操作　上の「前処理」を実行してください。")
         return
     try:
         preparation = read_json(preparation_file)
@@ -64,7 +50,13 @@ def render(repo: Path, settings: dict):
     except (OSError, ValueError, KeyError, TypeError) as exc:
         st.error(f"前処理を確認できません: {redact_text(str(exc))}")
         return
-    st.caption(f"入力  {inputs} · 学習 {split['train_start']} 〜 {split['train_end_exclusive']}")
+    st.caption(f"学習期間　{split['train_start']} 〜 {split['train_end_exclusive']}（終了日の手前まで）")
+    if not choices:
+        prepare_action("switchbot_release", lambda: prepare(repo))
+        return
+    with st.expander("実験条件の詳細"):
+        release = st.selectbox("凍結済みの実験条件", choices, format_func=lambda path: path.name, key="switchbot_id")
+        st.code(str(inputs), language="text")
     # Isolate generation records by both snapshot and prepared-input directory.
     root = release / "downstream_gpt62_sol_v1"
     verification = root / "inputs" / f"switchbot_{token}_verification.json"
@@ -87,70 +79,51 @@ def render(repo: Path, settings: dict):
                 st.rerun()
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 st.error(redact_text(str(exc)))
-    if st.button("SwitchBot入力を再構築して検証", disabled=running, key="switchbot_verify"):
+    if not verification.is_file() and st.button(
+        "SwitchBot入力を再構築して検証", disabled=running, key="switchbot_verify", type="primary",
+    ):
         try:
             _launch(command + ["--stage", "verify-input"], repo, release, lock,
-                    release / "switchbot_verification.log", pass_lock=True)
+                    release / "switchbot_verification.log", pass_lock=True,
+                    activity=(("評価10",), "入力の検証"))
             st.rerun()
         except (OSError, RuntimeError) as exc:
             st.error(redact_text(str(exc)))
-    st.write("処理中" if running else ("入力検証記録あり。再検証後に再利用できます。" if verification.is_file() else "入力検証未完了"))
-    if st.button("SwitchBotの生成契約と20要求を準備", disabled=running or not verification.exists(), key="switchbot_prepare"):
-        try:
-            st.success(_run_offline(command + ["--stage", "prepare"], repo, release))
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    if st.button("SwitchBotのdry-run", disabled=running, key="switchbot_dry"):
-        try:
-            st.success(_run_offline(command + ["--stage", "dry-run"], repo, release))
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    if running and st.button("SwitchBotの新規送信を停止", key="switchbot_stop"):
-        (results.parent / "stop.request").touch()
-        st.info("送信中の要求の保存を待ちます。")
-    st.write(f"GPT-6.2 Sol · release {release.name} · 20要求")
-    st.write(f"保存先  {results}")
-    with st.form("switchbot_start"):
-        st.caption("開始・再開時はチェックと末尾8文字を入力し、下の開始ボタンで確定します。")
-        workers = st.number_input("同時並列実行数", min_value=1, max_value=4, value=1, step=1)
-        confirmed = st.checkbox("この生成プロセスでの有料API送信を許可する")
-        code = st.text_input(f"release IDの末尾8文字  {release.name[-8:]}")
-        submitted = st.form_submit_button("SwitchBotの生成のみを開始・再開", disabled=running or settings["dry_run"] or not plans)
-    if submitted:
-        if not confirmed or code.strip() != release.name[-8:] or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
-            st.error("有料送信の許可とrelease IDの確認が必要です。")
-        else:
-            try:
-                _run_offline(command + ["--stage", "dry-run"], repo, release)
-                _launch(command + ["--stage", "run", "--confirm-release", release.name, "--workers", str(workers)], repo, release,
-                        lock, release / "switchbot_generation.log", send=True)
-                st.rerun()
-            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-                st.error(redact_text(str(exc)))
-    if plans:
-        render_progress(plans, lock, release / "switchbot_generation.log")
-    eval_lock = results.parent / "evaluation.lock"
+    if running and not plans:
+        refresh_at_finish(lock)
+        st.caption("入力を検証中です。「実行管理」で状況を確認できます。")
+    if verification.is_file():
+        prepare_action("switchbot_prepare", lambda: prepare_plan(command, repo, release),
+                       ready=bool(plans), busy=running)
+    render_downstream_generation(command, repo, release, lock, release / "switchbot_generation.log",
+                                 settings, plans, running, results, "switchbot",
+                                 (("評価10",), "パターン生成・SwitchBot"))
+    completed = bool(plans and generation_complete(plans))
+    scoring_dir = (repo / settings["results_dir"]).resolve()
+    destination_id = hash_bytes(str(scoring_dir).encode()).hexdigest()
+    eval_lock = repo / "output/dashboard_activity/locks" / f"switchbot-scoring-{destination_id}.lock"
     evaluating = _running(eval_lock)
-    status_file = results / "generation_status.json"
-    try:
-        status = read_json(status_file) if status_file.is_file() else {}
-        completed = status.get("generation_complete") is True and status.get("processing_complete") is True and not status.get("failures")
-    except (OSError, ValueError, TypeError):
-        completed = False
-    st.caption("評価本体は生成完了後、保存済みの5 runと要求記録を再検証してから実行します。")
-    if st.button("生成結果を検証して評価10本体を実行", disabled=not completed or running or evaluating or settings["dry_run"], key="switchbot_evaluate_formal"):
+    has_score = (scoring_dir / "evaluation10_summary.json").is_file()
+    st.markdown("#### 評価・採点")
+    if evaluating:
+        refresh_at_finish(eval_lock)
+        st.caption("採点中です。「実行管理」で状況を確認できます。")
+    elif has_score:
+        st.caption("選択した保存先に評価結果があります。結果と入力条件を確認してください。")
+    elif not completed:
+        st.caption("パターン生成が正常完了すると、評価・採点に進めます。")
+    if st.button("評価・採点のみを実行", disabled=not completed or running or evaluating or has_score or settings["dry_run"], key="switchbot_evaluate_formal"):
         evaluate_command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/evaluate_10_formal_generation.py"),
                             "--inputs", str(inputs), "--verification", str(verification), "--generated", str(results),
                             "--results", str((repo / settings["results_dir"]).resolve()), "--method", settings["method"]]
         try:
-            _launch(evaluate_command, repo, release, eval_lock, release / "switchbot_evaluation.log")
+            _launch(evaluate_command, repo, release, eval_lock, release / "switchbot_evaluation.log",
+                    activity=(("評価10",), "採点"))
             st.rerun()
         except (OSError, RuntimeError) as exc:
             st.error(redact_text(str(exc)))
-    if evaluating:
-        st.info("評価10本体を実行中です。")
     for name in ("switchbot_verification.log", "switchbot_evaluation.log"):
         log = release / name
         if log.is_file():
             with st.expander(name):
-                st.code(redact_text("\n".join(log.read_text(encoding="utf-8").splitlines()[-60:])))
+                st.code(_tail_log(log), language="text")

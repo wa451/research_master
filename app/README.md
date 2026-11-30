@@ -11,16 +11,19 @@ uv run streamlit run app/streamlit_app.py
 
 macOSでは、リポジトリ直下の `start_dashboard.command` をダブルクリックして同じアプリを起動できる。Dockからワンクリックで起動したい場合は、同じ階層にある `master-research-dashboard.app` をDockへドラッグする。この `.app` はリポジトリ直下の `uv` 環境から直接ダッシュボードを起動するため、リポジトリ直下に置いたままにする。`.app` をダブルクリックすると、このリポジトリの既存ダッシュボードだけを停止して最新ソースで再起動し、既定のブラウザを開く。ポート8501を別アプリが使用中の場合は停止せずエラーを表示する。
 
-一括実行では、不足ファイル生成のみ、不足ファイル生成 + 評価本体、全ステップ再実行を選べます。
+起動後は **全体像** で評価の前提を確認し、**評価** で準備から進めます。正式経路は GPT-6.2 Sol の評価7選定を検証して評価5・6・8・10に引き継ぎます。評価4・9は独立しています。
 
-評価7は14日・K=`10,15,20,25,30,35,40`・hamming=`0,1,2,3` の全28条件を各5 runで実行します。不足している条件別ファイルがある場合は、一括実行で不足分を生成してから評価7本体まで続けて実行できます。
+- **評価** で「実行準備をする」を押した後、要求数と見積もりを確認します。有料送信には明示許可と確認コードが必要です。
+- **実行管理** で前処理・生成・採点・一括実行の進捗と履歴を確認します。途中でも別の評価画面へ移動できます。
+- **結果** で採点済みのCSV・JSON・図を表示できます。有料送信を使用せずに閲覧できます。
+- **研究ツール** からHestia Studio、コマンド履歴、APIテストを開けます。
 
-実行LLMの既定は GPT-6.2 Sol（`us.openai.gpt-6.2-sol`）で、Claude Opus 5.5（`us.anthropic.claude-opus-5-5`）も選択できます。正式releaseはモデルとコードを固定するため、旧モデル向けreleaseを新モデルで使用することはできません。外部APIは既定で無効です。正式生成の明示指示前は `APIテスト` を含め使用しないでください。
+外部送信を一律に無効にする場合は `BPM_EVALUATION7_OFFLINE=1` を付けて起動します。コマンドだけ確認する場合はサイドバーの「詳細設定」から「実行プレビューのみ（dry-run）」を選びます。
 
 評価5では、Useful non-redundant pattern rate、Fragmentation rate、Contextless useless rateを表示できます。transition_probability baselineとfragmentation閾値を画面から指定できます。low-information閾値は互換引数として残りますが、診断値だけを保存する現評価には影響しません。
 評価5の `runs` は既定で5です。提案手法を5回分評価し、平均summaryとrun別summaryを確認できます。frequency / rule / FP-Growth / transition_probability baselineはrunに依存しないため最初の評価runだけで計算し、FP-Growth / transition_probability の生成済みパターンは修正前のキャッシュと分離した `output/5_adl_correspondence_baselines_fixed/` から再利用します。
 
-結果タブでは、各評価READMEの「結果の読み方」に沿って表示ファイルを並べ、CSVは表示するカラムを選択できます。
+「結果」では、各評価READMEの「結果の読み方」に沿って表示ファイルを並べ、CSVは表示するカラムを選択できます。
 
 詳細な使い方、評価ごとの設定項目、ステップ、ログ、結果比較は `docs/operations/dashboard.md` を参照してください。
 

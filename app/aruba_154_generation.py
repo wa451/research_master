@@ -8,8 +8,11 @@ import sys
 
 import streamlit as st
 
-from app.evaluation7_selection import MANIFEST_PATH, RELEASE_PATH
+from app.evaluation7_selection import RELEASE_PATH
+from app.activity_worker import launch_tracked
 from app.downstream_progress import render_plan_status, render_progress
+from app.formal_controls import generation_confirmation, prepare_action, refresh_at_finish, release_picker
+from app.run_activity import lock_in_use
 from app.utils import redact_text
 from scripts.prepare_downstream_release import prepare
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import exclusive_lock
@@ -27,13 +30,7 @@ def _environment(repo, release, *, send=False):
     return env
 
 
-def _running(lock):
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with exclusive_lock(lock):
-            return False
-    except RuntimeError:
-        return True
+_running = lock_in_use
 
 
 def _run_offline(command, repo, release):
@@ -47,16 +44,21 @@ def _run_offline(command, repo, release):
     return result.stdout
 
 
-def _launch(command, repo, release, lock, log, *, send=False, pass_lock=False):
+def _launch(command, repo, release, lock, log, *, send=False, pass_lock=False, activity,
+            target=None, workers=None):
+    if send and os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
+        raise RuntimeError("この起動設定では外部APIを使用できません。")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    stop = lock.parent / "stop.request" if send else None
     with exclusive_lock(lock) as descriptor:
-        if send:
-            (lock.parent / "stop.request").unlink(missing_ok=True)
+        if stop:
+            stop.unlink(missing_ok=True)
         if send or pass_lock:
-            command += ["--lock-fd", str(descriptor)]
-        with log.open("a", encoding="utf-8") as stream:
-            subprocess.Popen(command, cwd=release / "source", env=_environment(repo, release, send=send),
-                             stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-                             pass_fds=(descriptor,), start_new_session=True)
+            command = [*command, "--lock-fd", str(descriptor)]
+        evaluations, title = activity
+        launch_tracked(repo, command, cwd=release / "source", env=_environment(repo, release, send=send),
+                       log=log, lock=lock, descriptors=(descriptor,), evaluations=evaluations,
+                       title=title, stop=stop, target=target, workers=workers)
 
 
 def render(repo: Path, settings: dict):
@@ -65,6 +67,8 @@ def render(repo: Path, settings: dict):
     if settings["model_id"] != "us.openai.gpt-6.2-sol":
         st.info("GPT-6.2 Solを選択してください。")
         return
+    manifest, k, h = settings["formal_selection"]
+    condition = f"aruba_154_{k}_{h}"
     workspace = repo / "artifacts/downstream_gpt62_sol"
     current_runner = repo / "scripts/run_aruba_154_generation.py"
     current_extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
@@ -74,30 +78,25 @@ def render(repo: Path, settings: dict):
                       and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(current_extractor)),
-                     key=lambda path: ((path / "downstream_gpt62_sol_v1/inputs/aruba_154_15_0/input_preparation_154.json").is_file(),
+                     key=lambda path: ((path / f"downstream_gpt62_sol_v1/inputs/{condition}/input_preparation_154.json").is_file(),
                                        path.stat().st_mtime), reverse=True)
-    if choices:
-        st.info("対応するreleaseが見つかりました。選択したreleaseを下で確認します。")
-    if st.button("下流生成用releaseを準備", key="aruba154_release"):
-        try:
-            st.success(f"凍結済みrelease  {prepare(repo).name}")
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    if not choices:
+    release = release_picker(choices, "aruba154_id")
+    if release is None:
+        prepare_action("aruba154_release", lambda: prepare(repo))
+        st.caption("次に154日分の入力を検証します。")
         return
-    release = st.selectbox("下流生成用release", choices, format_func=lambda path: path.name, key="aruba154_id")
     source = release / "source"
     root = release / "downstream_gpt62_sol_v1"
-    inputs = root / "inputs/aruba_154_15_0"
-    results = root / "results/aruba_154_15_0"
+    inputs = root / f"inputs/{condition}"
+    results = root / f"results/{condition}"
     plans = render_plan_status(release, [("提案手法", results, True)])
     prep_lock = release / "prepare_154.lock"
     gen_lock = results.parent / "generation.lock"
     preparing = _running(prep_lock)
     running = _running(gen_lock)
-    candidates = [path for path in workspace.glob("*/downstream_gpt62_sol_v1/inputs/aruba_154_15_0/input_preparation_154.json")
+    candidates = [path for path in workspace.glob(f"*/downstream_gpt62_sol_v1/inputs/{condition}/input_preparation_154.json")
                   if path.parents[3] != release]
-    if candidates and not inputs.exists():
+    if not plans and candidates and not inputs.exists():
         origin = st.selectbox("再利用する検証済み154日入力", candidates,
                               format_func=lambda path: path.parents[3].name, key="aruba154_reuse_source")
         if st.button("154日入力を検証して再利用", disabled=preparing or running, key="aruba154_reuse"):
@@ -111,59 +110,72 @@ def render(repo: Path, settings: dict):
                 st.rerun()
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 st.error(redact_text(str(exc)))
-    if st.button("154日入力を準備", disabled=preparing or (inputs / "input_preparation_154.json").exists(),
-                 key="aruba154_prepare"):
+    input_ready = (inputs / "input_preparation_154.json").is_file()
+    if not input_ready and st.button("154日分の前処理を作成", type="primary", disabled=preparing or running or inputs.exists(),
+                                     key="aruba154_prepare"):
         command = [sys.executable, "-I", "-B", "-u", str(source / "scripts/prepare_aruba_154_formal.py"),
                    "--source", str(repo / "new_labeled_data/aruba.txt"), "--sensor-map",
                    str(repo / "configs/aruba_sensor_map_individual.json"), "--best-condition-manifest",
-                   str(repo / MANIFEST_PATH), "--output-dir", str(inputs)]
+                   str(manifest), "--output-dir", str(inputs)]
         try:
-            _launch(command, repo, release, prep_lock, release / "prepare_154.log")
+            _launch(command, repo, release, prep_lock, release / "prepare_154.log",
+                    activity=(("評価5", "評価8"), "154日入力の準備"))
             st.rerun()
         except (OSError, RuntimeError) as exc:
             st.error(redact_text(str(exc)))
-    st.write("入力準備中" if preparing else ("154日入力の記録あり。再検証後に再利用できます。" if (inputs / "input_preparation_154.json").is_file() else "154日入力未完了"))
+    if preparing:
+        refresh_at_finish(prep_lock)
+        st.info("154日分の前処理を作成中です。「実行管理」で状況を確認できます。")
+    if not input_ready and not preparing:
+        st.caption("次の操作　154日分の前処理を作成するか、保存済み入力を検証して再利用")
     if inputs.exists() and not preparing and not (inputs / "input_preparation_154.json").is_file():
         st.warning("入力準備が途中で停止しています。既存ファイルを保全し、別のreleaseで準備してください。")
     command = [sys.executable, "-I", "-B", "-u", str(source / "scripts/run_aruba_154_generation.py"),
                "--inputs", str(inputs), "--results", str(results)]
-    if st.button("生成契約と20要求を準備", disabled=preparing or running or not (inputs / "input_preparation_154.json").exists(),
-                 key="aruba154_contract"):
+    if input_ready:
+        prepare_action("aruba154_contract", lambda: prepare_plan(command, repo, release),
+                       ready=bool(plans), busy=preparing or running)
+    render_downstream_generation(command, repo, release, gen_lock, release / "generation_154.log",
+                                 settings, plans, running, results, "aruba154",
+                                 (("評価5", "評価8"), "パターン生成・154日・提案手法"))
+    from app.aruba_scoring import render_scoring
+    render_scoring(repo, release, settings, inputs, results, plans, gen_lock)
+    with st.expander("前処理と検証の詳細"):
+        st.code(str(inputs), language="text")
+        log = release / "prepare_154.log"
+        if log.is_file():
+            from app.evaluation7_formal import _tail_log
+            st.code(_tail_log(log), language="text")
+
+
+def prepare_plan(command, repo, release):
+    _run_offline(command + ["--stage", "prepare"], repo, release)
+    _run_offline(command + ["--stage", "dry-run"], repo, release)
+
+
+def render_downstream_generation(command, repo, release, lock, log, settings, plans, running,
+                                 results, key, activity):
+    if not plans:
+        return
+    from app.downstream_progress import generation_complete
+
+    completed = generation_complete(plans)
+    workers = generation_confirmation(release, key, settings, plans, running, results, completed=completed)
+    if workers is not None:
         try:
-            st.success(_run_offline(command + ["--stage", "prepare"], repo, release))
-        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            _run_offline(command + ["--stage", "dry-run"], repo, release)
+            _launch(command + ["--stage", "run", "--confirm-release", release.name, "--workers", str(workers)],
+                    repo, release, lock, log, send=True, activity=activity,
+                    target=results if key != "switchbot" else results.parent, workers=workers)
+            st.rerun()
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             st.error(redact_text(str(exc)))
-    if st.button("dry-runで契約を検証", disabled=running, key="aruba154_dry"):
-        try:
-            st.success(_run_offline(command + ["--stage", "dry-run"], repo, release))
-        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-            st.error(redact_text(str(exc)))
-    if running and st.button("新規送信を停止", key="aruba154_stop"):
-        (results.parent / "stop.request").touch()
-        st.info("送信中の要求の保存を待ちます。")
-    st.write(f"モデル GPT-6.2 Sol · release {release.name} · Aruba 154日 · 20要求")
-    st.write(f"保存先  {results}")
-    with st.form("aruba154_start"):
-        st.caption("開始・再開時はチェックと末尾8文字を入力し、下の開始ボタンで確定します。")
-        workers = st.number_input("同時並列実行数", min_value=1, max_value=4, value=1, step=1)
-        confirmed = st.checkbox("この生成プロセスでの有料API送信を許可する")
-        code = st.text_input(f"release IDの末尾8文字  {release.name[-8:]}")
-        submitted = st.form_submit_button("生成のみを開始・再開", disabled=running or settings["dry_run"])
-    if submitted:
-        if not confirmed or code.strip() != release.name[-8:] or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
-            st.error("有料送信の許可とrelease IDの確認が必要です。")
-        else:
+    with st.expander("生成状況と検証ログ"):
+        if st.button("オフラインで保存記録を再検証", disabled=running, key=f"{key}_dry"):
             try:
-                _run_offline(command + ["--stage", "dry-run"], repo, release)
-                _launch(command + ["--stage", "run", "--confirm-release", release.name, "--workers", str(workers)], repo, release,
-                        gen_lock, release / "generation_154.log", send=True)
-                st.rerun()
-            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                st.code(_run_offline(command + ["--stage", "dry-run"], repo, release), language="text")
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 st.error(redact_text(str(exc)))
-    if plans:
-        render_progress(plans, gen_lock, release / "generation_154.log")
-    for name in ("prepare_154.log",):
-        path = release / name
-        if path.is_file():
-            with st.expander(name):
-                st.code(redact_text("\n".join(path.read_text(encoding="utf-8").splitlines()[-60:])))
+        render_progress(plans, lock, log, key)
+    if running:
+        st.caption("同じ保存領域で処理が進行中です。中断は「実行管理」から要求できます。")

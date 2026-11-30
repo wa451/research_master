@@ -11,6 +11,7 @@ import re
 import subprocess
 import time
 from typing import Callable, Iterable, Mapping
+from uuid import uuid4
 
 from app.command_builder import PROJECT_ROOT, command_preview, display_path
 from experiment_config import current_model_output_root, current_model_results_root
@@ -48,8 +49,8 @@ def redact_text(text: str) -> str:
 
 
 def ensure_log_dir(base_dir: Path, evaluation: str, run_name: str) -> Path:
-    log_dir = base_dir / safe_run_name(evaluation) / f"{now_stamp()}_{safe_run_name(run_name)}"
-    log_dir.mkdir(parents=True, exist_ok=True)
+    log_dir = base_dir / safe_run_name(evaluation) / f"{now_stamp()}_{safe_run_name(run_name)}_{uuid4().hex[:8]}"
+    log_dir.mkdir(parents=True, exist_ok=False)
     return log_dir
 
 
@@ -74,6 +75,8 @@ def run_command(
     env["PYTHONUNBUFFERED"] = "1"
     if environment_overrides:
         env.update(environment_overrides)
+    if os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
+        env["BPM_ALLOW_EXTERNAL_API"] = "0"
     output_parts: list[str] = []
     with log_path.open("w", encoding="utf-8") as log_file:
         override_preview = " ".join(
