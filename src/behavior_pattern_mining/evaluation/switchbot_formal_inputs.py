@@ -28,6 +28,7 @@ def _verification_ast(path):
     tree.body = [node for node in tree.body if not (
         isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and node.name in {"reuse_verification", "_verification_ast"}
+        or isinstance(node, ast.Import) and any(alias.name == "ast" for alias in node.names)
         or isinstance(node, (ast.Assign, ast.AnnAssign))
         and any(isinstance(target, ast.Name) and target.id == "REUSE_DEPENDENCIES"
                 for target in (node.targets if isinstance(node, ast.Assign) else [node.target]))
