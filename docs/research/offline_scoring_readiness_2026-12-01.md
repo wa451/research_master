@@ -66,6 +66,12 @@ FrequencyはADLラベルを予測しない。上表は共通のtrain由来gold�
 
 既存結果の照合記録は `results/offline_scoring_20261201_opus_reconciliation/existing_results_verification.json`。Strictは実観測終端の入出力ハッシュと元応答を再照合し、平均F1は提案0.888696、LLM-only 0.796822。評価8は154日、9カテゴリ、5 runの入力台帳と三分位・固定帯の出力ハッシュを検証した。三分位のend-to-end F1は低0.823704、中0.827778、高0.628157。評価10は同一14日SwitchBot snapshotの学習9日・テスト5日、K=15、h=0と、元応答・統合済み5 run、保存済み集計の分子・分母を検証した。将来再出現率はLLM平均0.185714、Frequency 49/75（0.653333）。いずれも再採点は行っていない。
 
+### Opus評価7の優先条件の生成準備
+
+凍結済みreleaseは `artifacts/evaluation7_opus55/f288f3bae8f6cb00fb4dbca83ababfe4415d0994389bf537c1ceac1b2847b70d/`。学習14日、K=15、h=0、5 run、4時間帯の20セルを560要求の正式計画から選択する。新旧の対象10 releaseを調べ、該当する保存済み応答・チェックポイント・pending・統合runはいずれも0。凍結CLIとStreamlitのオフライン検証では20件未実行、試行0件だった。
+
+評価6 Fullは評価7の同一モデル・同じ条件の契約を提案手法として直接参照する。今回の準備でSol正式選定manifest、4時間帯のSTNプロンプト、Aruba元ログ・状態表・照合系列のハッシュを照合し、Opus Full LLM-onlyの既存5 runも検証した。20件の正常完了後、評価6 Fullは既定の観測終端で採点できる。評価7の全条件を同じreleaseで再開する際は、検証済みの正常完了条件を除いた27条件・540件だけを処理する。今回のAPI送信と採点は0件。証跡は `results/offline_scoring_20261201_opus_reconciliation/evaluation7_opus_priority_preflight.json`、操作は[ダッシュボード手順](../operations/dashboard.md#opusのk15h0を優先生成する)を参照。
+
 ## 評価6の観測と正解
 
 | 項目 | 照合結果 |
