@@ -18,7 +18,8 @@ from app.hestia_formal_generation import render as render_hestia_formal_generati
 from app.aruba_154_generation import render as render_aruba_154_generation  # noqa: E402
 from app.aruba_14_direct_generation import render as render_aruba_14_direct_generation  # noqa: E402
 from app.aruba_14_strict_generation import render as render_aruba_14_strict_generation  # noqa: E402
-from app.switchbot_generation import render as render_switchbot_generation  # noqa: E402
+from app.switchbot_generation import render as render_switchbot_generation
+from app.switchbot_generation import render_saved_scoring as render_switchbot_saved_scoring  # noqa: E402
 from app.dashboard_overview import (  # noqa: E402
     EVALUATIONS,
     FORMAL_MODEL,
@@ -2455,6 +2456,20 @@ def render_reviewer_response_results(current_evaluation: str | None) -> None:
         )
 
 
+@st.cache_data(ttl=10, show_spinner=False)
+def offline_result_dirs(project: Path, evaluation: str) -> list[Path]:
+    """Discover completed offline results from CLI and dashboard launches."""
+    directories = []
+    for path in (project / "results").rglob("offline_scoring_receipt.json"):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if str(receipt.get("evaluation", "")).split("-")[0] == evaluation:
+            directories.append(path.parent)
+    return sorted(directories, reverse=True)
+
+
 def render_results(default_dirs: list[Path], current_evaluation: str | None = None) -> None:
     st.subheader("結果表示")
     mode = st.radio("表示内容", ["評価結果", "モデル別の集計", "複数runの詳細", "既存の比較資料"], horizontal=True)
@@ -2472,7 +2487,7 @@ def render_results(default_dirs: list[Path], current_evaluation: str | None = No
         if directory.exists() and directory not in all_dirs:
             all_dirs.append(directory)
     evaluation_number = str(current_evaluation).removeprefix("評価") if current_evaluation else ""
-    formal_dirs = []
+    formal_dirs = offline_result_dirs(PROJECT_ROOT, evaluation_number)
     if evaluation_number in {"5", "6", "8", "10"}:
         formal_dirs.extend(sorted((PROJECT_ROOT / "results").glob(
             f"*/evaluation{evaluation_number}_opus55_v1/*/evaluation{evaluation_number}_*days"
@@ -2767,6 +2782,7 @@ def render_evaluation(common):
 
 
 def render_switchbot_workflow(settings, preparation):
+    render_switchbot_saved_scoring(PROJECT_ROOT, settings)
     ready = all(path.is_file() for path in preparation.expected_outputs)
     st.markdown("#### 前処理")
     if ready:

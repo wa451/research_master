@@ -79,12 +79,27 @@ def render(repo: Path, settings: dict):
     current_runner = repo / "scripts/run_aruba_154_generation.py"
     current_extractor = repo / "src/behavior_pattern_mining/llm/pattern_extractor.py"
     parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
+    def generation_compatible(path):
+        pairs = (
+            (path / "source/scripts/run_aruba_154_generation.py", current_runner),
+            (path / "source/src/behavior_pattern_mining/llm/parallel_generation.py", parallel_module),
+            (path / "source/src/behavior_pattern_mining/llm/pattern_extractor.py", current_extractor),
+        )
+        return all(frozen.is_file() and sha256(frozen) == sha256(current) for frozen, current in pairs)
+
+    def saved_complete(path):
+        status_path = path / namespace / "results" / condition / "generation_status.json"
+        try:
+            status = read_json(status_path)
+        except (OSError, ValueError):
+            return False
+        return (status.get("generation_complete") is True and status.get("processing_complete") is True
+                and not status.get("failures"))
+
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
-                      if (path.parent / "source/scripts/run_aruba_154_generation.py").is_file()
-                      and sha256(path.parent / "source/scripts/run_aruba_154_generation.py") == sha256(current_runner)
-                      and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
-                      and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(current_extractor)),
-                      key=lambda path: ((path / f"{namespace}/inputs/{condition}/input_preparation_154.json").is_file(),
+                      if saved_complete(path.parent) or generation_compatible(path.parent)),
+                     key=lambda path: (saved_complete(path),
+                                       (path / namespace / "inputs" / condition / "input_preparation_154.json").is_file(),
                                        path.stat().st_mtime), reverse=True)
     release = release_picker(choices, "aruba154_id")
     if release is None:
@@ -99,6 +114,12 @@ def render(repo: Path, settings: dict):
     plans = render_plan_status(release, [("提案手法", results, True)])
     prep_lock = release / "prepare_154.lock"
     gen_lock = results.parent / "generation.lock"
+    if not generation_compatible(release):
+        from app.aruba_scoring import render_scoring
+
+        st.caption("このreleaseの保存済みパターンを採点できます。")
+        render_scoring(repo, release, settings, inputs, results, plans, gen_lock)
+        return
     preparing = _running(prep_lock)
     running = _running(gen_lock)
     source_workspaces = {values[1] for scopes in MODEL_PROTOCOLS.values() for values in scopes.values()}

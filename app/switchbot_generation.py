@@ -10,7 +10,7 @@ from scripts.run_saved_pattern_scoring import command as offline_command
 
 from app.aruba_154_generation import _launch, _run_offline, _running, prepare_plan, render_downstream_generation
 from app.formal_controls import prepare_action, refresh_at_finish
-from app.downstream_progress import generation_complete, render_plan_status
+from app.downstream_progress import render_plan_status
 from app.evaluation7_formal import _tail_log
 from app.utils import redact_text
 from scripts.prepare_downstream_release import MODEL_PROTOCOLS, prepare, protocol_paths
@@ -37,8 +37,6 @@ def render(repo: Path, settings: dict):
     parallel_module = repo / "src/behavior_pattern_mining/llm/parallel_generation.py"
     choices = sorted((path.parent for path in workspace.glob("*/freeze_manifest.json")
                       if (path.parent / "source/scripts/run_switchbot_generation.py").is_file()
-                      and (path.parent / "source/scripts/evaluate_10_formal_generation.py").is_file()
-                      and sha256(path.parent / "source/scripts/evaluate_10_formal_generation.py") == sha256(repo / "scripts/evaluate_10_formal_generation.py")
                       and sha256(path.parent / "source/scripts/run_switchbot_generation.py") == sha256(runner)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/parallel_generation.py") == sha256(parallel_module)
                       and sha256(path.parent / "source/src/behavior_pattern_mining/llm/pattern_extractor.py") == sha256(extractor)),
@@ -108,14 +106,45 @@ def render(repo: Path, settings: dict):
     render_downstream_generation(command, repo, release, lock, release / "switchbot_generation.log",
                                  settings, plans, running, results, "switchbot",
                                  (("評価10",), "パターン生成・SwitchBot"))
-    completed = bool(plans and generation_complete(plans))
+    verification_log = release / "switchbot_verification.log"
+    if verification_log.is_file():
+        with st.expander(verification_log.name):
+            st.code(_tail_log(verification_log), language="text")
+
+
+def render_saved_scoring(repo: Path, settings: dict):
+    st.markdown("#### 保存済みパターンの評価・採点")
+    _, workspace, namespace = protocol_paths(settings["model_id"], settings.get("evaluation"))
+    choices = []
+    for status in (repo / workspace).glob(f"*/{namespace}/results/switchbot_*/patterns/generation_status.json"):
+        try:
+            payload = read_json(status)
+            if (payload.get("model") != settings["model_id"] or payload.get("generation_complete") is not True
+                    or payload.get("processing_complete") is not True or payload.get("failures")):
+                continue
+            generated = status.parent
+            release = status.parents[4]
+            verification = status.parents[3] / "inputs" / f"{generated.parent.name}_verification.json"
+            inputs = Path(read_json(verification)["input_dir"])
+            choices.append((release, inputs, verification, generated))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    if not choices:
+        st.info("このモデルの入力検証記録と完了済みパターンが揃っていません。")
+        return
+    release, inputs, verification, results = st.selectbox(
+        "保存済みSwitchBotパターン", sorted(choices, reverse=True),
+        format_func=lambda choice: f"{choice[1].name} · {choice[0].name[:12]}",
+        key="switchbot_saved_scoring",
+    )
+    st.caption(f"前処理 {inputs} · 5 run")
+    running = _running(results.parent / "generation.lock")
     scoring_dir = (repo / settings["results_dir"]).resolve() / release.name / "offline_scoring"
     st.session_state["results_評価10"] = [scoring_dir]
     destination_id = hash_bytes(str(scoring_dir).encode()).hexdigest()
     eval_lock = repo / "output/dashboard_activity/locks" / f"switchbot-scoring-{destination_id}.lock"
     evaluating = _running(eval_lock)
     has_score = (scoring_dir / "offline_scoring_receipt.json").is_file()
-    st.markdown("#### 評価・採点")
     st.code(str(scoring_dir), language="text")
     if evaluating:
         refresh_at_finish(eval_lock)
@@ -124,9 +153,7 @@ def render(repo: Path, settings: dict):
         st.caption("選択した保存先に評価結果があります。結果と入力条件を確認してください。")
     elif scoring_dir.exists():
         st.warning("途中の出力があります。採点ログを確認してください。")
-    elif not completed:
-        st.caption("パターン生成が正常完了すると、評価・採点に進めます。")
-    if st.button("評価・採点のみを実行", disabled=not completed or running or evaluating or scoring_dir.exists() or settings["dry_run"], key="switchbot_evaluate_formal"):
+    if st.button("評価・採点のみを実行", disabled=running or evaluating or scoring_dir.exists() or settings["dry_run"], key="switchbot_evaluate_formal"):
         evaluate_command = offline_command(sys.executable, repo, "10", release, scoring_dir, [
             "--inputs", str(inputs), "--verification", str(verification), "--generated", str(results),
             "--method", settings["method"],
@@ -137,8 +164,7 @@ def render(repo: Path, settings: dict):
             st.rerun()
         except (OSError, RuntimeError) as exc:
             st.error(redact_text(str(exc)))
-    for log in (release / "switchbot_verification.log", eval_lock.with_suffix(".log")):
-        name = log.name
-        if log.is_file():
-            with st.expander(name):
-                st.code(_tail_log(log), language="text")
+    log = eval_lock.with_suffix(".log")
+    if log.is_file():
+        with st.expander("採点ログ"):
+            st.code(_tail_log(log), language="text")

@@ -49,12 +49,13 @@ class SavedPatternScoringTests(unittest.TestCase):
                         "model_results_root": str(root / "results"), "dry_run": False}
             argv, destination = aruba_scoring.scoring_command(
                 release, settings, inputs, generated, protocol, repo=root)
-            app = AppTest.from_string(f"""
+            ui_source = f"""
 from pathlib import Path
 from app.aruba_scoring import render_scoring
 render_scoring(Path({str(root)!r}), Path({str(release)!r}), {settings!r},
                Path({str(inputs)!r}), Path({str(generated)!r}), [True], Path("generation.lock"))
-""")
+"""
+            app = AppTest.from_string(ui_source)
             with patch.object(aruba_scoring, "generation_complete", return_value=True), \
                  patch.object(aruba_scoring, "verified_release", return_value={"payload": {"protocol": protocol}}), \
                  patch.object(aruba_scoring, "_launch") as launch:
@@ -64,3 +65,7 @@ render_scoring(Path({str(root)!r}), Path({str(release)!r}), {settings!r},
                 self.assertFalse(app.exception)
                 self.assertEqual(launch.call_args.args[0], argv)
                 self.assertEqual(launch.call_args.kwargs["target"], destination)
+                eval5_app = AppTest.from_string(ui_source.replace("評価8", "評価5")).run()
+                self.assertFalse(eval5_app.exception)
+                self.assertTrue(eval5_app.button[0].disabled)
+                self.assertIn("frequency", eval5_app.warning[0].value)

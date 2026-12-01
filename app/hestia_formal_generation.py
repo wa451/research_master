@@ -231,12 +231,24 @@ def render_scoring(repo: Path, release: Path, settings: dict):
 def render(repo: Path, settings: dict):
     st.subheader("Hestia 正式パターン生成")
     st.caption("評価7で選定した K=15・h=0 の前処理・生成契約を使用します。採点やK・h選定は行いません。")
+    model = settings["model_id"]
+    if model in MODELS:
+        model_namespace = result_name_for_model(model)
+        saved = [path.parent for path in (repo / WORKSPACE).glob("*/freeze_manifest.json")
+                 if (paths(path.parent)[0] / "preparation_status.json").is_file()
+                 and (path.parent / "source/.venv/bin/python").is_file()]
+        saved.sort(key=lambda release: len(list(
+            (paths(release)[1] / model_namespace).glob("windows/*/runs/*/*/predictions/llm/complete_*.json")
+        )), reverse=True)
+        if saved:
+            scoring_release = st.selectbox("保存済みHestiaパターンのrelease", saved,
+                                           format_func=lambda path: path.name, key="hestia_scoring_release")
+            render_scoring(repo, scoring_release, settings)
     candidates = releases(repo)
     if not candidates:
         st.warning("利用可能なHestia並列生成releaseがありません。凍結と契約の準備が必要です。")
         return
     release = st.selectbox("正式release", candidates, format_func=lambda p: p.name, key="hestia_release")
-    render_scoring(repo, release, settings)
     _, results = paths(release)
     try:
         status = read_json(results / "generation_batch_status.json")

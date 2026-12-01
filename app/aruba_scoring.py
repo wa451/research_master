@@ -83,7 +83,8 @@ def render_scoring(repo, release, settings, inputs, generated, plans, generation
         from app.command_builder import command_preview
         st.code(command_preview(command), language="bash")
     if st.button("評価・採点のみを実行", key=f"aruba154_score_{evaluation}",
-                 disabled=settings["dry_run"] or running or destination.exists() or missing_baselines or lock_in_use(generation_lock)):
+                 disabled=settings["dry_run"] or running or destination.exists()
+                 or bool(missing_baselines) or lock_in_use(generation_lock)):
         try:
             _launch(command, repo, release, lock, log, activity=((evaluation,), "採点"), target=destination)
             st.rerun()
