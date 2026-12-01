@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Iterable, Literal, Sequence, TypeVar
 
 
@@ -129,6 +130,47 @@ def validate_scoring_inputs(state_intervals, truth_intervals, start, end):
     for name, intervals in (("state", state_intervals), ("ground truth", truth_intervals)):
         if not intervals or min(item.start_time for item in intervals) > start or max(item.end_time for item in intervals) < end:
             raise ValueError(f"{name} input does not cover the requested scoring period")
+
+
+def casas_record_bounds(path: Path) -> tuple[datetime, datetime]:
+    """Return the first and last record timestamps of the chronological CASAS source."""
+    from src.behavior_pattern_mining.evaluation.adl import parse_timestamp
+
+    first = last = None
+    with path.open("rb") as source:
+        for record in source:
+            if record.strip():
+                if first is None:
+                    first = record
+                last = record
+    if first is None:
+        raise ValueError(f"CASAS source has no recorded sensor events: {path}")
+
+    def timestamp(record):
+        fields = record.decode("utf-8").split()
+        if len(fields) < 4:
+            raise ValueError(f"Invalid CASAS source boundary record: {path}")
+        return parse_timestamp(fields[0], fields[1])
+
+    return timestamp(first), timestamp(last)
+
+
+def validate_casas_observation_bounds(bounds, start, end):
+    first, last = bounds
+    if first > start or last < end:
+        raise ValueError(
+            f"CASAS sensor records span [{first}, {last}], which do not cover the requested "
+            f"scoring coverage [{start}, {end}). The state series can extend beyond recorded events."
+        )
+
+
+def validate_saved_casas_scoring_inputs(states, truth, start, end, source: Path):
+    """Separate sparse ADL labels from sensor coverage in a verified saved CASAS run."""
+    validate_casas_observation_bounds(casas_record_bounds(source), start, end)
+    if not states or min(row.start_time for row in states) > start or max(row.end_time for row in states) < end:
+        raise ValueError("state input does not cover the requested scoring period")
+    if not any(row.start_time < end and row.end_time > start for row in truth):
+        raise ValueError("ground truth contains no annotated interval in the requested scoring period")
 
 
 def clip_intervals(intervals: Iterable[T], start: datetime, end: datetime) -> list[T]:

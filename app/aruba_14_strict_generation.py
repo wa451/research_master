@@ -4,6 +4,7 @@ import sys
 
 import streamlit as st
 
+from app.aruba_6_scoring import observation_blocker
 from app.aruba_154_generation import _launch, _running, prepare_plan, render_downstream_generation
 from app.downstream_progress import generation_complete, render_plan_status
 from app.formal_controls import PREPARATION_ERRORS, prepare_action, refresh_at_finish, release_picker
@@ -72,8 +73,11 @@ def render(repo: Path, settings: dict):
         st.info("Strictの両手法で5 runの生成完了が必要です。")
     elif destination.exists():
         st.warning("採点先に途中の出力があります。「実行管理」のログを確認してください。")
+    blocker = observation_blocker(repo, manifest)
+    if blocker:
+        st.warning(redact_text(blocker))
     if st.button("評価・採点のみを実行", key="strict14_score",
-                 disabled=settings["dry_run"] or active or running or destination.exists()
+                 disabled=settings["dry_run"] or active or running or destination.exists() or blocker is not None
                  or not generation_complete(plans)):
         score_command = offline_command(sys.executable, repo, "6-strict", release, destination, [
             "--best-condition-manifest", str(manifest), "--saved-strict-dir", str(results),

@@ -4,6 +4,7 @@ import sys
 
 import streamlit as st
 
+from app.aruba_6_scoring import observation_blocker
 from app.aruba_154_generation import _launch, _running, prepare_plan, render_downstream_generation
 from app.downstream_progress import generation_complete, render_plan_status
 from app.evaluation7_selection import RELEASE_PATH
@@ -67,6 +68,7 @@ def render(repo: Path, settings: dict):
                   (origin / protocol_id / "results" / condition7 / filename).is_file()]
     if not candidates:
         st.info("同一モデル・選定K/hの保存済みFull提案手法がありません。")
+        st.caption(f"LLM単独の生成完了: {'5/5 run' if generation_complete(plans) else '未確認'}")
         return
     origin = st.selectbox("Full提案手法の評価7 release", candidates, format_func=lambda path: path.name)
     base = origin / protocol_id
@@ -84,8 +86,11 @@ def render(repo: Path, settings: dict):
         st.session_state["results_評価6"] = [destination]
     elif destination.exists():
         st.warning("採点ログで途中の出力を確認してください。")
+    blocker = observation_blocker(repo, manifest)
+    if blocker:
+        st.warning(redact_text(blocker))
     if st.button("評価・採点のみを実行", key="full14_score",
-                 disabled=settings["dry_run"] or active or running or destination.exists()
+                 disabled=settings["dry_run"] or active or running or destination.exists() or blocker is not None
                  or not generation_complete(plans)):
         score_command = offline_command(sys.executable, repo, "6-full", release, destination, [
             "--best-condition-manifest", str(manifest), "--saved-proposed-release", str(origin),

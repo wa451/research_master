@@ -818,8 +818,15 @@ def main() -> None:
         test_end_day=args.test_end_day,
     )
     evaluation_start, evaluation_end = split.scoring_period("test")
-    from src.behavior_pattern_mining.evaluation.period_splits import validate_scoring_inputs
-    if args.split_mode == "holdout":
+    from src.behavior_pattern_mining.evaluation.period_splits import (
+        validate_saved_casas_scoring_inputs, validate_scoring_inputs,
+    )
+    if proposed_release is not None:
+        validate_saved_casas_scoring_inputs(
+            all_state_intervals, adl_intervals, evaluation_start,
+            split.day_boundary(split.test_end_day + 1), Path(adl_source),
+        )
+    elif args.split_mode == "holdout":
         validate_scoring_inputs(all_state_intervals, adl_intervals, evaluation_start, evaluation_end)
     state_intervals = clip_intervals(all_state_intervals, evaluation_start, evaluation_end)
     adl_intervals = clip_intervals(adl_intervals, evaluation_start, evaluation_end)

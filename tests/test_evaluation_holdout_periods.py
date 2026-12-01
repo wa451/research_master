@@ -69,6 +69,25 @@ def write_patterns(path: Path, labels: list[str]) -> None:
 
 
 class EvaluationHoldoutPeriodTests(unittest.TestCase):
+    def test_saved_casas_validates_sensor_coverage_separately_from_adl(self):
+        from types import SimpleNamespace
+        from src.behavior_pattern_mining.evaluation.period_splits import validate_saved_casas_scoring_inputs
+
+        start = datetime(2011, 6, 11, 23, 55)
+        end = start + timedelta(minutes=5)
+        states = [SimpleNamespace(start_time=start, end_time=end)]
+        truth = [SimpleNamespace(start_time=start + timedelta(minutes=1), end_time=end - timedelta(minutes=2))]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "aruba.txt"
+            first = f"{start} M001 ON\n"
+            source.write_text(first + f"{end - timedelta(seconds=110)} M001 OFF\n")
+            with self.assertRaisesRegex(ValueError, "state series can extend beyond recorded events"):
+                validate_saved_casas_scoring_inputs(states, truth, start, end, source)
+            source.write_text(first + f"{end} M001 OFF\n")
+            validate_saved_casas_scoring_inputs(states, truth, start, end, source)
+            with self.assertRaisesRegex(ValueError, "no annotated interval"):
+                validate_saved_casas_scoring_inputs(states, [], start, end, source)
+
     def test_holdout_clips_a_boundary_interval_without_double_counting(self) -> None:
         boundary = START + timedelta(days=154)
         source = [
