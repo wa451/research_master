@@ -173,6 +173,82 @@ def verify_154_generation(args, release):
             "generation_contract_sha256": sha256(directory / "generation_contract.json"),
             "state_series_sha256": sha256(args.state_series)}
 
+
+def verify_evaluation5_reuse(source_release, evaluation5_root, source_inputs, source_patterns):
+    """Verify the two frozen 154-day plans and replay source responses in memory."""
+    from scripts.run_aruba_154_generation import build_plan, verify_plan
+    from src.behavior_pattern_mining.generation_release import check_release, read_json
+    from src.behavior_pattern_mining.llm.formal_generation import prepare_call
+    from src.behavior_pattern_mining.llm.pattern_extractor import (
+        merge_unique_patterns, mode_checkpoint_paths, output_path_for_run, parse_pattern_records,
+    )
+
+    target = Path(evaluation5_root).resolve()
+    target_release = check_release(target / "freeze_manifest.json", target / "source")
+    origin, destination = (release["payload"] for release in (source_release, target_release))
+    source_protocol, target_protocol = origin["protocol"], destination["protocol"]
+    if (source_protocol["protocol_id"], target_protocol["protocol_id"], source_protocol["models"]) != (
+        "evaluation8_opus55_v1", "evaluation5_opus55_v1", ["us.anthropic.claude-opus-5-5"],
+    ) or target.name != target_release["sha256"]:
+        raise ValueError("154-day reuse requires the Opus Evaluation 8 and Evaluation 5 releases")
+    if ({**origin, "protocol_path": destination["protocol_path"],
+         "protocol": {**source_protocol, "protocol_id": target_protocol["protocol_id"]}} != destination):
+        raise ValueError("154-day releases differ in frozen generation code, environment or settings")
+
+    target_domain = target / target_protocol["protocol_id"]
+    target_inputs = target_domain / "inputs" / source_inputs.name
+    target_patterns = target_domain / "results" / source_inputs.name
+    source_prep, source_contract, source_plan = build_plan(source_release, source_inputs, source_patterns)
+    target_prep, target_contract, target_plan = build_plan(target_release, target_inputs, target_patterns)
+    verify_plan(source_patterns, source_contract, source_plan, create=False)
+    verify_plan(target_patterns, target_contract, target_plan, create=False)
+    roles = ("source", "sensor_map", "selection_manifest", "state_table", "state_series")
+    if (any(source_prep["files"][source_prep[role]] != target_prep["files"][target_prep[role]] for role in roles)
+            or any(source_prep["files"][str(source_inputs / f"state_transition_{band}.json")]
+                   != target_prep["files"][str(target_inputs / f"state_transition_{band}.json")] for band in BANDS)):
+        raise ValueError("154-day source data, representative states or networks differ")
+    left, right = source_contract["payload"], target_contract["payload"]
+    context = {**left["context"], **{key: right["context"][key] for key in
+               ("state_table", "input_preparation", "input_preparation_sha256")}}
+    if ({**left, "context": context, "formal_release_sha256": target_release["sha256"],
+         "formal_protocol_id": target_protocol["protocol_id"]} != right
+            or source_plan["cells"] != target_plan["cells"]):
+        raise ValueError("154-day prompts, request grid or postprocessing contract differ")
+
+    status = read_json(source_patterns / "generation_status.json")
+    if (not status.get("generation_complete") or not status.get("processing_complete") or status.get("failures")
+            or any((source_patterns / "requests").glob("*.pending"))):
+        raise ValueError("Evaluation 8 generation is incomplete")
+    by_run = {run: [] for run in source_protocol["run_ids"]}
+    for cell in source_plan["cells"]:
+        run, band = cell["run"], cell["time_band"]
+        mode = source_inputs / f"state_transition_{band}.json"
+        group = f"run{run}_{mode.stem}"
+        response = prepare_call(source_patterns, f"{group}_attempt1", source_release, cell["request_sha256"],
+                                left["context"]["allowed_state_ids"])
+        if response is None:
+            raise ValueError(f"Missing saved Evaluation 8 response: {group}")
+        records = parse_pattern_records(response["processed_response"])
+        checkpoint = mode_checkpoint_paths(source_patterns, run, mode)
+        if (read_json(checkpoint["records"]) != records
+                or checkpoint["raw"].read_text(encoding="utf-8") != response["raw_response"]):
+            raise ValueError(f"Evaluation 8 checkpoint differs from saved response: {group}")
+        by_run[run].append((band, records))
+    for run, modes in by_run.items():
+        merged = output_path_for_run(source_patterns, run, 154, source_prep["n_states"], source_prep["hamming_threshold"])
+        if read_json(merged) != merge_unique_patterns(modes):
+            raise ValueError(f"Evaluation 8 merged patterns differ from saved responses: run {run}")
+    return {
+        "release": str(target),
+        "release_sha256": target_release["sha256"],
+        "source_release_sha256": source_release["sha256"],
+        "source_generation_contract_sha256": source_contract["sha256"],
+        "target_generation_contract_sha256": target_contract["sha256"],
+        "verified_requests": len(source_plan["cells"]),
+        "verified_runs": sorted(by_run),
+    }
+
+
 NAME14 = "input_preparation_14.json"
 
 

@@ -81,9 +81,17 @@ def main():
     elif args.evaluation == "9":
         if not protocol.get("hestia") or protocol["protocol_id"] != "hestia_k15_h0_20261130":
             raise ValueError("Evaluation 9 requires the frozen Hestia duration release")
-    elif (protocol.get("release_scope") != "downstream_generation"
-          or protocol["protocol_id"] not in {"downstream_gpt62_sol_v1", f"evaluation{number}_opus55_v1"}):
-        raise ValueError("Release does not belong to this evaluation")
+    else:
+        protocols = {"downstream_gpt62_sol_v1", f"evaluation{number}_opus55_v1"}
+        if args.evaluation == "5":
+            baseline_parser = argparse.ArgumentParser(add_help=False)
+            baseline_parser.add_argument("--baseline-manifest", type=Path)
+            baseline_parser.add_argument("--equivalent-evaluation5-release", type=Path)
+            eval5_request, _ = baseline_parser.parse_known_args(args.arguments)
+            if eval5_request.equivalent_evaluation5_release is not None:
+                protocols = {"evaluation8_opus55_v1"}
+        if protocol.get("release_scope") != "downstream_generation" or protocol["protocol_id"] not in protocols:
+            raise ValueError("Release does not belong to this evaluation")
     from app.evaluation7_selection import RELEASE_PATH
     for key in list(os.environ):
         if key.startswith(("BPM_", "BEDROCK_", "PYTHON")):
@@ -121,11 +129,11 @@ def main():
         if flag in paths:
             protected.append(Path(value).absolute())
     if args.evaluation == "5":
-        baseline_parser = argparse.ArgumentParser(add_help=False)
-        baseline_parser.add_argument("--baseline-manifest", type=Path)
-        baseline_request, _ = baseline_parser.parse_known_args(args.arguments)
-        if baseline_request.baseline_manifest is not None:
-            protected.append(baseline_request.baseline_manifest.absolute().parent)
+        if eval5_request.baseline_manifest is not None:
+            protected.append(eval5_request.baseline_manifest.absolute().parent)
+        if eval5_request.equivalent_evaluation5_release is not None:
+            equivalent = eval5_request.equivalent_evaluation5_release.resolve()
+            protected.extend([equivalent / "freeze_manifest.json", equivalent / "evaluation5_opus55_v1"])
     if args.evaluation == "9" and hestia_request.frequency_root is not None:
         protected.append(hestia_request.frequency_root.absolute())
     if args.evaluation == "6-full":

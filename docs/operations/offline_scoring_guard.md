@@ -14,6 +14,7 @@
 ```
 
 - 評価5・8は正式画面の「採点条件とコマンド」で入力を確認できる。評価5の共用baselineは `--baseline-manifest <baseline_manifest.json>` と `--enable-fp-growth-baseline` で指定する。現在の正式入力と抽出条件を照合してからfrequency、rule 3種、FP-Growth 2種、既定のtransition_probabilityを読む。空欄のlow-information真偽列と診断用ratioは従来どおり。
+- Opus評価5が評価8の154日パターンを使う場合、位置引数の凍結releaseに生成元の評価8を指定し、`--equivalent-evaluation5-release` に対象の評価5 releaseディレクトリを指定する。状態系列・状態定義・パターン引数には評価8側の検証済み入力を使い、出力先は `evaluation5_opus55_v1` 配下の新規パスとする。両方の凍結計画や元応答を照合できない場合は採点を中止する。
 - 評価6 Fullは選定manifest、同一モデルの評価7提案手法release、両手法のrun 1、状態系列、ラベル元ログを指定する。Strictは選定manifestと `--saved-strict-dir` で一対の手法を指定する。どちらも5 runを確認し、採点をDay 155–220に限定する。正式な保存済み経路は観測された末尾まで採点する。日付境界までの感度比較は `--end-policy calendar-reference` を使い、別の保存先を指定する。
 - 評価7は追加の採点引数を取らない。凍結済みの28条件×5 runを直接読み、Solの既存選定先は変更しない。Opusの最適条件は参考値で、下流で使うSolの選定記録と区別する。
 - 評価9は当該releaseの `source/.venv/bin/python` を使い、`--model-id` を指定する。3/7/14/28日ごとに18条件×5 runを照合し、保存済みLLM結果の集計と診断を新しい保存先に書く。共用frequencyの比較には `--method both --frequency-root <共用baselineディレクトリ>` を渡す。

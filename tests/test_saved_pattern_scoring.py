@@ -1,5 +1,6 @@
 """Check the score-only dashboard command and missing saved artifacts."""
 import argparse
+from copy import deepcopy
 from datetime import datetime
 import json
 from pathlib import Path
@@ -10,10 +11,29 @@ from unittest.mock import patch
 from app import aruba_scoring
 from scripts import evaluate_adl_correspondence as eval5
 from src.behavior_pattern_mining.generation_release import sha256
+from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_evaluation5_reuse
 from scripts.run_saved_pattern_scoring import input_inventory
 
 
 class SavedPatternScoringTests(unittest.TestCase):
+    def test_eval5_reuse_rejects_changed_frozen_postprocessing_code(self):
+        model = "us.anthropic.claude-opus-5-5"
+        source = {"sha256": "source", "payload": {
+            "protocol": {"protocol_id": "evaluation8_opus55_v1", "models": [model]},
+            "protocol_path": "configs/evaluation8_opus55.json",
+            "files": {"extractor.py": "original"}, "environment": {},
+        }}
+        target = deepcopy(source)
+        target["sha256"] = "target"
+        target["payload"]["protocol"]["protocol_id"] = "evaluation5_opus55_v1"
+        target["payload"]["protocol_path"] = "configs/evaluation5_opus55.json"
+        target["payload"]["files"]["extractor.py"] = "different"
+        with patch("src.behavior_pattern_mining.generation_release.check_release", return_value=target), \
+             patch("scripts.run_aruba_154_generation.build_plan") as build:
+            with self.assertRaisesRegex(ValueError, "frozen generation code"):
+                verify_evaluation5_reuse(source, Path("target"), Path("inputs"), Path("patterns"))
+            build.assert_not_called()
+
     def test_eval5_verifies_shared_bundle_by_input_contents_and_extraction_settings(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

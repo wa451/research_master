@@ -6,7 +6,7 @@ import sys
 import streamlit as st
 
 from app.aruba_154_generation import _launch
-from app.downstream_progress import generation_complete, verified_release
+from app.downstream_progress import check_plans, generation_complete, verified_release
 from app.formal_controls import PREPARATION_ERRORS, refresh_at_finish
 from app.run_activity import lock_in_use
 from app.utils import redact_text
@@ -19,7 +19,7 @@ def shared_baseline_manifest(repo, prepared):
     return repo / "results/offline_baselines/evaluation5" / condition / "baseline_manifest.json"
 
 
-def scoring_command(release, settings, inputs, generated, protocol, *, repo=None):
+def scoring_command(release, settings, inputs, generated, protocol, *, repo=None, generation_release=None):
     """Bind scoring to the same input and release as generation."""
     evaluation = settings["evaluation"]
     repo = repo or Path(__file__).resolve().parents[1]
@@ -50,24 +50,57 @@ def scoring_command(release, settings, inputs, generated, protocol, *, repo=None
                     "--n-states", str(k), "--hamming-threshold", str(h), "--frequency-band-mode", "both",
                     "--min-overlap-ratio-for-true-label", str(protocol["aruba"]["min_overlap_ratio_for_true_label"]),
                     "--max-skip-duration-minutes", "1.0"]
-    return offline_command(sys.executable, repo, evaluation.removeprefix("評価"), release, destination, command), destination
+    if generation_release is not None:
+        command += ["--equivalent-evaluation5-release", str(release)]
+    return offline_command(sys.executable, repo, evaluation.removeprefix("評価"),
+                           generation_release or release, destination, command), destination
+
+
+def find_evaluation8_generation(repo, frozen, condition):
+    """Find a completed candidate. The CLI checks full equivalence before scoring."""
+    for manifest in sorted((repo / "artifacts/evaluation8_opus55").glob("*/freeze_manifest.json")):
+        release = manifest.parent
+        domain = release / "evaluation8_opus55_v1"
+        generated = domain / "results" / condition
+        if not (generated / "generation_status.json").is_file():
+            continue
+        try:
+            candidate = verified_release(release)
+            if candidate["payload"]["files"] != frozen["payload"]["files"]:
+                continue
+            plans = check_plans(release, [("評価8の生成済み提案手法", generated, True)], frozen=candidate)
+            if generation_complete(plans):
+                return release, domain / "inputs" / condition, generated
+        except PREPARATION_ERRORS:
+            continue
+    return None
 
 
 def render_scoring(repo, release, settings, inputs, generated, plans, generation_lock):
     st.markdown("#### 評価・採点")
+    evaluation = settings["evaluation"]
     generated_ready = bool(plans and generation_complete(plans))
-    if not generated_ready:
-        st.caption("生成完了記録または必要なパターンが揃っていません。")
-        if not (inputs / "input_preparation_154.json").is_file():
-            st.info("154日版の入力準備記録がありません。")
-            return
+    if not (inputs / "input_preparation_154.json").is_file():
+        st.info("154日版の入力準備記録がありません。")
+        return
+    generation_release = None
     try:
-        protocol = verified_release(release)["payload"]["protocol"]
-        command, destination = scoring_command(release, settings, inputs, generated, protocol, repo=repo)
+        frozen = verified_release(release)
+        protocol = frozen["payload"]["protocol"]
+        if not generated_ready and evaluation == "評価5" and protocol["protocol_id"] == "evaluation5_opus55_v1":
+            source = find_evaluation8_generation(repo, frozen, inputs.name)
+            if source is not None:
+                generation_release, inputs, generated = source
+                generated_ready = True
+                st.caption(f"評価8の保存済み5 runを参照。採点時に評価5の契約と照合します。{generation_release.name[:12]}")
+        command, destination = scoring_command(
+            release, settings, inputs, generated, protocol, repo=repo, generation_release=generation_release,
+        )
     except PREPARATION_ERRORS as exc:
         st.warning(redact_text(str(exc)))
         return
-    evaluation = settings["evaluation"]
+    if not generated_ready:
+        st.caption("生成完了記録または必要なパターンが揃っていません。")
     st.session_state[f"results_{evaluation}"] = [destination]
     lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{evaluation}_154_scoring.lock"
     log = lock.with_suffix(".log")

@@ -290,6 +290,8 @@ def parse_args(argv=None) -> argparse.Namespace:
                         help="Require saved baseline inputs and never generate a missing baseline.")
     parser.add_argument("--baseline-manifest", type=Path,
                         help="Use the verified shared baseline bundle in this manifest's directory.")
+    parser.add_argument("--equivalent-evaluation5-release", type=Path,
+                        help="Validate Opus Evaluation 8 patterns against this frozen Evaluation 5 plan.")
     parser.add_argument(
         "--no-auto-generate-baselines",
         action="store_true",
@@ -883,6 +885,8 @@ def main() -> None:
     release = active_release()
     if args.baseline_manifest is not None and not release:
         raise ValueError("Shared Evaluation 5 baselines require a formal release")
+    if args.equivalent_evaluation5_release is not None and (not release or args.baseline_manifest is None):
+        raise ValueError("Reuse requires formal saved scoring with a shared baseline manifest")
     if release:
         from types import SimpleNamespace
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_154_generation
@@ -903,6 +907,17 @@ def main() -> None:
         if definition.resolve() not in allowed_definitions:
             raise ValueError("formal Evaluation 5 state definition differs from generated inputs")
         namespace = release["payload"]["protocol"]["protocol_id"]
+        if args.equivalent_evaluation5_release is not None:
+            from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_evaluation5_reuse
+
+            provenance["equivalent_evaluation5_release"] = verify_evaluation5_reuse(
+                release, args.equivalent_evaluation5_release,
+                Path(provenance["input_preparation"]).parent,
+                Path(provenance["generation_contract"]).parent,
+            )
+            namespace = "evaluation5_opus55_v1"
+        elif namespace == "evaluation8_opus55_v1":
+            raise ValueError("Evaluation 8 artifacts require a verified equivalent Evaluation 5 release")
         if args.no_auto_generate_baselines and not args.saved_baselines_only:
             raise ValueError("formal Evaluation 5 requires newly generated baselines")
         if namespace not in args.output_dir.resolve().parts or args.skip_missing_runs:
@@ -1231,7 +1246,9 @@ def main() -> None:
             raise ValueError("formal Evaluation 5 baseline generation failed; summary not written")
         if any(not getattr(args, name).is_file() for name in ("patterns_frequency", "patterns_rule_light", "patterns_rule_medium", "patterns_rule_strong")):
             raise ValueError("formal Evaluation 5 baseline output is missing")
-        if verify_154_generation(formal_args, release) != provenance:
+        if verify_154_generation(formal_args, release) != {
+            key: value for key, value in provenance.items() if key != "equivalent_evaluation5_release"
+        }:
             raise ValueError("Evaluation 5 inputs changed during scoring")
         summary["formal_upstream"] = provenance
     write_pattern_groundedness_outputs(
