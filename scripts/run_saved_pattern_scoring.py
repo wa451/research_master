@@ -91,11 +91,13 @@ def main():
     os.environ.update(BPM_GENERATION_RELEASE=str(release / "freeze_manifest.json"),
                       BPM_SELECTION_RELEASE=str(ROOT / RELEASE_PATH / "freeze_manifest.json"),
                       LLM_PROVIDER="bedrock", BEDROCK_MODEL_ID=protocol["models"][0],
-                      AWS_REGION="us-east-2", BEDROCK_MAX_TOKENS="8192")
+                      AWS_REGION="us-east-2", BEDROCK_MAX_TOKENS="8192", BPM_ALLOW_EXTERNAL_API="0")
     if args.evaluation == "9":
         model_parser = argparse.ArgumentParser(add_help=False)
         model_parser.add_argument("--model-id", choices=protocol["models"], required=True)
-        model = model_parser.parse_args(args.arguments).model_id
+        model_parser.add_argument("--method", choices=("llm", "both"), default="llm")
+        hestia_request = model_parser.parse_args(args.arguments)
+        model = hestia_request.model_id
         os.environ["BEDROCK_MODEL_ID"] = model
     else:
         model = protocol["models"][0]
@@ -197,7 +199,8 @@ def main():
                 model != protocol["aruba"]["selection_model"])
     receipt = {"evaluation": args.evaluation, "release": record["sha256"], "model": model,
                "interpretation_status": "reference" if reference else "verified_scoring",
-               "scope": "llm_only" if args.evaluation == "9" else args.evaluation,
+               "scope": ("llm_only" if hestia_request.method == "llm" else "llm_and_frequency")
+               if args.evaluation == "9" else args.evaluation,
                "arguments": sys.argv[1:], "protected_input_files": len(before),
                "protected_inventory_sha256": digest_inventory(before), "changed_input_files": 0,
                "scorer_sha256": generation_release.sha256(path) if source == ROOT

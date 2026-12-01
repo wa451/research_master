@@ -45,6 +45,8 @@ class HestiaSavedScoringTests(unittest.TestCase):
                  patch.object(evaluation, "verify_prepared"), \
                  patch.object(evaluation, "evaluate_payload", return_value=metrics):
                 bridge.validate_grid(inputs, generated, release, model)
+                with self.assertRaisesRegex(FileNotFoundError, "frequency baseline"):
+                    bridge.validate_grid(inputs, generated, release, model, include_frequency=True)
                 rows = bridge.score_duration(inputs, out, "llm", generated,
                                              diagnostics_root=out / "diagnostics", train_days=[14])
                 self.assertEqual([(row["model"], row["status"]) for row in rows], [(model, "complete")])
@@ -53,6 +55,18 @@ class HestiaSavedScoringTests(unittest.TestCase):
                 self.assertFalse((artifact / "evaluation").exists())
                 with self.assertRaisesRegex(ValueError, "model mismatch"):
                     bridge.validate_grid(inputs, generated, release, "another-model")
+                frequency = run / "predictions/frequency.json"
+                write_json(run / "prepared.json", {})
+                write_json(frequency, [])
+                write_json(frequency.with_name("frequency_completion.json"), {
+                    "formal_release_sha256": "fixture",
+                    "prepared_sha256": file_hash(run / "prepared.json"),
+                    "output_sha256": file_hash(frequency),
+                })
+                bridge.validate_grid(inputs, generated, release, model, include_frequency=True)
+                write_json(frequency, ["changed"])
+                with self.assertRaisesRegex(ValueError, "frequency baseline provenance mismatch"):
+                    bridge.validate_grid(inputs, generated, release, model, include_frequency=True)
                 marker.unlink()
                 with self.assertRaisesRegex(ValueError, "0/1 complete"):
                     bridge.validate_grid(inputs, generated, release, model)

@@ -185,12 +185,16 @@ def render_scoring(repo: Path, release: Path, settings: dict):
     if model not in MODELS:
         st.info("SolまたはOpusを選択してください。")
         return
-    _, results = paths(release)
+    inputs, results = paths(release)
     namespace = result_name_for_model(model)
     generated = results / namespace
     markers = list(generated.glob("windows/*/runs/*/*/predictions/llm/complete_*.json"))
     ready = len(markers) == 360
-    destination = repo / "results" / namespace / "evaluation9_offline" / release.name
+    saved_frequency = len(list(inputs.glob("windows/*/runs/*/*/predictions/frequency_completion.json")))
+    include_frequency = st.checkbox("保存済みfrequencyも採点", disabled=saved_frequency != 72)
+    method = "both" if include_frequency and saved_frequency == 72 else "llm"
+    st.caption(f"保存済みfrequencyの完了記録 {saved_frequency}/72")
+    destination = repo / "results" / namespace / "evaluation9_offline" / release.name / method
     lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{namespace}_eval9_scoring.lock"
     log = lock.with_suffix(".log")
     active = lock_in_use(lock)
@@ -199,7 +203,7 @@ def render_scoring(repo: Path, release: Path, settings: dict):
     if active:
         st.info("採点中です。")
     elif (destination / "offline_scoring_receipt.json").is_file():
-        st.success("LLMの採点結果を保存済みです。")
+        st.success("選択した手法の採点結果を保存済みです。")
         st.session_state["results_評価9"] = [destination]
     elif destination.exists():
         st.warning("途中の出力があります。採点ログを確認してください。")
@@ -211,7 +215,7 @@ def render_scoring(repo: Path, release: Path, settings: dict):
         try:
             lock.parent.mkdir(parents=True, exist_ok=True)
             python = str(release / "source/.venv/bin/python")
-            argv = offline_command(python, repo, "9", release, destination, ["--model-id", model])
+            argv = offline_command(python, repo, "9", release, destination, ["--model-id", model, "--method", method])
             with exclusive_lock(lock) as fd:
                 launch_tracked(repo, argv, cwd=repo, env=environment(release, model=model),
                                log=log, lock=lock, descriptors=(fd,), evaluations=("評価9",),

@@ -2,14 +2,14 @@
 import argparse
 from pathlib import Path
 
-from smart_home_sim.experiments.artifacts import read_json, select_runs, verify_files
+from smart_home_sim.experiments.artifacts import file_hash, read_json, select_runs, verify_files
 from smart_home_sim.experiments.duration import score_duration
 from smart_home_sim.experiments.research import _verify_formal_run, llm_output, verify_prepared
 from src.behavior_pattern_mining.generation_release import active_release
 from src.behavior_pattern_mining.llm.result_paths import result_name_for_model
 
 
-def validate_grid(inputs, generated, release, model):
+def validate_grid(inputs, generated, release, model, *, include_frequency=False):
     protocol = release["payload"]["protocol"]
     policy = protocol["hestia"]
     prep = read_json(inputs / "preparation_status.json")
@@ -32,6 +32,17 @@ def validate_grid(inputs, generated, release, model):
                          f"{len(observed - expected)} unexpected")
     for day, run in runs:
         verify_prepared(run)
+        if include_frequency:
+            frequency = run / "predictions/frequency.json"
+            completion = frequency.with_name("frequency_completion.json")
+            if not frequency.is_file() or not completion.is_file():
+                raise FileNotFoundError(f"Saved Hestia frequency baseline is missing: {frequency}")
+            if read_json(completion) != {
+                "formal_release_sha256": release["sha256"],
+                "prepared_sha256": file_hash(run / "prepared.json"),
+                "output_sha256": file_hash(frequency),
+            }:
+                raise ValueError(f"Saved Hestia frequency baseline provenance mismatch: {frequency}")
         plan = read_json(run / "run.json")["plan"]
         if (plan["train_days"], plan["n_states"], plan["hamming_threshold"], plan["llm_runs"]) != (
             day, policy["n_states"], policy["hamming_threshold"], len(protocol["run_ids"]),
@@ -55,6 +66,7 @@ def validate_grid(inputs, generated, release, model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-id", required=True)
+    parser.add_argument("--method", choices=("llm", "both"), default="llm")
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
     release = active_release()
@@ -65,8 +77,8 @@ def main():
     root = Path(os.environ["BPM_GENERATION_RELEASE"]).parent / protocol["protocol_id"]
     inputs = root / "inputs"
     generated = root / "results" / result_name_for_model(args.model_id)
-    validate_grid(inputs, generated, release, args.model_id)
-    score_duration(inputs, args.output_dir, "llm", generated,
+    validate_grid(inputs, generated, release, args.model_id, include_frequency=args.method == "both")
+    score_duration(inputs, args.output_dir, args.method, generated,
                    diagnostics_root=args.output_dir / "diagnostics", train_days=protocol["hestia"]["train_days"])
 
 
