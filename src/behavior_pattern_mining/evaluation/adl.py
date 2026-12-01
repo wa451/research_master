@@ -903,9 +903,10 @@ def find_pattern_occurrences(
         raise ValueError("match_mode must be 'exact' or 'skip-other'")
     state_intervals = split_state_intervals(state_intervals)
     occurrences: list[PatternOccurrence] = []
+    state_ids = tuple(item.state_id for item in state_intervals) if match_mode == "exact" else ()
     for pattern in patterns:
         if match_mode == "exact":
-            occurrences.extend(find_exact_occurrences(pattern, state_intervals, _prepared=True))
+            occurrences.extend(_exact_occurrences(pattern, state_intervals, state_ids))
         else:
             occurrences.extend(
                 find_skip_other_occurrences(
@@ -925,14 +926,28 @@ def find_exact_occurrences(
 ) -> list[PatternOccurrence]:
     if not _prepared:
         state_intervals = split_state_intervals(state_intervals)
+    return _exact_occurrences(pattern, state_intervals, tuple(item.state_id for item in state_intervals))
+
+
+def _exact_occurrences(
+    pattern: PatternRecord, state_intervals: Sequence[StateInterval], state_ids: tuple[str, ...]
+) -> list[PatternOccurrence]:
     length = len(pattern.sequence)
     if not length:
         return []
     occurrences: list[PatternOccurrence] = []
-    for start_index in range(0, len(state_intervals) - length + 1):
-        window = state_intervals[start_index : start_index + length]
-        if tuple(item.state_id for item in window) != pattern.sequence:
+    next_start = 0
+    last_start = len(state_ids) - length
+    while next_start <= last_start:
+        try:
+            start_index = state_ids.index(pattern.sequence[0], next_start, last_start + 1)
+        except ValueError:
+            break
+        next_start = start_index + 1
+        end_index = start_index + length
+        if state_ids[start_index:end_index] != pattern.sequence:
             continue
+        window = state_intervals[start_index:end_index]
         if any(left.end_time != right.start_time for left, right in zip(window, window[1:])):
             continue
         if not within_daily_band(window[0].start_time, window[-1].end_time):

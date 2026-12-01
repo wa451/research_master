@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from src.behavior_pattern_mining.evaluation.adl import (
@@ -82,6 +82,24 @@ class ADLEvaluationTests(unittest.TestCase):
         self.assertEqual(
             [item.start_time for item in occurrences],
             [ts("2020-01-01 00:00:00"), ts("2020-01-01 00:02:00")],
+        )
+
+    def test_exact_batch_preserves_pattern_and_match_order_across_gaps(self) -> None:
+        start = ts("2020-01-01 06:00:00")
+        states = [
+            StateInterval(start + timedelta(minutes=minute), start + timedelta(minutes=minute + 1), state)
+            for minute, state in ((0, "A"), (1, "B"), (2, "A"), (4, "B"), (5, "A"), (6, "B"))
+        ]
+        patterns = [
+            PatternRecord("ab", "first", ("A", "B")),
+            PatternRecord("none", "missing", ("C", "C")),
+            PatternRecord("duplicate", "second", ("A", "B")),
+            PatternRecord("ba", "third", ("B", "A")),
+        ]
+        matches = find_pattern_occurrences(patterns, states, match_mode="exact")
+        self.assertEqual(
+            [(match.pattern_id, match.start_time.minute) for match in matches],
+            [("ab", 0), ("ab", 5), ("duplicate", 0), ("duplicate", 5), ("ba", 1), ("ba", 4)],
         )
 
     def test_exact_match_rejects_intervening_state_and_does_not_skip(self) -> None:
