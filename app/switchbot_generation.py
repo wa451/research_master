@@ -6,6 +6,8 @@ import sys
 
 import streamlit as st
 
+from scripts.run_saved_pattern_scoring import command as offline_command
+
 from app.aruba_154_generation import _launch, _run_offline, _running, prepare_plan, render_downstream_generation
 from app.formal_controls import prepare_action, refresh_at_finish
 from app.downstream_progress import generation_complete, render_plan_status
@@ -107,31 +109,36 @@ def render(repo: Path, settings: dict):
                                  settings, plans, running, results, "switchbot",
                                  (("評価10",), "パターン生成・SwitchBot"))
     completed = bool(plans and generation_complete(plans))
-    scoring_dir = (repo / settings["results_dir"]).resolve()
+    scoring_dir = (repo / settings["results_dir"]).resolve() / release.name / "offline_scoring"
+    st.session_state["results_評価10"] = [scoring_dir]
     destination_id = hash_bytes(str(scoring_dir).encode()).hexdigest()
     eval_lock = repo / "output/dashboard_activity/locks" / f"switchbot-scoring-{destination_id}.lock"
     evaluating = _running(eval_lock)
-    has_score = (scoring_dir / "evaluation10_summary.json").is_file()
+    has_score = (scoring_dir / "offline_scoring_receipt.json").is_file()
     st.markdown("#### 評価・採点")
+    st.code(str(scoring_dir), language="text")
     if evaluating:
         refresh_at_finish(eval_lock)
         st.caption("採点中です。「実行管理」で状況を確認できます。")
     elif has_score:
         st.caption("選択した保存先に評価結果があります。結果と入力条件を確認してください。")
+    elif scoring_dir.exists():
+        st.warning("途中の出力があります。採点ログを確認してください。")
     elif not completed:
         st.caption("パターン生成が正常完了すると、評価・採点に進めます。")
-    if st.button("評価・採点のみを実行", disabled=not completed or running or evaluating or has_score or settings["dry_run"], key="switchbot_evaluate_formal"):
-        evaluate_command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts/evaluate_10_formal_generation.py"),
-                            "--inputs", str(inputs), "--verification", str(verification), "--generated", str(results),
-                            "--results", str((repo / settings["results_dir"]).resolve()), "--method", settings["method"]]
+    if st.button("評価・採点のみを実行", disabled=not completed or running or evaluating or scoring_dir.exists() or settings["dry_run"], key="switchbot_evaluate_formal"):
+        evaluate_command = offline_command(sys.executable, repo, "10", release, scoring_dir, [
+            "--inputs", str(inputs), "--verification", str(verification), "--generated", str(results),
+            "--method", settings["method"],
+        ])
         try:
-            _launch(evaluate_command, repo, release, eval_lock, release / "switchbot_evaluation.log",
-                    activity=(("評価10",), "採点"))
+            _launch(evaluate_command, repo, release, eval_lock, eval_lock.with_suffix(".log"),
+                    activity=(("評価10",), "採点"), target=scoring_dir)
             st.rerun()
         except (OSError, RuntimeError) as exc:
             st.error(redact_text(str(exc)))
-    for name in ("switchbot_verification.log", "switchbot_evaluation.log"):
-        log = release / name
+    for log in (release / "switchbot_verification.log", eval_lock.with_suffix(".log")):
+        name = log.name
         if log.is_file():
             with st.expander(name):
                 st.code(_tail_log(log), language="text")

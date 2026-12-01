@@ -75,7 +75,7 @@ def validate_rows(rows, release):
         raise ValueError("incomplete Evaluation 7 condition/run grid")
     for (k, h), directory in directories.items():
         require_formal_completion(release, {"proposed": (directory, "proposed")},
-                                  protocol["run_ids"], expected_model=aruba["selection_model"])
+                                  protocol["run_ids"], expected_model=protocol.get("models", [aruba["selection_model"]])[0])
         contract = json.loads((directory / "generation_contract.json").read_text(encoding="utf-8"))
         context = contract["payload"].get("context", {})
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation

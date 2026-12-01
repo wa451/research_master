@@ -93,6 +93,8 @@ def score_runs(
     runs: list[Path],
     method: str,
     artifact_runs: dict[Path, Path] | None = None,
+    *,
+    diagnostics_root: Path | None = None,
 ) -> list[dict[str, Any]]:
     rows = []
     for run in runs:
@@ -102,6 +104,8 @@ def score_runs(
             read_json(model_metadata_path) if model_metadata_path.is_file() else {}
         )
         settings = read_json(run / "run.json")
+        diagnostic = (None if diagnostics_root is None else
+                      diagnostics_root / run.parent.name / run.name)
         count = settings["plan"]["llm_runs"] if method == "llm" else 1
         for index in range(1, count + 1):
             row: dict[str, Any] = {
@@ -136,7 +140,7 @@ def score_runs(
                         verify_files(artifact_run, read_json(marker)["files"])
                     metrics = evaluate_payload(run, read_json(path), semantic=method == "llm")
                     write_json(
-                        run / "evaluation/gold_catalog.json",
+                        (diagnostic or run / "evaluation") / "gold_catalog.json",
                         {
                             "gold_catalog": metrics["gold_catalog"],
                             "projected_target_episodes": metrics["projected_target_episodes"],
@@ -148,7 +152,7 @@ def score_runs(
                 except (ValueError, OSError, KeyError, TypeError) as exc:
                     row.update(status="invalid", reason=str(exc), metrics=unscored_metrics())
             evaluation_root = artifact_run if method == "llm" else run
-            write_json(evaluation_root / "evaluation" / f"{method}_{index}.json", row)
+            write_json((diagnostic or evaluation_root / "evaluation") / f"{method}_{index}.json", row)
             rows.append(row)
     return rows
 

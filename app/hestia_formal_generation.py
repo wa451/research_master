@@ -176,6 +176,54 @@ def render_progress(release, models, days):
         st.warning("配送状態が未確定の要求があります。記録を確認するまで再送できません。")
 
 
+@st.fragment(run_every=4)
+def render_scoring(repo: Path, release: Path, settings: dict):
+    from scripts.run_saved_pattern_scoring import command as offline_command
+
+    st.markdown("#### 評価・採点のみ")
+    model = settings["model_id"]
+    if model not in MODELS:
+        st.info("SolまたはOpusを選択してください。")
+        return
+    _, results = paths(release)
+    namespace = result_name_for_model(model)
+    generated = results / namespace
+    markers = list(generated.glob("windows/*/runs/*/*/predictions/llm/complete_*.json"))
+    ready = len(markers) == 360
+    destination = repo / "results" / namespace / "evaluation9_offline" / release.name
+    lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{namespace}_eval9_scoring.lock"
+    log = lock.with_suffix(".log")
+    active = lock_in_use(lock)
+    st.caption(f"{model} · 3/7/14/28日 · LLMの保存済みrun {len(markers)}/360")
+    st.code(str(destination), language="text")
+    if active:
+        st.info("採点中です。")
+    elif (destination / "offline_scoring_receipt.json").is_file():
+        st.success("LLMの採点結果を保存済みです。")
+        st.session_state["results_評価9"] = [destination]
+    elif destination.exists():
+        st.warning("途中の出力があります。採点ログを確認してください。")
+    elif not ready:
+        st.info("パターン未生成、または未完了のrunがあります。")
+    if st.button("評価・採点のみを実行", key="hestia_score",
+                 disabled=not ready or active or destination.exists() or settings["dry_run"]
+                 or lock_in_use(results / ".generation.lock")):
+        try:
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            python = str(release / "source/.venv/bin/python")
+            argv = offline_command(python, repo, "9", release, destination, ["--model-id", model])
+            with exclusive_lock(lock) as fd:
+                launch_tracked(repo, argv, cwd=repo, env=environment(release, model=model),
+                               log=log, lock=lock, descriptors=(fd,), evaluations=("評価9",),
+                               title="採点", target=destination)
+            st.rerun(scope="fragment")
+        except (OSError, ValueError, RuntimeError) as exc:
+            st.error(redact_text(str(exc)))
+    if log.is_file():
+        with st.expander("採点ログ"):
+            st.code(redact_text(log.read_text(encoding="utf-8")[-12000:]), language="text")
+
+
 def render(repo: Path, settings: dict):
     st.subheader("Hestia 正式パターン生成")
     st.caption("評価7で選定した K=15・h=0 の前処理・生成契約を使用します。採点やK・h選定は行いません。")
@@ -184,6 +232,7 @@ def render(repo: Path, settings: dict):
         st.warning("利用可能なHestia並列生成releaseがありません。凍結と契約の準備が必要です。")
         return
     release = st.selectbox("正式release", candidates, format_func=lambda p: p.name, key="hestia_release")
+    render_scoring(repo, release, settings)
     _, results = paths(release)
     try:
         status = read_json(results / "generation_batch_status.json")

@@ -4,9 +4,13 @@ import sys
 
 import streamlit as st
 
-from app.aruba_154_generation import _running, prepare_plan, render_downstream_generation
-from app.downstream_progress import render_plan_status
-from app.formal_controls import prepare_action, release_picker
+from app.aruba_154_generation import _launch, _running, prepare_plan, render_downstream_generation
+from app.downstream_progress import generation_complete, render_plan_status
+from app.evaluation7_selection import RELEASE_PATH
+from app.formal_controls import PREPARATION_ERRORS, prepare_action, refresh_at_finish, release_picker
+from app.utils import redact_text
+from scripts.run_saved_pattern_scoring import command as offline_command
+from src.behavior_pattern_mining.evaluation.evaluation7_formal import MODEL, MODEL_PROTOCOLS, condition_name
 from scripts.prepare_downstream_release import prepare, protocol_paths
 from src.behavior_pattern_mining.generation_release import read_json, sha256
 
@@ -50,3 +54,48 @@ def render(repo: Path, settings: dict):
     render_downstream_generation(command, repo, release, lock, release / "generation_14_direct.log",
                                  settings, plans, running, results, "direct14",
                                  (("評価6",), "パターン生成・14日・Full LLM単独"))
+
+    st.markdown("#### Fullの評価・採点")
+    protocol_id, _, workspace7 = MODEL_PROTOCOLS[model_id]
+    condition7 = condition_name(k, h)
+    filename = f"llm_sequences_modes_{k}_{h}_14days_1.json"
+    if model_id == MODEL:
+        candidates = [repo / RELEASE_PATH]
+    else:
+        candidates = sorted(path.parent for path in (repo / workspace7).glob("*/batch_status.json"))
+    candidates = [origin for origin in candidates if
+                  (origin / protocol_id / "results" / condition7 / filename).is_file()]
+    if not candidates:
+        st.info("同一モデル・選定K/hの保存済みFull提案手法がありません。")
+        return
+    origin = st.selectbox("Full提案手法の評価7 release", candidates, format_func=lambda path: path.name)
+    base = origin / protocol_id
+    proposed = base / "results" / condition7
+    destination = (Path(settings["model_results_root"]) / namespace / release.name
+                   / f"evaluation6_full_14days_{origin.name}")
+    score_lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{origin.name}_full.lock"
+    active = _running(score_lock)
+    st.code(str(destination), language="text")
+    if active:
+        refresh_at_finish(score_lock)
+        st.info("採点中です。")
+    elif (destination / "offline_scoring_receipt.json").is_file():
+        st.success("Fullの採点結果を参考値として保存済みです。")
+        st.session_state["results_評価6"] = [destination]
+    elif destination.exists():
+        st.warning("採点ログで途中の出力を確認してください。")
+    if st.button("評価・採点のみを実行", key="full14_score",
+                 disabled=settings["dry_run"] or active or running or destination.exists()
+                 or not generation_complete(plans)):
+        score_command = offline_command(sys.executable, repo, "6-full", release, destination, [
+            "--best-condition-manifest", str(manifest), "--saved-proposed-release", str(origin),
+            "--patterns-proposed", str(proposed / filename), "--patterns-direct", str(results / "1.json"),
+            "--state-series", str(base / "inputs" / condition7 / "state_series.csv"),
+            "--labeled-casas", str(repo / "new_labeled_data/aruba.txt"), "--runs", "5",
+        ])
+        try:
+            _launch(score_command, repo, release, score_lock, score_lock.with_suffix(".log"),
+                    activity=(("評価6",), "Full採点"), target=destination)
+            st.rerun()
+        except PREPARATION_ERRORS as exc:
+            st.error(redact_text(str(exc)))

@@ -286,6 +286,8 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Include train-supported patterns with no test occurrence in summary denominators",
     )
+    parser.add_argument("--saved-baselines-only", action="store_true",
+                        help="Require saved baseline inputs and never generate a missing baseline.")
     parser.add_argument(
         "--no-auto-generate-baselines",
         action="store_true",
@@ -484,6 +486,9 @@ def load_or_build_fp_growth_baselines(
         ]
         return patterns_by_method, notes
 
+    if getattr(args, "saved_baselines_only", False):
+        raise FileNotFoundError("Missing compatible saved FP-Growth caches: " +
+                                ", ".join(str(path) for path in cache_paths.values() if not path.is_file()))
     patterns_by_method, notes = build_fp_growth_baseline_patterns(
         state_intervals=train_state_intervals,
         min_support=args.fp_min_support,
@@ -512,6 +517,8 @@ def load_or_build_transition_baseline(
             f"{TRANSITION_METHOD}: loaded cached baseline patterns: {cache_path}"
         ]
 
+    if getattr(args, "saved_baselines_only", False):
+        raise FileNotFoundError(f"Missing compatible transition probability cache: {cache_path}")
     patterns, notes = build_transition_probability_baseline_patterns(
         state_intervals=train_state_intervals,
         top_k=args.transition_top_k,
@@ -674,6 +681,8 @@ def evaluate_one_run(
                 patterns_by_method[method] = patterns
                 print(f"run={run} {method}: patterns={len(patterns)}")
         except Exception as exc:
+            if getattr(args, "saved_baselines_only", False):
+                raise
             for method in FP_GROWTH_METHODS:
                 skipped_methods.append({"run": run, "method": method, "reason": f"FP-Growth baseline generation failed: {exc}"})
                 print(f"[WARN] run={run} skipped {method}: {skipped_methods[-1]['reason']}", file=sys.stderr)
@@ -699,6 +708,8 @@ def evaluate_one_run(
                 skipped_methods.append({"run": run, "method": TRANSITION_METHOD, "reason": reason})
                 print(f"[WARN] run={run} skipped {TRANSITION_METHOD}: {reason}", file=sys.stderr)
         except Exception as exc:
+            if getattr(args, "saved_baselines_only", False):
+                raise
             skipped_methods.append(
                 {"run": run, "method": TRANSITION_METHOD, "reason": f"transition_probability baseline generation failed: {exc}"}
             )
@@ -785,6 +796,13 @@ def evaluate_one_run(
 
 def main() -> None:
     args = parse_args()
+    if args.saved_baselines_only:
+        args.no_auto_generate_baselines = True
+        args.use_baseline_cache = True
+        missing = [path for method, path in method_paths_from_args(args).items()
+                   if method != "proposed" and not path.is_file()]
+        if missing:
+            raise FileNotFoundError("Missing saved baseline patterns: " + ", ".join(map(str, missing)))
     from src.behavior_pattern_mining.generation_release import active_release
     release = active_release()
     if release:
@@ -807,15 +825,18 @@ def main() -> None:
         if definition.resolve() not in allowed_definitions:
             raise ValueError("formal Evaluation 5 state definition differs from generated inputs")
         namespace = release["payload"]["protocol"]["protocol_id"]
-        if args.no_auto_generate_baselines:
+        if args.no_auto_generate_baselines and not args.saved_baselines_only:
             raise ValueError("formal Evaluation 5 requires newly generated baselines")
         if namespace not in args.output_dir.resolve().parts or args.skip_missing_runs:
             raise ValueError("formal Evaluation 5 requires fresh namespace and complete runs")
         for name in ("patterns_frequency", "patterns_rule_light", "patterns_rule_medium", "patterns_rule_strong"):
             path = getattr(args, name).resolve()
-            if namespace not in path.parts or path.exists():
+            if args.saved_baselines_only and (namespace not in path.parts or release["sha256"] not in path.parts):
+                raise ValueError("Saved baseline paths must use the matching formal release namespace")
+            if not args.saved_baselines_only and (namespace not in path.parts or path.exists()):
                 raise ValueError("formal Evaluation 5 baseline outputs must be new and release-scoped")
-        args.use_baseline_cache = False
+        if not args.saved_baselines_only:
+            args.use_baseline_cache = False
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         raise FileExistsError(f"Choose a new Evaluation 5 output directory: {args.output_dir}")
     if args.runs < 1:
@@ -898,6 +919,10 @@ def main() -> None:
             train_period=train_period,
             state_low_information_map=state_low_information_map,
         )
+        if args.saved_baselines_only:
+            invalid = [row for row in run_result["skipped_methods"] if row["method"] != "proposed"]
+            if invalid:
+                raise ValueError(f"Saved baseline patterns could not be scored: {invalid}")
         run_results.append(run_result)
         output_detail_rows = run_result["detail_rows"]
         if args.runs == 1 and not args.skip_missing_runs:

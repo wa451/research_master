@@ -47,6 +47,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--wake-window-minutes", type=float, default=30.0)
     parser.add_argument("--label-mode", choices=("nine", "legacy10"), default="nine")
     parser.add_argument("--output-dir", type=Path, default=None, help="Separate score-only destination; never changes saved pattern artifacts.")
+    parser.add_argument("--saved-strict-dir", type=Path, help="Read both methods from a frozen downstream Strict generation directory.")
     parser.add_argument("--n-states", type=int, default=None, help="Validation-only override; must match the manifest.")
     parser.add_argument("--hamming-threshold", type=int, default=None, help="Validation-only override; must match the manifest.")
     return parser.parse_args()
@@ -70,6 +71,35 @@ def load_ground_truth(args: argparse.Namespace):
     )
 
 
+def verify_saved_strict_runs(paths, release):
+    from scripts.run_evaluation6_strict_ablation import _verify_formal_band
+    from src.behavior_pattern_mining.evaluation.evaluation7_formal import runtime_config
+    from src.behavior_pattern_mining.evaluation.strict_ablation import postprocess_strict_records
+    from src.behavior_pattern_mining.generation_release import read_json
+
+    protocol = release["payload"]["protocol"]
+    config = runtime_config(protocol)
+    for directory in (paths.proposed_dir, paths.llm_only_dir):
+        contract = read_json(directory / "generation_contract.json")
+        prompts = contract["payload"]["requests"]
+        if set(prompts) != set(protocol["time_bands"]):
+            raise ValueError("Strict prompt grid differs from the frozen time bands")
+        runs = protocol["run_ids"]
+        if {path.name for path in directory.glob("run_*.json") if path.stem[4:].isdigit()} != {
+            f"run_{run}.json" for run in runs
+        }:
+            raise ValueError("Strict merged run grid is missing or duplicated")
+        for run in runs:
+            metadata = read_json(directory / f"run_{run}_metadata.json")
+            normalized = []
+            for entry in metadata["time_bands"]:
+                band = entry["time_band"]
+                _verify_formal_band(directory, run, band, prompts[band], config, release, contract, entry)
+                normalized.extend(read_json(entry["normalized_output_path"]))
+            if read_json(directory / f"run_{run}.json") != postprocess_strict_records(normalized):
+                raise ValueError(f"Strict merged run {run} differs from durable responses")
+
+
 def main() -> None:
     args = parse_args()
     from src.behavior_pattern_mining.evaluation.adl_set_policy import validate_selection_policy
@@ -85,12 +115,26 @@ def main() -> None:
         project_root=ROOT_DIR, results_root=current_model_results_root(), output_root=current_model_output_root(),
         dataset=DATASET_NAME, condition=condition,
     )
-    if not paths.state_series.exists():
-        raise FileNotFoundError(f"state series is missing: {paths.state_series}")
-    requested = list(range(1, args.runs + 1))
     from src.behavior_pattern_mining.generation_release import active_release
     from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args, validate_selection_manifest
     formal_release = active_release()
+    saved_strict = getattr(args, "saved_strict_dir", None)
+    if saved_strict is not None:
+        from dataclasses import replace
+        from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import selected_14_preparation
+
+        if not formal_release or formal_release["payload"]["protocol"].get("release_scope") != "downstream_generation":
+            raise ValueError("Saved Strict scoring requires a frozen downstream release")
+        if args.output_dir is None or args.output_dir.exists() and any(args.output_dir.iterdir()):
+            raise ValueError("Saved Strict scoring requires a fresh output directory")
+        _, prepared = selected_14_preparation(args.best_condition_manifest, formal_release)
+        saved = saved_strict.resolve()
+        paths = replace(paths, root=saved, proposed_dir=saved / "proposed",
+                        llm_only_dir=saved / "llm_only", state_series=Path(prepared["state_series"]))
+        args.labeled_casas = Path(prepared["source"])
+    if not paths.state_series.exists():
+        raise FileNotFoundError(f"state series is missing: {paths.state_series}")
+    requested = list(range(1, args.runs + 1))
     if formal_release:
         validate_evaluation_args(args, formal_release)
         validate_selection_manifest(args.best_condition_manifest, formal_release)
@@ -106,7 +150,9 @@ def main() -> None:
         require_formal_completion(formal_release, {
             "proposed": (paths.proposed_dir, "strict"),
             "direct": (paths.llm_only_dir, "strict"),
-        }, requested)
+        }, requested, expected_model=formal_release["payload"]["protocol"]["models"][0])
+        if saved_strict is not None:
+            verify_saved_strict_runs(paths, formal_release)
     proposed_successful = completed_run_ids(paths.proposed_dir, requested)
     llm_only_successful = completed_run_ids(paths.llm_only_dir, requested)
     common_runs = sorted(set(proposed_successful) & set(llm_only_successful))

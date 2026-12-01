@@ -193,6 +193,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluation 7: proposed-method ADL label sensitivity over K and hamming"
     )
+    parser.add_argument("--saved-grid", action="store_true",
+                        help="Read the verified generation grid directly without canonical links.")
     parser.add_argument(
         "--n-states-list",
         nargs="+",
@@ -337,7 +339,7 @@ def parse_args() -> argparse.Namespace:
         suffix = "" if args.sensor_representation == "room" else f"_{args.sensor_representation}"
         holdout_suffix = "_holdout" if args.split_mode == "holdout" else ""
         args.output_dir = current_model_results_root() / f"{FORMAL_EVALUATION7_RESULTS_DIRNAME}{suffix}{holdout_suffix}"
-    if args.artifact_namespace:
+    if args.artifact_namespace and not args.saved_grid:
         namespace_root=current_model_results_root()/args.artifact_namespace
         if not args.output_dir.resolve().is_relative_to(namespace_root.resolve()):
             raise ValueError('--output-dir must be inside the selected new artifact namespace')
@@ -595,6 +597,8 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
     formal_release = active_release()
     if formal_release:
         validate_evaluation_args(args, formal_release, selection=True)
+    elif getattr(args, "saved_grid", False):
+        raise ValueError("Saved grid scoring requires a verified formal generation release")
     run_ids = args.run_ids or list(range(1, args.runs + 1))
     if not run_ids or any(run < 1 for run in run_ids):
         raise ValueError("requested run IDs must all be >= 1")
@@ -634,7 +638,7 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
     for n_states, hamming_threshold in condition_pairs:
         cond_id = condition_id(n_states, hamming_threshold, args.days)
         state_series_path = resolve_state_series_path(args, n_states, hamming_threshold)
-        if getattr(args,'artifact_namespace',None):
+        if getattr(args,'artifact_namespace',None) and not getattr(args, 'saved_grid', False):
             from src.behavior_pattern_mining.evaluation.evaluation6_manifest import Evaluation6ManifestCondition, formal_artifact_paths, same_path
             bound=Evaluation6ManifestCondition(n_states,hamming_threshold,args.sensor_representation,args.days,'holdout',args.validation_start_day,args.validation_end_day,args.test_start_day,args.test_end_day,args.artifact_namespace)
             canonical=formal_artifact_paths(project_root=ROOT_DIR,results_root=current_model_results_root(),output_root=current_model_output_root(),dataset=args.dataset,condition=bound,llm_only_time_mode='split')
@@ -690,7 +694,7 @@ def evaluate_conditions(args: argparse.Namespace) -> dict[str, Any]:
                 raise ValueError("formal condition run outputs must share a method directory")
             require_formal_completion(formal_release, {
                 "proposed": (next(iter(parents)), "proposed"),
-            }, run_ids, expected_model=formal_release["payload"]["protocol"]["aruba"]["selection_model"])
+            }, run_ids, expected_model=formal_release["payload"]["protocol"]["models"][0])
             from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation
             preparation = verify_14_generation(next(iter(parents)), formal_release, state_series_path, n_states, hamming_threshold)
             from src.behavior_pattern_mining.generation_release import sha256
@@ -990,6 +994,8 @@ def write_outputs(args: argparse.Namespace, result: dict[str, Any]) -> None:
         }
         if formal_release:
             manifest["formal_release_sha256"] = formal_release["sha256"]
+            protocol = formal_release["payload"]["protocol"]
+            manifest["downstream_selection_authorized"] = identity.model_id == protocol["aruba"]["selection_model"]
         (args.output_dir / "evaluation7_best_condition_manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

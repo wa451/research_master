@@ -70,11 +70,14 @@ def prepare(directory):
         return command(directory, release, results, output_root, output), output
 
 
-def command(directory, release, results, output_root, output):
+def command(directory, release, results, output_root, output, *, saved=False):
     namespace = protocol_of(release)["protocol_id"]
     patterns = str(results / "aruba_individual_{n_states}_{hamming_threshold}_{days}days" /
                    "llm_sequences_modes_{n_states}_{hamming_threshold}_{days}days_{run}.json")
-    series = str(output_root / "6_adl_evaluation_aruba_individual_{n_states}_{hamming_threshold}_{days}days" /
+    series_name = "aruba_individual_{n_states}_{hamming_threshold}_{days}days"
+    if not saved:
+        series_name = "6_adl_evaluation_" + series_name
+    series = str(output_root / series_name /
                  "state_series.csv")
     return [sys.executable, "-I", "-B", "-u", str(directory / "source/scripts/evaluate_7_parameter_sensitivity_adl_interpretation.py"),
             "--n-states-list", "10", "15", "20", "25", "30", "35", "40",

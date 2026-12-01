@@ -270,6 +270,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--patterns-proposed", type=Path, default=None, help="Proposed-method LLM pattern JSON containing ADL系列ラベル")
     parser.add_argument("--sensor-representation", choices=SENSOR_REPRESENTATIONS, default=None)
     parser.add_argument("--best-condition-manifest", type=Path, default=None)
+    parser.add_argument("--saved-proposed-release", type=Path,
+                        help="Frozen Evaluation 7 release supplying the selected Full proposed method.")
     parser.add_argument(
         "--patterns-proposed-template",
         type=str,
@@ -475,17 +477,25 @@ def parse_args() -> argparse.Namespace:
         )
         for field in ("patterns_proposed", "patterns_direct", "state_series"):
             supplied = getattr(args, field)
+            if args.saved_proposed_release is not None:
+                if supplied is None:
+                    raise ValueError(f"Saved Full scoring requires --{field.replace('_', '-')}")
+                continue
             if supplied is not None and not same_path(supplied, paths[field]):
                 raise ValueError(f"--{field.replace('_', '-')} conflicts with --best-condition-manifest artifact path")
             setattr(args, field, paths[field])
         if args.direct_metrics is not None and not same_path(args.direct_metrics, paths["direct_metrics"]):
             raise ValueError("--direct-metrics conflicts with --best-condition-manifest artifact path")
-        args.direct_metrics = paths["direct_metrics"]
+        if args.saved_proposed_release is None:
+            args.direct_metrics = paths["direct_metrics"]
         if args.proposed_metrics_template is not None or args.patterns_proposed_template is not None or args.patterns_direct_template is not None:
             raise ValueError("templates cannot be combined with --best-condition-manifest formal holdout evaluation")
-        if args.output_dir is not None and not same_path(args.output_dir, paths["output_dir"]):
+        if args.saved_proposed_release is None and args.output_dir is not None and not same_path(args.output_dir, paths["output_dir"]):
             raise ValueError("--output-dir conflicts with --best-condition-manifest artifact path")
-        args.output_dir = paths["output_dir"]
+        if args.saved_proposed_release is None:
+            args.output_dir = paths["output_dir"]
+        elif args.output_dir is None:
+            raise ValueError("Saved Full scoring requires --output-dir")
         args._formal_manifest = True
     else:
         args.days = args.days if args.days is not None else EVAL6_DAYS
@@ -707,25 +717,61 @@ def main() -> None:
     from src.behavior_pattern_mining.generation_release import active_release
     from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args, validate_selection_manifest
     formal_release = active_release()
+    proposed_release = None
+    if args.saved_proposed_release is not None:
+        from src.behavior_pattern_mining.generation_release import check_release
+        from src.behavior_pattern_mining.evaluation.evaluation7_formal import condition_name, data_root
+
+        if not formal_release or not args._formal_manifest:
+            raise ValueError("Saved Full scoring requires frozen generation and selection releases")
+        origin = args.saved_proposed_release.resolve()
+        proposed_release = check_release(origin / "freeze_manifest.json", origin / "source")
+        policy = proposed_release["payload"]["protocol"]
+        model = formal_release["payload"]["protocol"]["models"][0]
+        if (origin.name != proposed_release["sha256"] or policy.get("release_scope") != "evaluation7_generation"
+                or policy["models"] != [model]):
+            raise ValueError("Full proposed and direct generations must use the same model")
+        name = condition_name(args.n_states, args.hamming_threshold)
+        expected = data_root(origin, proposed_release) / "results" / name / (
+            f"llm_sequences_modes_{args.n_states}_{args.hamming_threshold}_{args.days}days_1.json")
+        if args.patterns_proposed.resolve() != expected.resolve():
+            raise ValueError("Full proposed patterns do not belong to the selected condition and release")
+        if args.patterns_direct.name != "1.json":
+            raise ValueError("Full direct patterns must start at run 1")
     if formal_release:
         validate_evaluation_args(args, formal_release)
         if not args._formal_manifest:
             raise ValueError("formal comparison requires the new validation selection manifest")
         validate_selection_manifest(args.best_condition_manifest, formal_release)
         from src.behavior_pattern_mining.evaluation.evaluation7_completion import validate_completion
+        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_generation_conditions, validate_upstream_14
         validate_completion(args.best_condition_manifest, formal_release)
-        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_upstream_14
         truth_path = args.labeled_casas if args.labeled_casas is not None and args.labeled_casas.exists() else args.adl_intervals
-        validate_upstream_14(formal_release, args.best_condition_manifest, args.state_series, { "proposed": (args.patterns_proposed.parent, "proposed"), "direct": (args.patterns_direct.parent, "direct") }, "full", truth_path)
-        from src.behavior_pattern_mining.evaluation.evaluation6_completion import validate_generation_conditions
-        validate_generation_conditions(args.best_condition_manifest, "full", {
-            "proposed": (args.patterns_proposed.parent, "proposed"),
-            "direct": (args.patterns_direct.parent, "direct"),
-        })
-        require_formal_completion(formal_release, {
-            "proposed": (args.patterns_proposed.parent, "proposed"),
-            "direct": (args.patterns_direct.parent, "direct"),
-        }, range(1, args.runs + 1))
+        methods = {"proposed": (args.patterns_proposed.parent, "proposed"),
+                   "direct": (args.patterns_direct.parent, "direct")}
+        validate_upstream_14(formal_release, args.best_condition_manifest, args.state_series, methods, "full",
+                             truth_path, proposed_release=proposed_release)
+        validate_generation_conditions(args.best_condition_manifest, "full", methods)
+        requested = range(1, args.runs + 1)
+        if proposed_release is None:
+            require_formal_completion(formal_release, methods, requested)
+        else:
+            for method, release in (("proposed", proposed_release), ("direct", formal_release)):
+                require_formal_completion(release, {method: methods[method]}, requested, expected_model=model)
+            from src.behavior_pattern_mining.evaluation.evaluation7_formal import runtime_config
+            from src.behavior_pattern_mining.llm.direct_log_extractor import verify_formal_direct_run
+            from src.behavior_pattern_mining.generation_release import read_json
+
+            direct_dir = args.patterns_direct.parent
+            contract = read_json(direct_dir / "generation_contract.json")["payload"]
+            policy = formal_release["payload"]["protocol"]
+            if set(contract["requests"]) != set(policy["time_bands"]):
+                raise ValueError("Full direct prompt grid differs from the frozen time bands")
+            prompts = {band: contract["requests"][band] for band in policy["time_bands"]}
+            config = runtime_config(policy)
+            for run in requested:
+                verify_formal_direct_run(direct_dir, run, prompts, config, formal_release,
+                                         contract["context"]["allowed_state_ids"])
     if args.runs < 1:
         raise ValueError("--runs must be >= 1")
     output_suffix = condition_suffix(
@@ -1055,6 +1101,9 @@ def main() -> None:
             "missing_metrics": missing_llm_usage,
         },
     }
+    if proposed_release is not None:
+        summary_payload["interpretation_status"] = "reference_pending_full_aggregation_decision"
+        summary_payload["proposed_generation_release_sha256"] = proposed_release["sha256"]
     (args.output_dir / "evaluation6_comparison_summary.json").write_text(
         json.dumps(summary_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -1064,7 +1113,7 @@ def main() -> None:
         write_completion(args.output_dir, formal_release, args.best_condition_manifest, "full", {
             "proposed": (args.patterns_proposed.parent, "proposed"),
             "direct": (args.patterns_direct.parent, "direct"),
-        }, run_summary_rows, args.state_series, adl_source)
+        }, run_summary_rows, args.state_series, adl_source, proposed_release=proposed_release)
 
     print(f"Evaluation 6 comparison outputs saved to: {args.output_dir}")
     for row in summary_rows:

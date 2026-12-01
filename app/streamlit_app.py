@@ -2496,6 +2496,16 @@ def render_results(default_dirs: list[Path], current_evaluation: str | None = No
     if not files:
         st.info("CSV/JSON/PNGが見つかりません。")
         return
+    receipt = selected_dir / "offline_scoring_receipt.json"
+    if receipt.is_file():
+        try:
+            scoring = json.loads(receipt.read_text(encoding="utf-8"))
+            if scoring.get("interpretation_status") == "reference":
+                st.caption("参考結果")
+            if scoring.get("scope") == "llm_only":
+                st.caption("保存済みLLMパターンの採点結果")
+        except (OSError, ValueError):
+            st.warning("採点の完了記録を読み込めません。")
     evaluation = infer_evaluation_for_results(selected_dir, files, current_evaluation)
     render_result_guide(evaluation)
 
@@ -2746,13 +2756,14 @@ def render_evaluation(common):
             render_aruba_14_direct_generation(PROJECT_ROOT, common)
         else:
             render_aruba_14_strict_generation(PROJECT_ROOT, common)
-        st.caption("正式採点は両手法の入力・生成記録を照合する必要があります。画面からの正式採点は未接続です。")
+        if track == "Full LLM単独":
+            st.caption("Fullの正式採点には同一モデル・条件の14日版提案手法も必要です。")
     else:
         with st.expander("データと学習条件"):
             settings = render_eval10_settings({**common, "formal_route": True})
         preparation = build_evaluation10_steps(settings)[0]
-        render_switchbot_workflow(settings, preparation)
         st.session_state[f"results_{evaluation}"] = default_result_dirs(settings)
+        render_switchbot_workflow(settings, preparation)
 
 
 def render_switchbot_workflow(settings, preparation):

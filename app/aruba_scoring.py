@@ -10,28 +10,28 @@ from app.formal_controls import PREPARATION_ERRORS, refresh_at_finish
 from app.run_activity import lock_in_use
 from app.utils import redact_text
 from src.behavior_pattern_mining.generation_release import read_json
+from scripts.run_saved_pattern_scoring import command as offline_command
 
 
-def scoring_command(release, settings, inputs, generated, protocol):
+def scoring_command(release, settings, inputs, generated, protocol, *, repo=None):
     """Bind scoring to the same input and release as generation."""
     evaluation = settings["evaluation"]
     manifest = settings["formal_selection"][0]
     destination = (Path(settings["model_results_root"]) / protocol["protocol_id"] /
-                   release.name / f"evaluation{evaluation.removeprefix('評価')}_154days")
+                   release.name / f"evaluation{evaluation.removeprefix('評価')}_154days_offline")
     prepared = read_json(inputs / "input_preparation_154.json")
     k, h = prepared["n_states"], prepared["hamming_threshold"]
     run_ids = protocol["run_ids"]
     patterns = generated / f"llm_sequences_modes_{k}_{h}_154days_{run_ids[0]}.json"
-    script = "evaluate_adl_correspondence.py" if evaluation == "評価5" else "evaluate_8_frequency_stratified_adl_consistency.py"
-    command = [sys.executable, "-I", "-B", "-u", str(release / "source/scripts" / script),
+    command = [
                "--best-condition-manifest", str(manifest), "--state-series", prepared["state_series"],
                "--labeled-casas", prepared["source"], "--patterns-proposed", str(patterns),
-               "--output-dir", str(destination), "--runs", str(len(run_ids)),
+               "--runs", str(len(run_ids)),
                "--match-mode", protocol["aruba"]["match_mode"]]
     if evaluation == "評価5":
-        baselines = destination.with_name(destination.name + "_baselines")
+        baselines = destination.with_name("evaluation5_154days_baselines")
         command += ["--state-definition", prepared["state_table"], "--enable-fp-growth-baseline",
-                    "--no-use-baseline-cache", "--baseline-cache-dir", str(baselines / "cache")]
+                    "--baseline-cache-dir", str(baselines / "cache")]
         for kind in ("frequency", "rule-light", "rule-medium", "rule-strong"):
             command += [f"--patterns-{kind}", str(baselines / f"{kind}.json")]
     else:
@@ -39,7 +39,8 @@ def scoring_command(release, settings, inputs, generated, protocol):
                     "--n-states", str(k), "--hamming-threshold", str(h), "--frequency-band-mode", "both",
                     "--min-overlap-ratio-for-true-label", str(protocol["aruba"]["min_overlap_ratio_for_true_label"]),
                     "--max-skip-duration-minutes", "1.0"]
-    return command, destination
+    repo = repo or Path(__file__).resolve().parents[1]
+    return offline_command(sys.executable, repo, evaluation.removeprefix("評価"), release, destination, command), destination
 
 
 def render_scoring(repo, release, settings, inputs, generated, plans, generation_lock):
@@ -49,19 +50,27 @@ def render_scoring(repo, release, settings, inputs, generated, plans, generation
         return
     try:
         protocol = verified_release(release)["payload"]["protocol"]
-        command, destination = scoring_command(release, settings, inputs, generated, protocol)
+        command, destination = scoring_command(release, settings, inputs, generated, protocol, repo=repo)
     except PREPARATION_ERRORS as exc:
         st.warning(redact_text(str(exc)))
         return
     evaluation = settings["evaluation"]
     st.session_state[f"results_{evaluation}"] = [destination]
-    lock = release / f"evaluation{evaluation.removeprefix('評価')}_154_scoring.lock"
+    lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{evaluation}_154_scoring.lock"
     log = lock.with_suffix(".log")
     markers = [destination / "evaluation5_summary.json"] if evaluation == "評価5" else [
         destination / band / "evaluation8_summary.json" for band in ("tertile", "fixed")
     ]
     running = lock_in_use(lock)
-    complete = all(path.is_file() for path in markers)
+    complete = ((destination / "offline_scoring_receipt.json").is_file()
+                and all(path.is_file() for path in markers))
+    missing_baselines = []
+    if evaluation == "評価5":
+        baselines = destination.with_name("evaluation5_154days_baselines")
+        missing_baselines = [name for name in ("frequency", "rule-light", "rule-medium", "rule-strong")
+                             if not (baselines / f"{name}.json").is_file()]
+        if missing_baselines:
+            st.warning("保存済みbaselineが不足しています: " + ", ".join(missing_baselines))
     has_outputs = destination.is_dir() and any(destination.iterdir())
     if running:
         refresh_at_finish(lock)
@@ -74,9 +83,15 @@ def render_scoring(repo, release, settings, inputs, generated, plans, generation
         from app.command_builder import command_preview
         st.code(command_preview(command), language="bash")
     if st.button("評価・採点のみを実行", key=f"aruba154_score_{evaluation}",
-                 disabled=settings["dry_run"] or running or has_outputs or lock_in_use(generation_lock)):
+                 disabled=settings["dry_run"] or running or destination.exists() or missing_baselines or lock_in_use(generation_lock)):
         try:
-            _launch(command, repo, release, lock, log, activity=((evaluation,), "採点"))
+            _launch(command, repo, release, lock, log, activity=((evaluation,), "採点"), target=destination)
             st.rerun()
         except PREPARATION_ERRORS as exc:
             st.error(redact_text(str(exc)))
+
+    if log.is_file():
+        from app.evaluation7_formal import _tail_log
+
+        with st.expander("採点ログ"):
+            st.code(_tail_log(log), language="text")

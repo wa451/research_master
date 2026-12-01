@@ -4,9 +4,11 @@ import sys
 
 import streamlit as st
 
-from app.aruba_154_generation import _running, prepare_plan, render_downstream_generation
-from app.downstream_progress import render_plan_status
-from app.formal_controls import prepare_action, release_picker
+from app.aruba_154_generation import _launch, _running, prepare_plan, render_downstream_generation
+from app.downstream_progress import generation_complete, render_plan_status
+from app.formal_controls import PREPARATION_ERRORS, prepare_action, refresh_at_finish, release_picker
+from app.utils import redact_text
+from scripts.run_saved_pattern_scoring import command as offline_command
 from scripts.prepare_downstream_release import prepare, protocol_paths
 from src.behavior_pattern_mining.generation_release import read_json, sha256
 
@@ -52,3 +54,33 @@ def render(repo: Path, settings: dict):
     render_downstream_generation(command, repo, release, lock, release / "generation_14_strict.log",
                                  settings, plans, running, results, "strict14",
                                  (("評価6",), "パターン生成・14日・Strict"))
+
+    destination = (Path(settings["model_results_root"]) / namespace / release.name
+                   / "evaluation6_strict_14days_offline")
+    st.session_state["results_評価6"] = [destination]
+    st.markdown("#### 評価・採点")
+    st.code(str(destination), language="text")
+    score_lock = repo / "output/dashboard_activity/locks" / f"{release.name}_eval6_strict_scoring.lock"
+    active = _running(score_lock)
+    complete = (destination / "offline_scoring_receipt.json").is_file()
+    if active:
+        refresh_at_finish(score_lock)
+        st.info("採点中です。「実行管理」で状況を確認できます。")
+    elif complete:
+        st.success("Strictの採点結果を保存済みです。")
+    elif not generation_complete(plans):
+        st.info("Strictの両手法で5 runの生成完了が必要です。")
+    elif destination.exists():
+        st.warning("採点先に途中の出力があります。「実行管理」のログを確認してください。")
+    if st.button("評価・採点のみを実行", key="strict14_score",
+                 disabled=settings["dry_run"] or active or running or destination.exists()
+                 or not generation_complete(plans)):
+        score_command = offline_command(sys.executable, repo, "6-strict", release, destination, [
+            "--best-condition-manifest", str(manifest), "--saved-strict-dir", str(results),
+        ])
+        try:
+            _launch(score_command, repo, release, score_lock, score_lock.with_suffix(".log"),
+                    activity=(("評価6",), "Strict採点"), target=destination)
+            st.rerun()
+        except PREPARATION_ERRORS as exc:
+            st.error(redact_text(str(exc)))

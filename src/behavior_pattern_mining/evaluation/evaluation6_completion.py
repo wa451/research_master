@@ -48,7 +48,7 @@ def validate_generation_conditions(selection_path, mode, methods):
     return selection, model_ids, input_files
 
 
-def validate_upstream_14(release, selection_path, state_series, methods, mode, truth_path):
+def validate_upstream_14(release, selection_path, state_series, methods, mode, truth_path, *, proposed_release=None):
     """Tie scoring and both methods to the selected validation state definition."""
     from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_14_generation
     selection = json.loads(Path(selection_path).read_text(encoding="utf-8"))
@@ -56,8 +56,9 @@ def validate_upstream_14(release, selection_path, state_series, methods, mode, t
         rows = [row for row in csv.DictReader(stream) if int(row["n_states"]) == selection["n_states"] and int(row["hamming_threshold"]) == selection["hamming_threshold"]]
     if not rows:
         raise ValueError("selected validation inputs are missing")
+    from src.behavior_pattern_mining.generation_release import selection_release
     source_series = Path(rows[0]["state_series"])
-    record = verify_14_generation(Path(rows[0]["patterns_path"]).parent, release, source_series,
+    record = verify_14_generation(Path(rows[0]["patterns_path"]).parent, selection_release(release), source_series,
                                   selection["n_states"], selection["hamming_threshold"])
     if sha256(state_series) != sha256(source_series):
         raise ValueError("Evaluation 6 state series differs from selected validation inputs")
@@ -67,21 +68,26 @@ def validate_upstream_14(release, selection_path, state_series, methods, mode, t
         contract = json.loads((Path(directory) / "generation_contract.json").read_text(encoding="utf-8"))
         context = contract["payload"]["context"]
         if mode == "full" and method == "proposed":
-            verify_14_generation(directory, release, state_series, selection["n_states"], selection["hamming_threshold"])
+            verify_14_generation(directory, proposed_release or release, state_series, selection["n_states"], selection["hamming_threshold"])
             continue
         origin = context if mode == "full" else context.get("provenance", {})
         if origin.get("state_table_sha256") != sha256(record["state_table"]) or origin.get("source_log_sha256") != sha256(record["source"]):
             raise ValueError("Evaluation 6 generation source or state table differs from validation")
 
 
-def write_completion(output_dir, release, selection_path, mode, methods, run_rows, state_series, truth_path):
+def write_completion(output_dir, release, selection_path, mode, methods, run_rows, state_series, truth_path, *, proposed_release=None):
     output_dir = Path(output_dir)
     selection_path = Path(selection_path).resolve()
     validate_completion(selection_path, release)
     protocol = release["payload"]["protocol"]
     runs = protocol["run_ids"]
-    require_formal_completion(release, methods, runs)
-    validate_upstream_14(release, selection_path, state_series, methods, mode, truth_path)
+    if proposed_release is None:
+        require_formal_completion(release, methods, runs)
+    else:
+        require_formal_completion(proposed_release, {"proposed": methods["proposed"]}, runs)
+        require_formal_completion(release, {"direct": methods["direct"]}, runs)
+    validate_upstream_14(release, selection_path, state_series, methods, mode, truth_path,
+                         proposed_release=proposed_release)
     names = {"full": {"proposed", "direct_log_baseline"},
              "strict": {"proposed_strict", "llm_only_strict"}}[mode]
     expected = {(method, run) for method in names for run in runs}
@@ -112,12 +118,14 @@ def write_completion(output_dir, release, selection_path, mode, methods, run_row
         "input_files": {str(path): sha256(path) for path in sorted(input_files)},
         "output_files": {str(path): sha256(path) for path in sorted(output_files)},
     }
+    if proposed_release is not None:
+        record["proposed_generation_release_sha256"] = proposed_release["sha256"]
     with record_path.open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
 
 
-def verify_completion(record_path, release, *, expected_mode=None):
+def verify_completion(record_path, release, *, expected_mode=None, proposed_release=None):
     record = json.loads(Path(record_path).read_text(encoding="utf-8"))
     if record.get("status") != "complete" or record.get("evaluation") != 6:
         raise ValueError("incomplete Evaluation 6 record")
@@ -171,6 +179,16 @@ def verify_completion(record_path, release, *, expected_mode=None):
         required = {str(path.resolve()) for path in directory.rglob("*") if path.is_file()}
         if not required.issubset(input_names):
             raise ValueError("Evaluation 6 completion missing method artifacts")
-    require_formal_completion(release, methods, runs, expected_model=record["model_id"])
-    validate_upstream_14(release, record["selection_manifest"], record["state_series"], methods, mode, record["truth_path"])
+    proposed_id = record.get("proposed_generation_release_sha256")
+    if proposed_id is None and proposed_release is None:
+        require_formal_completion(release, methods, runs, expected_model=record["model_id"])
+    elif not proposed_release or mode != "full" or proposed_release["sha256"] != proposed_id:
+        raise ValueError("Evaluation 6 Full proposed generation release mismatch")
+    else:
+        require_formal_completion(proposed_release, {"proposed": methods["proposed"]}, runs,
+                                  expected_model=record["model_id"])
+        require_formal_completion(release, {"direct": methods["direct"]}, runs,
+                                  expected_model=record["model_id"])
+    validate_upstream_14(release, record["selection_manifest"], record["state_series"], methods, mode,
+                         record["truth_path"], proposed_release=proposed_release)
     return record

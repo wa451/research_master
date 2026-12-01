@@ -476,18 +476,24 @@ def score_duration(
     results: Path,
     method: str,
     llm_results_root: Path | None = None,
+    *,
+    diagnostics_root: Path | None = None,
+    train_days: list[int] | None = None,
 ) -> list[dict[str, Any]]:
+    experiments = (duration_experiments(output) if train_days is None else
+                   [(days, output / "windows" / f"train_{days}d") for days in train_days])
     run_by_key = {
         (
             days,
             read_json(run / "run.json")["condition"]["id"],
             read_json(run / "run.json")["seed"],
         ): run
-        for days, run in duration_runs(output)
+        for days, experiment in experiments
+        for run in select_runs(experiment)
     }
     rows = []
     artifact_run_by_key: dict[tuple[int, str, int], Path] = {}
-    for days, experiment in duration_experiments(output):
+    for days, experiment in experiments:
         methods = ("frequency", "llm") if method == "both" else (method,)
         settings = read_json(experiment / "experiment.json")
         selected_runs = select_runs(experiment)
@@ -505,7 +511,11 @@ def score_duration(
                     run_settings["seed"],
                 ] = artifact_run
         for selected in methods:
-            current = score_runs(selected_runs, selected, artifact_runs)
+            if diagnostics_root is None:
+                current = score_runs(selected_runs, selected, artifact_runs)
+            else:
+                current = score_runs(selected_runs, selected, artifact_runs,
+                                     diagnostics_root=diagnostics_root / f"train_{days}d")
             for row in current:
                 row.update(train_days=days, test_days=settings["test_days"])
                 row["model"] = _model(row, run_by_key, artifact_run_by_key)

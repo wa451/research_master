@@ -97,46 +97,50 @@ def launch_scoring(directory):
 
 @st.fragment(run_every=3)
 def render_formal_scoring(directory, release, dry_run):
-    st.markdown("### 評価7本体とK・h選定")
-    st.caption("Day 15–154のvalidationを使い、28条件×5 runを9カテゴリ集合F1で比較します。"
-               " Day 155–220は選定に使用しません。")
+    from scripts.run_saved_pattern_scoring import command as offline_command
+    from src.behavior_pattern_mining.llm.result_paths import result_name_for_model
+
+    repo = Path(__file__).resolve().parents[1]
+    protocol = protocol_of(release)
+    model = protocol["models"][0]
+    official = model == MODEL
+    st.markdown("### 保存済みパターンの評価・採点")
+    st.caption("Day 15–154、28条件×5 run、9カテゴリ集合F1。"
+               + (" Solが下流のK・hを選定します。" if official else " Opusの最適条件は参考値です。"))
+    output = (repo / "results" / result_name_for_model(model) / protocol["protocol_id"]
+              / directory.name / "evaluation7_offline")
+    lock = repo / "output/dashboard_activity/locks" / f"{directory.name}_eval7_scoring.lock"
+    log = lock.with_suffix(".log")
+    active = lock_in_use(lock)
     status_path = directory / "batch_status.json"
-    status = read_json(status_path) if status_path.exists() else {}
-    active = scoring_running(directory)
-    ready = status.get("generation_complete") is True and status.get("release") == release["sha256"]
-    namespace = protocol_of(release)["protocol_id"]
-    if protocol_of(release)["models"][0] != MODEL:
-        st.info("Opusの評価7は参考用の生成のみです。Solの評価7選定結果を変更できません。")
-        return
-    output = (directory / "source/results/gpt-6.2-sol" / namespace /
-              "7_param_search_14d_5runs_individual_holdout")
-    completion = output / "evaluation7_completion.json"
+    status = read_json(status_path) if status_path.is_file() else {}
+    ready = (status.get("release") == release["sha256"] and status.get("model") == model
+             and status.get("generation_complete") is True and status.get("processing_complete") is True
+             and not status.get("failures"))
+    st.code(str(output), language="text")
     if active:
-        st.info("評価7本体を実行中です。ブラウザを閉じても処理は継続します。")
-    elif completion.exists():
-        st.success("評価7の完了記録が保存されています。")
-        manifest = output / "evaluation7_best_condition_manifest.json"
-        if manifest.exists():
-            selected = read_json(manifest)
-            st.write(f"選定結果  K={selected['K']}、h={selected['h']}")
-            with st.expander("選定記録"):
-                st.code(str(manifest), language="text")
-    elif output.exists() and any(output.iterdir()):
-        st.error("評価出力が途中まで保存されています。再実行前にログと出力を確認してください。")
+        st.info("採点中です。")
+    elif (output / "offline_scoring_receipt.json").is_file():
+        st.success("採点結果を保存済みです。")
+        st.session_state["results_評価7"] = [output]
+    elif output.exists():
+        st.warning("採点先に途中の出力があります。実行ログを確認してください。")
     elif not ready:
-        st.warning("正式生成560件の正常完了が必要です。")
-    elif dry_run:
-        st.info("dry-run中です。評価7本体は実行されません。")
-    if st.button("評価・採点のみを実行してK・hを選定", key=f"eval7_score_{directory.name}",
-                 disabled=active or not ready or dry_run or (output.exists() and any(output.iterdir()))):
+        st.info("全560要求の正常完了記録が必要です。")
+    command = offline_command(sys.executable, repo, "7", directory, output, [])
+    if st.button("評価・採点のみを実行", key=f"eval7_score_{directory.name}",
+                 disabled=active or not ready or dry_run or output.exists() or running(directory)):
         try:
-            launch_scoring(directory)
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            with exclusive_lock(lock) as fd:
+                launch_tracked(repo, command, cwd=repo, env=child_environment(directory),
+                               log=log, lock=lock, descriptors=(fd,), evaluations=("評価7",),
+                               title="採点", target=output)
             st.rerun(scope="fragment")
         except (OSError, ValueError, RuntimeError) as exc:
             st.error(redact_text(str(exc)))
-    log = directory / "scoring.log"
-    if log.exists():
-        with st.expander("評価7本体の実行ログ"):
+    if log.is_file():
+        with st.expander("採点ログ"):
             st.code(_tail_log(log), language="text")
 
 
