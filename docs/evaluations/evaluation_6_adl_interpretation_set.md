@@ -383,7 +383,7 @@ uv run python scripts/evaluate_6_compare_adl_interpretation_set.py \
 
 正式releaseを指定したFull・Strictでは、評価7の選定manifestだけでなく正式完了記録と上流成果物を検証する。両手法の予定runが揃い、生成契約・選定条件・入力が一致した場合に `evaluation6_completion.json` を保存する。完了記録にはrelease、上流記録、選定条件、モデル、手法、runと入力・出力ファイルのハッシュが含まれる。記録と成果物の同時改変に対する真正性は保証しない。評価8での検証は後続フェーズで対応する。 14日状態表・STN・系列の準備記録と、同じ元ログの正解・生成契約も照合する。 FullのLLM-only生成にも `--best-condition-manifest` を渡し、選定済みK/h・元ログ・状態表・センサーマップを送信前に検証する。Strictは加えて時間帯別STNの一致を検証する。
 
-保存済みの正式採点では、固定テスト期間を元CASASの記録範囲で確認する。正解ADLは観測内で疎に付与され得るため、両端への一致を要求せず、指定期間と重なる正解区間の存在を確認する。状態系列が日末まで延長されていても、その末尾を独立の観測証拠として扱わない。今回のAruba末尾と保留の根拠は[採点可否の記録](../research/offline_scoring_readiness_2026-12-01.md#評価6の観測と正解)に記載した。
+保存済みの正式採点は、設定上のDay 155–220を維持し、実際の採点区間を `[テスト開始, min(設定上の終了, 元CASASの最終センサー記録))` とする。Arubaでは最終センサー記録と最後のADL終了はいずれも2011-06-11 23:58:10.004834。その終端で正解ADLと状態系列を同じようにクリップし、109.995166秒の状態保持だけの末尾を除く。終端と一致するADL区間は終端直前まで有効。追加の時間幅やイベントを付与しない。両モデル・両手法・Full/Strictで共通。 `--end-policy calendar-reference` は従来の日付境界までの感度分析に使い、正式完了記録は発行しない。 [配布元と状態系列の照合](../research/offline_scoring_readiness_2026-12-01.md#casas配布版と前処理の末尾の再照合)
 
 正式生成はGPT-6.2 SolまたはClaude Opus 5.5で行える。Opus用releaseはGPT-6.2 Sol評価7の正式選定K/h・manifestを親条件として検証する。Full LLM単独とStrictの契約・台帳・出力はモデル別release配下に保存し、Opus版評価7の結果は条件選定に使わない。
 

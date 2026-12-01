@@ -155,22 +155,45 @@ def casas_record_bounds(path: Path) -> tuple[datetime, datetime]:
     return timestamp(first), timestamp(last)
 
 
-def validate_casas_observation_bounds(bounds, start, end):
+def add_saved_casas_end_argument(parser):
+    parser.add_argument(
+        "--end-policy", choices=("observed", "calendar-reference"), default="observed",
+        help="Saved CASAS scoring only. Use the observed end, or the planned calendar end for sensitivity.",
+    )
+
+
+def saved_casas_scoring_end(bounds, start, planned_end, *, policy="observed"):
+    """Return the exclusive end for Evaluation 6 without changing its planned days."""
     first, last = bounds
-    if first > start or last < end:
-        raise ValueError(
-            f"CASAS sensor records span [{first}, {last}], which do not cover the requested "
-            f"scoring coverage [{start}, {end}). The state series can extend beyond recorded events."
-        )
+    if first > start or last <= start:
+        raise ValueError("CASAS sensor records do not cover the start of the requested scoring period")
+    if planned_end <= start:
+        raise ValueError("planned test period must have positive duration")
+    if policy == "observed":
+        return min(last, planned_end)
+    if policy == "calendar-reference":
+        return planned_end
+    raise ValueError(f"unknown saved CASAS end policy: {policy}")
 
 
-def validate_saved_casas_scoring_inputs(states, truth, start, end, source: Path):
-    """Separate sparse ADL labels from sensor coverage in a verified saved CASAS run."""
-    validate_casas_observation_bounds(casas_record_bounds(source), start, end)
+def saved_casas_scoring_window(states, truth, start, planned_end, source: Path, *, policy="observed"):
+    """Resolve the scoring window and record source and calendar endpoints."""
+    bounds = casas_record_bounds(source)
+    end = saved_casas_scoring_end(bounds, start, planned_end, policy=policy)
     if not states or min(row.start_time for row in states) > start or max(row.end_time for row in states) < end:
         raise ValueError("state input does not cover the requested scoring period")
-    if not any(row.start_time < end and row.end_time > start for row in truth):
-        raise ValueError("ground truth contains no annotated interval in the requested scoring period")
+    observed_end = min(bounds[1], planned_end)
+    if not any(row.start_time < observed_end and row.end_time > start for row in truth):
+        raise ValueError("ground truth contains no annotated interval in the observed scoring period")
+    return end, {
+        "scoring_end_policy": policy,
+        "evaluation_start": start.isoformat(sep=" "),
+        "evaluation_end": end.isoformat(sep=" "),
+        "planned_test_end_exclusive": planned_end.isoformat(sep=" "),
+        "last_sensor_record": bounds[1].isoformat(sep=" "),
+        "excluded_tail_seconds": (planned_end - end).total_seconds(),
+        "interpretation_status": "verified_scoring" if policy == "observed" else "reference",
+    }
 
 
 def clip_intervals(intervals: Iterable[T], start: datetime, end: datetime) -> list[T]:

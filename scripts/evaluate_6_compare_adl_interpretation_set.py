@@ -270,6 +270,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--patterns-proposed", type=Path, default=None, help="Proposed-method LLM pattern JSON containing ADL系列ラベル")
     parser.add_argument("--sensor-representation", choices=SENSOR_REPRESENTATIONS, default=None)
     parser.add_argument("--best-condition-manifest", type=Path, default=None)
+    from src.behavior_pattern_mining.evaluation.period_splits import add_saved_casas_end_argument
+    add_saved_casas_end_argument(parser)
     parser.add_argument("--saved-proposed-release", type=Path,
                         help="Frozen Evaluation 7 release supplying the selected Full proposed method.")
     parser.add_argument(
@@ -718,6 +720,9 @@ def main() -> None:
     from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args, validate_selection_manifest
     formal_release = active_release()
     proposed_release = None
+    end_policy = getattr(args, "end_policy", "observed")
+    if end_policy != "observed" and args.saved_proposed_release is None:
+        raise ValueError("Calendar reference requires saved Full scoring")
     if args.saved_proposed_release is not None:
         from src.behavior_pattern_mining.generation_release import check_release
         from src.behavior_pattern_mining.evaluation.evaluation7_formal import condition_name, data_root
@@ -819,18 +824,19 @@ def main() -> None:
     )
     evaluation_start, evaluation_end = split.scoring_period("test")
     from src.behavior_pattern_mining.evaluation.period_splits import (
-        validate_saved_casas_scoring_inputs, validate_scoring_inputs,
+        saved_casas_scoring_window, validate_scoring_inputs,
     )
+    window_metadata = {}
     if proposed_release is not None:
-        validate_saved_casas_scoring_inputs(
+        evaluation_end, window_metadata = saved_casas_scoring_window(
             all_state_intervals, adl_intervals, evaluation_start,
-            split.day_boundary(split.test_end_day + 1), Path(adl_source),
+            split.day_boundary(split.test_end_day + 1), Path(adl_source), policy=end_policy,
         )
     elif args.split_mode == "holdout":
         validate_scoring_inputs(all_state_intervals, adl_intervals, evaluation_start, evaluation_end)
     state_intervals = clip_intervals(all_state_intervals, evaluation_start, evaluation_end)
     adl_intervals = clip_intervals(adl_intervals, evaluation_start, evaluation_end)
-    split_metadata = split.metadata("test")
+    split_metadata = {**split.metadata("test"), "evaluation_end": evaluation_end.isoformat(sep=" ")}
 
     all_detail_rows: list[dict] = []
     run_summary_rows: list[dict] = []
@@ -903,6 +909,8 @@ def main() -> None:
     llm_usage_run_rows: list[dict] = []
     missing_llm_usage: list[dict] = []
 
+    proposed_usage_suffix = (condition_suffix(args.days, args.n_states, args.hamming_threshold)
+                             if proposed_release is not None else output_suffix)
     for run in evaluated_runs_by_method["proposed"]:
         patterns_path = path_for_run(
             args.patterns_proposed,
@@ -913,7 +921,7 @@ def main() -> None:
             patterns_path,
             run,
             args.proposed_metrics_template,
-            output_suffix,
+            proposed_usage_suffix,
         )
         usage, reason = load_proposed_run_usage(metrics_path, run)
         if usage is not None:
@@ -1109,18 +1117,19 @@ def main() -> None:
         },
     }
     if proposed_release is not None:
-        summary_payload["interpretation_status"] = "reference_pending_full_aggregation_decision"
+        summary_payload.update(window_metadata)
         summary_payload["proposed_generation_release_sha256"] = proposed_release["sha256"]
     (args.output_dir / "evaluation6_comparison_summary.json").write_text(
         json.dumps(summary_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    if formal_release:
+    if formal_release and end_policy == "observed":
         from src.behavior_pattern_mining.evaluation.evaluation6_completion import write_completion
         write_completion(args.output_dir, formal_release, args.best_condition_manifest, "full", {
             "proposed": (args.patterns_proposed.parent, "proposed"),
             "direct": (args.patterns_direct.parent, "direct"),
-        }, run_summary_rows, args.state_series, adl_source, proposed_release=proposed_release)
+        }, run_summary_rows, args.state_series, adl_source, proposed_release=proposed_release,
+                            scoring_window=window_metadata or None)
 
     print(f"Evaluation 6 comparison outputs saved to: {args.output_dir}")
     for row in summary_rows:

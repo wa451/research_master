@@ -75,7 +75,8 @@ def validate_upstream_14(release, selection_path, state_series, methods, mode, t
             raise ValueError("Evaluation 6 generation source or state table differs from validation")
 
 
-def write_completion(output_dir, release, selection_path, mode, methods, run_rows, state_series, truth_path, *, proposed_release=None):
+def write_completion(output_dir, release, selection_path, mode, methods, run_rows, state_series, truth_path, *,
+                     proposed_release=None, scoring_window=None):
     output_dir = Path(output_dir)
     selection_path = Path(selection_path).resolve()
     validate_completion(selection_path, release)
@@ -120,6 +121,10 @@ def write_completion(output_dir, release, selection_path, mode, methods, run_row
     }
     if proposed_release is not None:
         record["proposed_generation_release_sha256"] = proposed_release["sha256"]
+    if scoring_window is not None:
+        if scoring_window.get("scoring_end_policy") != "observed":
+            raise ValueError("Only observed scoring may write a formal completion record")
+        record["scoring_window"] = scoring_window
     with record_path.open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, indent=2)
         stream.write("\n")

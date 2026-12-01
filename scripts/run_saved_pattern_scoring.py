@@ -195,7 +195,13 @@ def main():
     if before != after:
         raise ValueError("Saved scoring inputs changed during evaluation")
     check_release(release / "freeze_manifest.json", frozen_source)
-    reference = args.evaluation == "6-full" or (args.evaluation == "7" and
+    if args.evaluation in {"6-full", "6-strict"}:
+        summary_name = ("evaluation6_comparison_summary.json" if args.evaluation == "6-full"
+                        else "evaluation6_strict_ablation_summary.json")
+        window = json.loads((destination / summary_name).read_text(encoding="utf-8"))
+        reference = window.get("scoring_end_policy") == "calendar-reference"
+    else:
+        reference = (args.evaluation == "7" and
                 model != protocol["aruba"]["selection_model"])
     receipt = {"evaluation": args.evaluation, "release": record["sha256"], "model": model,
                "interpretation_status": "reference" if reference else "verified_scoring",

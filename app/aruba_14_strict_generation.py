@@ -4,7 +4,7 @@ import sys
 
 import streamlit as st
 
-from app.aruba_6_scoring import observation_blocker
+from app.aruba_6_scoring import render_scoring_end
 from app.aruba_154_generation import _launch, _running, prepare_plan, render_downstream_generation
 from app.downstream_progress import generation_complete, render_plan_status
 from app.formal_controls import PREPARATION_ERRORS, prepare_action, refresh_at_finish, release_picker
@@ -56,10 +56,11 @@ def render(repo: Path, settings: dict):
                                  settings, plans, running, results, "strict14",
                                  (("評価6",), "パターン生成・14日・Strict"))
 
-    destination = (Path(settings["model_results_root"]) / namespace / release.name
-                   / "evaluation6_strict_14days_offline")
-    st.session_state["results_評価6"] = [destination]
     st.markdown("#### 評価・採点")
+    end_policy, blocker = render_scoring_end(repo, manifest, key="strict14_end_policy")
+    destination = (Path(settings["model_results_root"]) / namespace / release.name
+                   / f"evaluation6_strict_14days_{end_policy}")
+    st.session_state["results_評価6"] = [destination]
     st.code(str(destination), language="text")
     score_lock = repo / "output/dashboard_activity/locks" / f"{release.name}_eval6_strict_scoring.lock"
     active = _running(score_lock)
@@ -73,14 +74,13 @@ def render(repo: Path, settings: dict):
         st.info("Strictの両手法で5 runの生成完了が必要です。")
     elif destination.exists():
         st.warning("採点先に途中の出力があります。「実行管理」のログを確認してください。")
-    blocker = observation_blocker(repo, manifest)
     if blocker:
         st.warning(redact_text(blocker))
     if st.button("評価・採点のみを実行", key="strict14_score",
                  disabled=settings["dry_run"] or active or running or destination.exists() or blocker is not None
                  or not generation_complete(plans)):
         score_command = offline_command(sys.executable, repo, "6-strict", release, destination, [
-            "--best-condition-manifest", str(manifest), "--saved-strict-dir", str(results),
+            "--end-policy", end_policy, "--best-condition-manifest", str(manifest), "--saved-strict-dir", str(results),
         ])
         try:
             _launch(score_command, repo, release, score_lock, score_lock.with_suffix(".log"),

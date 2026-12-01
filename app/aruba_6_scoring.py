@@ -7,7 +7,7 @@ import streamlit as st
 
 from src.behavior_pattern_mining.evaluation.period_splits import (
     casas_record_bounds,
-    validate_casas_observation_bounds,
+    saved_casas_scoring_end,
 )
 from src.behavior_pattern_mining.generation_release import read_json
 
@@ -17,7 +17,9 @@ def _observed_bounds(source: Path, signature: tuple[int, int]):
     return casas_record_bounds(source)
 
 
-def observation_blocker(repo: Path, manifest: Path) -> str | None:
+def render_scoring_end(repo: Path, manifest: Path, *, key: str) -> tuple[str, str | None]:
+    reference = st.checkbox("日付境界までの参考採点", key=key)
+    policy = "calendar-reference" if reference else "observed"
     try:
         selection = read_json(manifest)
         with (manifest.parent / "evaluation7_condition_summary_by_run.csv").open(encoding="utf-8") as stream:
@@ -36,7 +38,10 @@ def observation_blocker(repo: Path, manifest: Path) -> str | None:
         end = day_one + timedelta(days=selection["test_end_day"])
         stat = source.stat()
         bounds = _observed_bounds(source, (stat.st_size, stat.st_mtime_ns))
-        validate_casas_observation_bounds(bounds, start, end)
+        scoring_end = saved_casas_scoring_end(bounds, start, end, policy=policy)
+        label = "参考" if reference else "正式"
+        st.caption(f"{label}採点 · Day {selection['test_start_day']}–{selection['test_end_day']} "
+                   f"· {start} 以上 {scoring_end} 未満")
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        return str(exc)
-    return None
+        return policy, str(exc)
+    return policy, None

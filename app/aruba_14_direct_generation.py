@@ -4,7 +4,7 @@ import sys
 
 import streamlit as st
 
-from app.aruba_6_scoring import observation_blocker
+from app.aruba_6_scoring import render_scoring_end
 from app.aruba_154_generation import _launch, _running, prepare_plan, render_downstream_generation
 from app.downstream_progress import generation_complete, render_plan_status
 from app.evaluation7_selection import RELEASE_PATH
@@ -73,8 +73,9 @@ def render(repo: Path, settings: dict):
     origin = st.selectbox("Full提案手法の評価7 release", candidates, format_func=lambda path: path.name)
     base = origin / protocol_id
     proposed = base / "results" / condition7
+    end_policy, blocker = render_scoring_end(repo, manifest, key="full14_end_policy")
     destination = (Path(settings["model_results_root"]) / namespace / release.name
-                   / f"evaluation6_full_14days_{origin.name}")
+                   / f"evaluation6_full_14days_{origin.name}_{end_policy}")
     score_lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{origin.name}_full.lock"
     active = _running(score_lock)
     st.code(str(destination), language="text")
@@ -82,18 +83,17 @@ def render(repo: Path, settings: dict):
         refresh_at_finish(score_lock)
         st.info("採点中です。")
     elif (destination / "offline_scoring_receipt.json").is_file():
-        st.success("Fullの採点結果を参考値として保存済みです。")
+        st.success("Fullの採点結果を保存済みです。")
         st.session_state["results_評価6"] = [destination]
     elif destination.exists():
         st.warning("採点ログで途中の出力を確認してください。")
-    blocker = observation_blocker(repo, manifest)
     if blocker:
         st.warning(redact_text(blocker))
     if st.button("評価・採点のみを実行", key="full14_score",
                  disabled=settings["dry_run"] or active or running or destination.exists() or blocker is not None
                  or not generation_complete(plans)):
         score_command = offline_command(sys.executable, repo, "6-full", release, destination, [
-            "--best-condition-manifest", str(manifest), "--saved-proposed-release", str(origin),
+            "--end-policy", end_policy, "--best-condition-manifest", str(manifest), "--saved-proposed-release", str(origin),
             "--patterns-proposed", str(proposed / filename), "--patterns-direct", str(results / "1.json"),
             "--state-series", str(base / "inputs" / condition7 / "state_series.csv"),
             "--labeled-casas", str(repo / "new_labeled_data/aruba.txt"), "--runs", "5",

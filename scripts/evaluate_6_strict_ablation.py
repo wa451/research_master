@@ -47,6 +47,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--wake-window-minutes", type=float, default=30.0)
     parser.add_argument("--label-mode", choices=("nine", "legacy10"), default="nine")
     parser.add_argument("--output-dir", type=Path, default=None, help="Separate score-only destination; never changes saved pattern artifacts.")
+    from src.behavior_pattern_mining.evaluation.period_splits import add_saved_casas_end_argument
+    add_saved_casas_end_argument(parser)
     parser.add_argument("--saved-strict-dir", type=Path, help="Read both methods from a frozen downstream Strict generation directory.")
     parser.add_argument("--n-states", type=int, default=None, help="Validation-only override; must match the manifest.")
     parser.add_argument("--hamming-threshold", type=int, default=None, help="Validation-only override; must match the manifest.")
@@ -119,6 +121,9 @@ def main() -> None:
     from src.behavior_pattern_mining.llm.formal_generation import require_formal_completion, validate_evaluation_args, validate_selection_manifest
     formal_release = active_release()
     saved_strict = getattr(args, "saved_strict_dir", None)
+    end_policy = getattr(args, "end_policy", "observed")
+    if end_policy != "observed" and saved_strict is None:
+        raise ValueError("Calendar reference requires saved Strict scoring")
     if saved_strict is not None:
         from dataclasses import replace
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import selected_14_preparation
@@ -173,11 +178,13 @@ def main() -> None:
     )
     start, end = split.scoring_period("test")
     from src.behavior_pattern_mining.evaluation.period_splits import (
-        validate_saved_casas_scoring_inputs, validate_scoring_inputs,
+        saved_casas_scoring_window, validate_scoring_inputs,
     )
+    window_metadata = {}
     if saved_strict is not None:
-        validate_saved_casas_scoring_inputs(
-            state_intervals, adl_intervals, start, split.day_boundary(split.test_end_day + 1), args.labeled_casas,
+        end, window_metadata = saved_casas_scoring_window(
+            state_intervals, adl_intervals, start, split.day_boundary(split.test_end_day + 1),
+            args.labeled_casas, policy=end_policy,
         )
     else:
         validate_scoring_inputs(state_intervals, adl_intervals, start, end)
@@ -189,13 +196,15 @@ def main() -> None:
     run_rows: list[dict] = []
     paired_rows: list[dict] = []
     detail_rows: list[dict] = []
+    scoring_states = clip_intervals(state_intervals, start, end)
+    scoring_truth = clip_intervals(adl_intervals, start, end)
     for run_id in common_runs:
         per_method: dict[str, dict] = {}
         for method, directory in (("proposed_strict", paths.proposed_dir), ("llm_only_strict", paths.llm_only_dir)):
             detail, summary = scorer.evaluate_method(
                 method=method, patterns_path=directory / f"run_{run_id}.json",
-                state_intervals=clip_intervals(state_intervals, start, end),
-                adl_intervals=clip_intervals(adl_intervals, start, end), args=scorer_args,
+                state_intervals=scoring_states,
+                adl_intervals=scoring_truth, args=scorer_args,
                 wakeup_evaluation=wakeup_evaluation,
                 event_metadata=dict(run=run_id,period_start=start,period_end=end),
             )
@@ -221,6 +230,7 @@ def main() -> None:
     _write_rows(output_dir / "evaluation6_strict_ablation_summary.csv", summary_rows)
     _write_rows(output_dir / "evaluation6_strict_ablation_details.csv", detail_rows)
     payload = {
+        **window_metadata,
         "comparison_type": COMPARISON_TYPE,
         "ablation_factor": ABLATION_FACTOR,
         "best_condition_manifest": str(args.best_condition_manifest),
@@ -247,12 +257,12 @@ def main() -> None:
     (output_dir / "evaluation6_strict_ablation_summary.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    if formal_release:
+    if formal_release and end_policy == "observed":
         from src.behavior_pattern_mining.evaluation.evaluation6_completion import write_completion
         write_completion(output_dir, formal_release, args.best_condition_manifest, "strict", {
             "proposed": (paths.proposed_dir, "strict"),
             "direct": (paths.llm_only_dir, "strict"),
-        }, metric_rows, paths.state_series, args.labeled_casas)
+        }, metric_rows, paths.state_series, args.labeled_casas, scoring_window=window_metadata or None)
     print(f"Strict ablation evaluation saved to: {output_dir}")
 
 

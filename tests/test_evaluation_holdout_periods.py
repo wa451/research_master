@@ -69,24 +69,38 @@ def write_patterns(path: Path, labels: list[str]) -> None:
 
 
 class EvaluationHoldoutPeriodTests(unittest.TestCase):
-    def test_saved_casas_validates_sensor_coverage_separately_from_adl(self):
-        from types import SimpleNamespace
-        from src.behavior_pattern_mining.evaluation.period_splits import validate_saved_casas_scoring_inputs
+    def test_saved_casas_observed_end_and_calendar_reference(self):
+        from src.behavior_pattern_mining.evaluation.period_splits import saved_casas_scoring_window
 
         start = datetime(2011, 6, 11, 23, 55)
-        end = start + timedelta(minutes=5)
-        states = [SimpleNamespace(start_time=start, end_time=end)]
-        truth = [SimpleNamespace(start_time=start + timedelta(minutes=1), end_time=end - timedelta(minutes=2))]
+        planned_end = start + timedelta(minutes=5)
+        last = planned_end - timedelta(seconds=110, microseconds=17)
+        states = [
+            StateInterval(start, planned_end, "A"),
+            StateInterval(planned_end, planned_end + timedelta(seconds=60), "B"),
+        ]
+        truth = [ADLInterval(start + timedelta(minutes=1), last, "Sleeping", "Sleep")]
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "aruba.txt"
-            first = f"{start} M001 ON\n"
-            source.write_text(first + f"{end - timedelta(seconds=110)} M001 OFF\n")
-            with self.assertRaisesRegex(ValueError, "state series can extend beyond recorded events"):
-                validate_saved_casas_scoring_inputs(states, truth, start, end, source)
-            source.write_text(first + f"{end} M001 OFF\n")
-            validate_saved_casas_scoring_inputs(states, truth, start, end, source)
+            source.write_text(f"{start} M001 ON\n{last} T002 25 Sleeping end\n")
+            end, observed = saved_casas_scoring_window(states, truth, start, planned_end, source)
+            self.assertEqual(end, last)
+            self.assertEqual(observed["excluded_tail_seconds"], 110.000017)
+            self.assertEqual(observed["interpretation_status"], "verified_scoring")
+            ref_end, reference = saved_casas_scoring_window(
+                states, truth, start, planned_end, source, policy="calendar-reference",
+            )
+            self.assertEqual(ref_end, planned_end)
+            self.assertEqual(reference["interpretation_status"], "reference")
+            self.assertEqual(clip_intervals(truth, start, end), truth)
+            self.assertEqual(clip_intervals(states, start, end), [StateInterval(start, last, "A")])
             with self.assertRaisesRegex(ValueError, "no annotated interval"):
-                validate_saved_casas_scoring_inputs(states, [], start, end, source)
+                saved_casas_scoring_window(states, [], start, planned_end, source)
+            with self.assertRaisesRegex(ValueError, "state input does not cover"):
+                saved_casas_scoring_window(
+                    [StateInterval(start, last, "A")], truth, start, planned_end, source,
+                    policy="calendar-reference",
+                )
 
     def test_holdout_clips_a_boundary_interval_without_double_counting(self) -> None:
         boundary = START + timedelta(days=154)
