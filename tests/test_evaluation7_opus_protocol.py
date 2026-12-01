@@ -31,18 +31,22 @@ def test_opus_protocol_preserves_fixed_grid_and_rejects_model_mixups():
         validate_protocol(bad)
 
 
-def test_opus_reuse_allows_only_unchanged_14day_verifier(tmp_path):
+@pytest.mark.parametrize(("module", "used", "unrelated"), [
+    ("aruba_formal_inputs.py", "verify_14_preparation", "prepare_154_inputs"),
+    ("adl.py", "write_state_series_csv", "find_exact_occurrences"),
+])
+def test_opus_reuse_allows_only_unchanged_14day_functions(tmp_path, module, used, unrelated):
     origin = tmp_path / 'origin'
     source = origin / 'source/src/behavior_pattern_mining/evaluation'
     current = tmp_path / 'src/behavior_pattern_mining/evaluation'
     source.mkdir(parents=True)
     current.mkdir(parents=True)
-    old = source / 'aruba_formal_inputs.py'
+    old = source / module
     new = current / old.name
-    old.write_text('def verify_14_preparation(path):\n    return path\n\ndef prepare_154_inputs():\n    return 1\n')
-    new.write_text('def verify_14_preparation(path):\n    return path\n\ndef prepare_154_inputs():\n    return 2\n')
-    name = 'src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py'
+    old.write_text(f'def {used}(path):\n    return path\n\ndef {unrelated}():\n    return 1\n')
+    new.write_text(f'def {used}(path):\n    return path\n\ndef {unrelated}():\n    return 2\n')
+    name = f'src/behavior_pattern_mining/evaluation/{module}'
     _preprocessing_compatible(tmp_path, origin, {name: 'old-hash'}, {name: 'new-hash'})
-    new.write_text('def verify_14_preparation(path):\n    return None\n')
+    new.write_text(f'def {used}(path):\n    return None\n')
     with pytest.raises(ValueError, match='前処理コードが変化'):
         _preprocessing_compatible(tmp_path, origin, {name: 'old-hash'}, {name: 'new-hash'})

@@ -51,6 +51,14 @@ PREPROCESSING_FILES = {
     "src/behavior_pattern_mining/evaluation/adl.py",
     "src/behavior_pattern_mining/config.py",
 }
+UNRELATED_TO_14_DAY_PREPARATION = {
+    "src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py": {
+        "coalesce_adjacent_states", "prepare_154_inputs", "selected_14_preparation", "verify_evaluation5_reuse",
+    },
+    "src/behavior_pattern_mining/evaluation/adl.py": {
+        "find_pattern_occurrences", "find_exact_occurrences", "_exact_occurrences",
+    },
+}
 
 
 def write_json(path, value):
@@ -114,12 +122,10 @@ def validate_protocol(protocol):
         raise ValueError("評価7用の固定モデル・実行条件が一致しません。")
 
 
-def _preprocessing_ast(path):
+def _preprocessing_ast(path, excluded):
     tree = ast.parse(Path(path).read_text(encoding="utf-8"))
-    reusable_only = {"coalesce_adjacent_states", "prepare_154_inputs", "selected_14_preparation",
-                     "verify_evaluation5_reuse"}
     tree.body = [node for node in tree.body if not (
-        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in reusable_only
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in excluded
     )]
     return ast.dump(tree, include_attributes=False)
 
@@ -131,9 +137,9 @@ def _preprocessing_compatible(repo, origin_dir, old_files, current_files):
             continue
         if old_files.get(name) == current_files.get(name):
             continue
-        if (name == "src/behavior_pattern_mining/evaluation/aruba_formal_inputs.py"
-                and _preprocessing_ast(origin_dir / "source" / name)
-                == _preprocessing_ast(repo / name)):
+        excluded = UNRELATED_TO_14_DAY_PREPARATION.get(name)
+        if (excluded and _preprocessing_ast(origin_dir / "source" / name, excluded)
+                == _preprocessing_ast(repo / name, excluded)):
             continue
         raise ValueError(f"再利用元から前処理コードが変化しました: {name}")
 
