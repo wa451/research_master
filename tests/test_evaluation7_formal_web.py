@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from app.evaluation7_formal import child_command, child_environment, launch_from_web, running
+from app.aruba_14_direct_generation import saved_full_proposals
 from scripts import run_evaluation7_generation_batch as batch
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
     MODEL, OPUS_MODEL, condition_name, data_root, exclusive_lock,
@@ -63,6 +64,25 @@ class FormalWebTests(unittest.TestCase):
         environment = child_environment(self.root, send=True)
         self.assertEqual(environment["BEDROCK_MODEL_ID"], OPUS_MODEL)
         self.assertEqual(environment["BPM_ALLOW_EXTERNAL_API"], "1")
+        self.assertIn("--priority-condition", child_command(self.root, priority=True))
+        self.assertNotIn("--priority-condition", child_command(self.root))
+
+    def test_full_discovers_priority_condition_without_all_grid_completion(self):
+        repo = self.root
+        directory = repo / "artifacts/evaluation7_opus55/priority"
+        output = directory / "evaluation7_opus55_v1/results" / condition_name(15, 0)
+        output.mkdir(parents=True)
+        (directory / "ready.json").write_text("{}")
+        (output / "generation_status.json").write_text(json.dumps({
+            "model": OPUS_MODEL, "method": "proposed", "condition": {"K": 15, "h": 0, "days": 14},
+            "generation_complete": True, "processing_complete": True, "expected_runs": [1, 2, 3, 4, 5],
+            "failures": [],
+        }))
+        for index in range(1, 6):
+            self.assertEqual(saved_full_proposals(repo, OPUS_MODEL, 15, 0), [])
+            (output / f"llm_sequences_modes_15_0_14days_{index}.json").write_text("[]")
+        self.assertEqual(saved_full_proposals(repo, OPUS_MODEL, 15, 0), [directory])
+        self.assertFalse((directory / "batch_status.json").exists())
 
     def test_offline_launch_never_spawns(self):
         with patch.dict(os.environ, {"BPM_EVALUATION7_OFFLINE": "1"}), patch("subprocess.Popen") as process:

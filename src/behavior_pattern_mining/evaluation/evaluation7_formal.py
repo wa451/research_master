@@ -38,6 +38,7 @@ MODEL_PROTOCOLS = {
 SCOPE = "evaluation7_generation"
 MAX_WORKERS = 4
 EXPECTED_REQUESTS = 560
+OPUS_PRIORITY_CONDITION = (15, 0)
 PREPROCESSING_PREFIXES = tuple(
     f"src/behavior_pattern_mining/{directory}/"
     for directory in ("config", "data", "states", "network", "visualization")
@@ -115,7 +116,8 @@ def validate_protocol(protocol):
 
 def _preprocessing_ast(path):
     tree = ast.parse(Path(path).read_text(encoding="utf-8"))
-    reusable_only = {"coalesce_adjacent_states", "prepare_154_inputs", "selected_14_preparation"}
+    reusable_only = {"coalesce_adjacent_states", "prepare_154_inputs", "selected_14_preparation",
+                     "verify_evaluation5_reuse"}
     tree.body = [node for node in tree.body if not (
         isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in reusable_only
     )]
@@ -333,6 +335,7 @@ def verify_saved(directory, release, plan, *, repair=False):
     config = runtime_config(protocol)
     limit = protocol["completion"]["application_attempt_limit"]
     groups = {}
+    completed = set()
     for cell in plan["cells"]:
         groups.setdefault((cell["K"], cell["h"]), []).append(cell)
 
@@ -413,12 +416,14 @@ def verify_saved(directory, release, plan, *, repair=False):
                             raise ValueError(f"{name}/{group}: 保存済みmetricsが元応答と一致しません。")
                     if repair and paths["records"].exists():
                         pattern_extractor.recover_formal_mode_checkpoint(target, run, mode, config)
-            _verify_run_outputs(target, k, h, protocol, config, outcomes)
+            if _verify_run_outputs(target, k, h, protocol, config, outcomes):
+                completed.add((k, h))
             requests = target / "requests"
             if requests.is_dir() and any(path.name not in known for path in requests.iterdir()):
                 raise ValueError(f"{name}: 計画外の送信台帳があります。")
     finally:
         formal_send_gate.reset(token)
+    return completed
 
 
 
@@ -467,3 +472,12 @@ def _verify_run_outputs(target, k, h, protocol, config, outcomes):
                 or record["processing_complete"] and len(all_statuses) != len(protocol["run_ids"])
                 or record["generation_complete"] and (expected_failures or not record["processing_complete"])):
             raise ValueError(f"{target.name}: 条件完了記録が送信台帳と一致しません。")
+        return (record["generation_complete"] is True
+                and all((target / f"llm_sequences_modes_{k}_{h}_14days_{run}.json").is_file()
+                        and all(path.is_file() for band in protocol["time_bands"]
+                                for path in pattern_extractor.mode_checkpoint_paths(
+                                    target, run, Path(f"state_transition_{band}.json"),
+                                ).values())
+                        for run in protocol["run_ids"])
+                and not any((target / "requests").glob("*.pending")))
+    return False

@@ -22,7 +22,7 @@ from src.behavior_pattern_mining.llm import pattern_extractor
 from src.behavior_pattern_mining.llm.formal_generation import prepare_call
 from src.behavior_pattern_mining.llm.provenance import confirmed_failure, formal_send_gate, request_payload
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MAX_WORKERS, MODEL, condition_name, conditions, data_root, exclusive_lock, protocol_of,
+    MAX_WORKERS, OPUS_MODEL, OPUS_PRIORITY_CONDITION, condition_name, conditions, data_root, exclusive_lock, protocol_of,
     verify_release, verify_saved, write_json,
 )
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, ledger_progress
@@ -88,14 +88,20 @@ class StopBeforeSend(Exception):
     pass
 
 
-def run_grid(release, config, inputs, results, status_path=None, *, workers=1, cancellation=None, budget_check=None):
+def run_grid(release, config, inputs, results, status_path=None, *, workers=1, cancellation=None, budget_check=None,
+             priority_only=False, verified_completed=()):
     if not 1 <= workers <= MAX_WORKERS:
         raise ValueError(f"並列数は1〜{MAX_WORKERS}です。")
     protocol = protocol_of(release)
     failures = []
-    completed = {}
     active = set()
     order = list(conditions(protocol))
+    if priority_only:
+        if protocol["models"] != [OPUS_MODEL] or OPUS_PRIORITY_CONDITION not in order:
+            raise ValueError("優先条件の生成はOpusのK=15、h=0専用です。")
+        order = [OPUS_PRIORITY_CONDITION]
+    completed = {(k, h): {"K": k, "h": h, "generation_complete": True}
+                 for k, h in order if (k, h) in verified_completed}
     stop_lock = Lock()
     stop_reason = None
     fatal = None
@@ -157,7 +163,7 @@ def run_grid(release, config, inputs, results, status_path=None, *, workers=1, c
     save_status("running")
     with ThreadPoolExecutor(max_workers=workers) as executor:
         try:
-            remaining = iter(order)
+            remaining = (cell for cell in order if cell not in completed)
             inflight = {}
             while True:
                 while len(inflight) < workers and not should_stop():
@@ -205,7 +211,7 @@ def run_web_release(args):
     workspace_lock = (nullcontext() if args.verify else
                       _lock_context(directory.parent / "generation.lock", args.workspace_lock_fd))
     with workspace_lock, _lock_context(directory / "run.lock", args.lock_fd):
-        status_path = directory / "batch_status.json"
+        status_path = directory / ("priority_batch_status.json" if args.priority_condition else "batch_status.json")
         if not args.verify:
             if os.environ.get("BPM_ALLOW_EXTERNAL_API") != "1" or os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
                 raise RuntimeError("正式生成の実API送信が許可されていません。")
@@ -217,6 +223,15 @@ def run_web_release(args):
             protocol = protocol_of(release)
             if read_json(directory / "ready.json")["release"] != release["sha256"]:
                 raise ValueError("正式releaseの準備記録が一致しません。")
+            if args.priority_condition and protocol["models"] != [OPUS_MODEL]:
+                raise ValueError("優先条件の生成はOpusのK=15、h=0専用です。")
+            if args.priority_condition:
+                selected = [cell for cell in plan["cells"] if (cell["K"], cell["h"]) == OPUS_PRIORITY_CONDITION]
+                if len(selected) != 20:
+                    raise ValueError("Opusの優先条件には20要求が必要です。")
+                scope = {**plan, "cells": selected}
+            else:
+                scope = plan
         except Exception as exc:
             if not args.verify:
                 protocol_file = directory / "freeze_manifest.json"
@@ -226,8 +241,14 @@ def run_web_release(args):
                            "generation_complete": False})
             raise
         if args.verify:
-            verify_saved(directory, release, plan)
-            print(f"検証完了: {release['sha256']} / {len(plan['cells'])}要求 / 実APIなし")
+            verified = verify_saved(directory, release, plan)
+            rows = ledger_progress(directory, release, scope, Rates())
+            print(f"検証完了: {release['sha256']} / {len(rows)}要求 / "
+                  f"正常 {sum(row['状態'] in ('正常', '空結果') for row in rows)} / "
+                  f"未実行 {sum(row['状態'] == '未実行' for row in rows)} / "
+                  f"pending {sum(row['pending'] for row in rows)} / "
+                  f"試行記録 {sum(row['attempts'] for row in rows)} / "
+                  f"統合済み条件 {len(verified)} / 実APIなし")
             return 0
         if not args.rates:
             raise ValueError("正式生成の料金設定が必要です。")
@@ -246,7 +267,7 @@ def run_web_release(args):
         signal.signal(signal.SIGTERM, mark_stop)
         signal.signal(signal.SIGINT, mark_stop)
         try:
-            verify_saved(directory, release, plan, repair=True)
+            verified = verify_saved(directory, release, plan, repair=True)
         except Exception as exc:
             write_json(status_path, {"release": release["sha256"], "model": config.model_name,
                        "state": "failed", "error": str(exc), "processing_complete": False,
@@ -257,7 +278,9 @@ def run_web_release(args):
             def budget_check():
                 return sum(row["usd"] for row in ledger_progress(directory, release, plan, rates, running=True)) >= args.budget
         status = run_grid(release, config, base / "inputs", base / "results", status_path,
-                          workers=args.workers, cancellation=stop.exists, budget_check=budget_check)
+                          workers=args.workers, cancellation=stop.exists, budget_check=budget_check,
+                          priority_only=args.priority_condition,
+                          verified_completed=verified if protocol["models"] == [OPUS_MODEL] else ())
         print(json.dumps(status, ensure_ascii=False))
         return 0 if status["generation_complete"] or status["state"] in {"cancelled", "budget"} else 1
 
@@ -277,6 +300,8 @@ def main():
     parser.add_argument("--batch-status", type=Path)
     parser.add_argument("--web-release", type=Path)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--priority-condition", action="store_true",
+                        help="Only the 20 requests for the frozen Opus K=15, h=0 condition.")
     parser.add_argument("--lock-fd", type=int)
     parser.add_argument("--workspace-lock-fd", type=int)
     parser.add_argument("--workers", type=int, default=1)
@@ -288,7 +313,7 @@ def main():
         return run_web_release(args)
     if not all((args.inputs_root, args.results_root, args.batch_status)):
         parser.error("legacy mode requires --inputs-root, --results-root and --batch-status")
-    if (args.verify or args.lock_fd is not None or args.workspace_lock_fd is not None
+    if (args.verify or args.priority_condition or args.lock_fd is not None or args.workspace_lock_fd is not None
             or args.workers != 1 or args.confirm_release or args.rates or args.budget):
         parser.error("Web controls require --web-release")
     config = runtime_config_from_environment()

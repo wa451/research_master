@@ -17,15 +17,17 @@ from app.evaluation7_selection import RELEASE_PATH
 from app.run_activity import lock_in_use
 from app.utils import redact_text
 from src.behavior_pattern_mining.evaluation.evaluation7_formal import (
-    MAX_WORKERS, MODEL, OPUS_MODEL, MODEL_PROTOCOLS, data_root, exclusive_lock, prepare_release, protocol_of,
+    MAX_WORKERS, MODEL, OPUS_MODEL, OPUS_PRIORITY_CONDITION, MODEL_PROTOCOLS, data_root,
+    exclusive_lock, prepare_release, protocol_of,
 )
 from src.behavior_pattern_mining.evaluation.evaluation7_monitor import Rates, expected_cost, ledger_progress
 from src.behavior_pattern_mining.generation_release import read_json
 
 
-def child_command(directory):
-    return [sys.executable, "-I", "-B", "-u", str(directory / "source/scripts/run_evaluation7_generation_batch.py"),
-            "--web-release", str(directory)]
+def child_command(directory, *, priority=False):
+    command = [sys.executable, "-I", "-B", "-u", str(directory / "source/scripts/run_evaluation7_generation_batch.py"),
+               "--web-release", str(directory)]
+    return [*command, "--priority-condition"] if priority else command
 
 
 def child_environment(directory, *, send=False):
@@ -47,8 +49,8 @@ def running(directory, *, workspace=False):
     return lock_in_use(lock)
 
 
-def verify_from_web(directory):
-    command = child_command(directory) + ["--verify"]
+def verify_from_web(directory, *, priority=False):
+    command = child_command(directory, priority=priority) + ["--verify"]
     result = subprocess.run(command, cwd=directory / "source", env=child_environment(directory),
                             capture_output=True, text=True, timeout=120, check=False)
     log = redact_text(result.stdout + result.stderr)
@@ -58,7 +60,7 @@ def verify_from_web(directory):
     return log
 
 
-def launch_from_web(directory, release_id, workers, rates, budget):
+def launch_from_web(directory, release_id, workers, rates, budget, *, priority=False):
     if os.environ.get("BPM_EVALUATION7_OFFLINE") == "1":
         raise RuntimeError("このダッシュボードは外部通信を使用しない設定で起動しています。")
     ready = read_json(directory / "ready.json")
@@ -67,9 +69,10 @@ def launch_from_web(directory, release_id, workers, rates, budget):
     with exclusive_lock(directory.parent / "generation.lock") as workspace_lock, \
             exclusive_lock(directory / "run.lock") as descriptor:
         (directory / "stop.request").unlink(missing_ok=True)
-        command = child_command(directory) + ["--lock-fd", str(descriptor), "--workspace-lock-fd", str(workspace_lock),
-                                              "--confirm-release", release_id,
-                                              "--workers", str(workers), "--rates", *(str(v) for v in vars(rates).values())]
+        command = child_command(directory, priority=priority) + [
+            "--lock-fd", str(descriptor), "--workspace-lock-fd", str(workspace_lock),
+            "--confirm-release", release_id, "--workers", str(workers), "--rates", *(str(v) for v in vars(rates).values()),
+        ]
         if budget is not None:
             command += ["--budget", str(budget)]
         launch_tracked(directory.parents[2], command, cwd=directory / "source",
@@ -151,11 +154,11 @@ def _tail_log(path):
 
 
 @st.fragment(run_every=2)
-def _render_progress(directory, release, plan, rates, previous_running):
+def _render_progress(directory, release, plan, rates, previous_running, priority=False):
     is_running = running(directory)
     if is_running != previous_running:
         st.rerun()
-    status_path = directory / "batch_status.json"
+    status_path = directory / ("priority_batch_status.json" if priority else "batch_status.json")
     status = read_json(status_path) if status_path.is_file() else {}
     rates_path = directory / "rates.json"
     if rates_path.is_file():
@@ -188,7 +191,7 @@ def _render_progress(directory, release, plan, rates, previous_running):
         st.error(redact_text(status["error"]))
     elif status.get("processing_complete"):
         (st.success if status["generation_complete"] else st.warning)(
-            "全560件が正常完了しました。" if status["generation_complete"] else "すべて処理済みですが、形式失敗が残っています。"
+            f"選択範囲の全{len(rows)}件が正常完了しました。" if status["generation_complete"] else "すべて処理済みですが、形式失敗が残っています。"
         )
     elif status.get("state") in {"cancelled", "budget"}:
         label = "中断" if status["state"] == "cancelled" else "概算予算に到達"
@@ -243,12 +246,24 @@ def render_formal_generation(repo: Path, settings: dict):
         st.error(redact_text(str(exc)))
         return
     prepare_action("eval7_prepared", prepare_and_verify, ready=True)
+    priority = False
+    if model == OPUS_MODEL:
+        runner = directory / "source/scripts/run_evaluation7_generation_batch.py"
+        if runner.is_file() and '"--priority-condition"' in runner.read_text(encoding="utf-8"):
+            priority = st.radio("生成する条件",
+                                ["K=15、h=0のみ（20要求）", "全28条件を開始・再開"],
+                                key=f"eval7_generation_scope_{selected}") == "K=15、h=0のみ（20要求）"
+            st.caption("残り27条件は同じreleaseで全28条件を再開します。検証済みの完了条件は再送しません。")
+        if priority:
+            plan = {**plan, "cells": [cell for cell in plan["cells"]
+                                      if (cell["K"], cell["h"]) == OPUS_PRIORITY_CONDITION]}
     with st.expander("前処理と保存先"):
         st.caption(f"再利用　状態表 {ready['state_tables']} · 状態系列 {ready['state_series']} · "
                    f"STN {ready['networks']} · プロンプト {ready['prompts']}")
         st.code(str(directory), language="text")
-    workers = st.slider("同時に処理する条件数の上限", 1, MAX_WORKERS, 1, key="eval7_formal_workers",
-                        help="K・hの組を最大この数だけ並行処理します。並列数を増やすとAPIの利用枠に早く達する場合があります。")
+    workers = 1 if priority else st.slider(
+        "同時に処理する条件数の上限", 1, MAX_WORKERS, 1, key="eval7_formal_workers",
+        help="K・hの組を最大この数だけ並行処理します。並列数を増やすとAPIの利用枠に早く達する場合があります。")
     with st.expander("費用の前提と停止額"):
         a, b = st.columns(2)
         with a:
@@ -272,14 +287,14 @@ def render_formal_generation(repo: Path, settings: dict):
         if st.button("オフラインで検証", disabled=is_running, key="eval7_formal_verify"):
             try:
                 with st.spinner("保存済みの入力と応答を確認中"):
-                    st.code(verify_from_web(directory).strip(), language="text")
+                    st.code(verify_from_web(directory, priority=priority).strip(), language="text")
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 st.error(redact_text(str(exc)))
         verification_log = directory / "verification.log"
         if verification_log.is_file():
             st.code(_tail_log(verification_log), language="text")
     sending_disabled = api_disabled(settings)
-    status_path = directory / "batch_status.json"
+    status_path = directory / ("priority_batch_status.json" if priority else "batch_status.json")
     status = read_json(status_path) if status_path.is_file() else {}
     generated = (status.get("release") == selected and status.get("generation_complete") is True
                  and status.get("processing_complete") is True and not status.get("failures"))
@@ -289,7 +304,7 @@ def render_formal_generation(repo: Path, settings: dict):
     if sending_disabled:
         st.info("外部APIへの送信は無効です。準備と検証を実施できます。")
     if generated:
-        st.success("560要求のパターン生成が完了しています。保存済みの出力で採点に進めます。")
+        st.success(f"選択範囲の{len(plan['cells'])}要求のパターン生成が完了しています。")
     else:
         with st.form(f"eval7_formal_confirm_{selected}", clear_on_submit=True):
             st.markdown("#### パターン生成")
@@ -306,13 +321,13 @@ def render_formal_generation(repo: Path, settings: dict):
                     st.error("有料送信の許可と確認コードを入力してください。")
                 else:
                     try:
-                        launch_from_web(directory, selected, workers, rates, limit or None)
+                        launch_from_web(directory, selected, workers, rates, limit or None, priority=priority)
                         st.rerun()
                     except (OSError, ValueError, RuntimeError) as exc:
                         st.error(redact_text(str(exc)))
     render_formal_scoring(directory, release, settings["dry_run"])
     try:
         with st.expander("生成状況と実行ログ", expanded=is_running):
-            _render_progress(directory, release, plan, rates, is_running)
+            _render_progress(directory, release, plan, rates, is_running, priority)
     except (OSError, KeyError, ValueError) as exc:
         st.error(f"進捗台帳を読めません: {redact_text(str(exc))}")

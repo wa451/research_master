@@ -24,6 +24,34 @@ class GenerationGridTests(unittest.TestCase):
         self.assertEqual(invoke.call_count, 2)
         self.assertTrue(status["generation_complete"])
 
+    def test_opus_priority_and_remaining_grid_do_not_repeat_a_condition(self):
+        protocol = self.release["payload"]["protocol"]
+        protocol["models"] = [batch.OPUS_MODEL]
+        protocol["aruba"] = {"n_states": [10, 15, 20, 25, 30, 35, 40],
+                             "hamming_thresholds": [0, 1, 2, 3]}
+        protocol["run_ids"] = list(range(1, 6))
+        self.config.model_name = batch.OPUS_MODEL
+        with patch.object(batch.pattern_extractor, "main") as invoke:
+            primary = batch.run_grid(self.release, self.config, Path("inputs"), Path("results"), priority_only=True)
+            self.assertEqual(primary["conditions"], [{"K": 15, "h": 0, "generation_complete": True}])
+            self.assertEqual(invoke.call_count, 1)
+            self.assertEqual(invoke.call_args.kwargs["days"], 14)
+            self.assertEqual(invoke.call_args.kwargs["run_ids"], [1, 2, 3, 4, 5])
+            invoke.reset_mock()
+            resumed = batch.run_grid(self.release, self.config, Path("inputs"), Path("results"),
+                                     verified_completed={(15, 0)})
+            self.assertEqual(invoke.call_count, 27)
+            self.assertNotIn((15, 0), [(call.kwargs["n_states"], call.kwargs["hamming_threshold"])
+                                       for call in invoke.call_args_list])
+            self.assertTrue(resumed["generation_complete"])
+            self.assertEqual(len(resumed["conditions"]), 28)
+
+    def test_priority_rejects_sol(self):
+        with patch.object(batch.pattern_extractor, "main") as invoke:
+            with self.assertRaisesRegex(ValueError, "Opus"):
+                batch.run_grid(self.release, self.config, Path("inputs"), Path("results"), priority_only=True)
+            invoke.assert_not_called()
+
     def test_confirmed_failure_continues_to_independent_condition(self):
         failure = {"run": 1, "time_band": "Morning", "status": "failed"}
         with patch.object(batch.pattern_extractor, "main", side_effect=[

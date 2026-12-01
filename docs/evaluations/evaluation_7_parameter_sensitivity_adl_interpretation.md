@@ -4,6 +4,8 @@
 
 Claude Opus 5.5の評価7は、GPT-6.2 Sol版と同じ28条件・5 run・4時間帯（560要求）を生成専用workerで実行できる。Opus用protocol/release/要求契約と保存先はSol版から分離され、通常のAPI許可は既定OFF。Opus版の評価7本体・採点・条件選定は提供せず、下流K/hにも使用しない。評価5・6・8・9・10の選定元はGPT-6.2 Solの正式manifestである。
 
+Opusは同じ凍結済み560要求計画からK=15、h=0（学習14日、5 run×4時間帯）の20要求だけを先に実行できる。結果は計画上の同じ条件ディレクトリに保存する。全条件を同じreleaseで再開すると、正常応答と統合済み出力の一致を検証できた条件を完了済みとして扱う。優先条件だけの完了記録では、全28条件の評価7を完了扱いにしない。[ダッシュボード手順](../operations/dashboard.md#opusのk15h0を優先生成する)
+
 > **モデル別保存:** 個別センサ条件のLLM JSON/checkpointは `results/<model>/aruba_individual_{K}_{h}_{days}days/`、holdout既定の正式な複数run集計は `results/<model>/7_param_search_14d_5runs_individual_holdout/` に保存する。部屋統合条件は互換の `aruba_{K}_{h}_{days}days/` と `7_param_search_14d_5runs_holdout/` を使う。`_holdout` がない旧出力先はlegacy全220日成果物として保持する。state seriesとnetworkは `output/<model>/` / `picture/` に残すが、表現名を含むパスで分離する。
 
 ## 目的

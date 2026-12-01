@@ -16,6 +16,34 @@ from scripts.prepare_downstream_release import prepare, protocol_paths
 from src.behavior_pattern_mining.generation_release import read_json, sha256
 
 
+def saved_full_proposals(repo, model, k, h):
+    protocol_id, _, workspace = MODEL_PROTOCOLS[model]
+    condition = condition_name(k, h)
+    if model == MODEL:
+        candidates = [repo / RELEASE_PATH]
+    else:
+        candidates = sorted(path.parent for path in (repo / workspace).glob("*/ready.json"))
+    ready = []
+    for origin in candidates:
+        output = origin / protocol_id / "results" / condition
+        if not all((output / f"llm_sequences_modes_{k}_{h}_14days_{run}.json").is_file()
+                   for run in range(1, 6)):
+            continue
+        if model != MODEL:
+            try:
+                status = read_json(output / "generation_status.json")
+            except (OSError, ValueError):
+                continue
+            if (status.get("model") != model or status.get("method") != "proposed"
+                    or status.get("condition") != {"K": k, "h": h, "days": 14}
+                    or status.get("expected_runs") != list(range(1, 6))
+                    or status.get("generation_complete") is not True
+                    or status.get("processing_complete") is not True or status.get("failures")):
+                continue
+        ready.append(origin)
+    return ready
+
+
 def render(repo: Path, settings: dict):
     st.markdown("### 14日・Full LLM単独のパターン生成")
     st.caption("評価7の選定条件と検証済み状態表を使用し、5 run × 4時間帯を生成します。")
@@ -57,17 +85,14 @@ def render(repo: Path, settings: dict):
                                  (("評価6",), "パターン生成・14日・Full LLM単独"))
 
     st.markdown("#### Fullの評価・採点")
-    protocol_id, _, workspace7 = MODEL_PROTOCOLS[model_id]
+    protocol_id, _, _ = MODEL_PROTOCOLS[model_id]
     condition7 = condition_name(k, h)
     filename = f"llm_sequences_modes_{k}_{h}_14days_1.json"
-    if model_id == MODEL:
-        candidates = [repo / RELEASE_PATH]
-    else:
-        candidates = sorted(path.parent for path in (repo / workspace7).glob("*/batch_status.json"))
-    candidates = [origin for origin in candidates if
-                  (origin / protocol_id / "results" / condition7 / filename).is_file()]
+    candidates = saved_full_proposals(repo, model_id, k, h)
     if not candidates:
         st.info("同一モデル・選定K/hの保存済みFull提案手法がありません。")
+        if model_id != MODEL:
+            st.caption("評価7の同じモデルで、選定K/hの5 runが完了すると採点できます。")
         st.caption(f"LLM単独の生成完了: {'5/5 run' if generation_complete(plans) else '未確認'}")
         return
     origin = st.selectbox("Full提案手法の評価7 release", candidates, format_func=lambda path: path.name)
