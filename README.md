@@ -81,14 +81,14 @@ results/
 
 各モデル配下には、`aruba_<K>_<h>_<days>days/`（提案手法の統合JSON・mode checkpoint・usage）、`llm_direct_.../`、`5_pattern_quality_fixed/`、`6_adl_match/`、`7_param_search_14d_5runs/`、`8_.../`、`9_hestia/`、`10_switchbot/` が従来の下位構造を保って作成されます。同じモデルではcheckpointを再利用し、別モデルは別ディレクトリになるため再利用しません。明示的な `--output-dir` を使う場合も `model_metadata.json` と実行モデルが一致しなければ停止します。
 
-| provider model ID | result directory |
-|---|---|
-| `gemini-2.5-pro` | `gemini-2.5-pro` |
-| `us.anthropic.claude-haiku-4-5-20251001-v1:0` | `claude-haiku-4.5` |
-| `us.anthropic.claude-sonnet-4-6` | `claude-sonnet-4.6` |
-| `us.openai.gpt-5.6-luna` | `gpt-5.6-luna` |
-| `us.openai.gpt-5.6-terra` | `gpt-5.6-terra` |
-| `us.openai.gpt-5.6-sol` | `gpt-5.6-sol` |
+| provider model ID                               | result directory      |
+| ----------------------------------------------- | --------------------- |
+| `gemini-2.5-pro`                              | `gemini-2.5-pro`    |
+| `us.anthropic.claude-haiku-4-5-20251001-v1:0` | `claude-haiku-4.5`  |
+| `us.anthropic.claude-sonnet-4-6`              | `claude-sonnet-4.6` |
+| `us.openai.gpt-5.6-luna`                      | `gpt-5.6-luna`      |
+| `us.openai.gpt-5.6-terra`                     | `gpt-5.6-terra`     |
+| `us.openai.gpt-5.6-sol`                       | `gpt-5.6-sol`       |
 
 旧Gemini成果物の移行は次で再検証できます。既定ではコピーだけを行い、元成果物を残します。
 
@@ -166,18 +166,18 @@ AWS Access Key IDやSecret Access KeyをソースコードやREADMEへ記載せ�
 
 ## ディレクトリ
 
-| パス | 役割 |
-|---|---|
-| `configs/` | 共通設定、センサー対応、ADL最小時間設定 |
-| `docs/` | パイプライン、再現手順、評価仕様、既知の不一致 |
-| `prompts/` | 実行時に読むLLMプロンプト |
-| `scripts/` | 実験・評価の実行入口 |
-| `src/behavior_pattern_mining/` | 前処理、抽出、LLM処理、評価の実装 |
-| `tests/` | `unittest` ベースの回帰テスト |
-| `state/` | 代表状態テーブル |
-| `picture/` | 状態遷移JSON、遷移図、timeline図 |
-| `output/` | LLM出力、ベースライン、中間生成物 |
-| `results/` | 後段評価の集計結果 |
+| パス                             | 役割                                           |
+| -------------------------------- | ---------------------------------------------- |
+| `configs/`                     | 共通設定、センサー対応、ADL最小時間設定        |
+| `docs/`                        | パイプライン、再現手順、評価仕様、既知の不一致 |
+| `prompts/`                     | 実行時に読むLLMプロンプト                      |
+| `scripts/`                     | 実験・評価の実行入口                           |
+| `src/behavior_pattern_mining/` | 前処理、抽出、LLM処理、評価の実装              |
+| `tests/`                       | `unittest` ベースの回帰テスト                |
+| `state/`                       | 代表状態テーブル                               |
+| `picture/`                     | 状態遷移JSON、遷移図、timeline図               |
+| `output/`                      | LLM出力、ベースライン、中間生成物              |
+| `results/`                     | 後段評価の集計結果                             |
 
 Pythonファイル単位の台帳は [docs/architecture/python_file_inventory.md](docs/architecture/python_file_inventory.md)、成果物の扱いは [docs/operations/artifact_policy.md](docs/operations/artifact_policy.md) にあります。
 
@@ -185,18 +185,18 @@ Pythonファイル単位の台帳は [docs/architecture/python_file_inventory.md
 
 次は `configs/default.yaml` の値です。
 
-| 項目 | 既定値 |
-|---|---:|
-| データセット | `aruba` |
-| 代表状態数 K | `15` |
-| ハミング距離閾値 h | `1` |
-| 分析期間 | `154`日 |
-| サンプリング間隔 | `1s` |
-| 遅延OFF窓幅 | `5`秒 |
-| LLM provider | `bedrock` |
-| Bedrock model ID | `us.openai.gpt-5.6-sol` |
-| Gemini model（Gemini選択時） | `gemini-2.5-pro` |
-| Temperature | Gemini等で `0.2`。BedrockのGPT-5.6 Sol/Terra/LunaではConverse APIが `temperature` を受け付けないため送信せず、Bedrockの既定値を使う（成果物メタデータは `null`）。 |
+| 項目                         |                                                                                                                                                                   既定値 |
+| ---------------------------- | -----------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| データセット                 |                                                                                                                                                                `aruba` |
+| 代表状態数 K                 |                                                                                                                                                                   `15` |
+| ハミング距離閾値 h           |                                                                                                                                                                    `1` |
+| 分析期間                     |                                                                                                                                                                `154`日 |
+| サンプリング間隔             |                                                                                                                                                                   `1s` |
+| 遅延OFF窓幅                  |                                                                                                                                                                  `5`秒 |
+| LLM provider                 |                                                                                                                                                              `bedrock` |
+| Bedrock model ID             |                                                                                                                                                `us.openai.gpt-5.6-sol` |
+| Gemini model（Gemini選択時） |                                                                                                                                                       `gemini-2.5-pro` |
+| Temperature                  | Gemini等で `0.2`。BedrockのGPT-5.6 Sol/Terra/LunaではConverse APIが `temperature` を受け付けないため送信せず、Bedrockの既定値を使う（成果物メタデータは `null`）。 |
 
 論文採用条件では `K=15, h=0` を使う評価があります。共通既定値と論文採用条件を混同せず、[docs/research/paper_parameters.md](docs/research/paper_parameters.md) と各評価文書の明示引数を確認してください。この差は [KI-01](docs/research/known_issues.md#ki-01) として判断保留です。
 
@@ -225,18 +225,18 @@ uv run python scripts/run_all.py
 
 ## 評価文書
 
-| 評価 | 内容 | 文書 |
-|---:|---|---|
-| 1 | K・ハミング距離の感度分析（旧評価と評価7への案内） | [evaluation_1_parameter_sensitivity.md](docs/evaluations/evaluation_1_parameter_sensitivity.md) |
-| 2 | 提案手法の複数run評価 | [evaluation_2_proposed_method_5runs.md](docs/evaluations/evaluation_2_proposed_method_5runs.md) |
-| 3 | direct-log LLM baselineとの比較 | [evaluation_3_direct_log_baseline_comparison.md](docs/evaluations/evaluation_3_direct_log_baseline_comparison.md) |
-| 4 | ラベル付きCASASによる単一手法ADL評価 | [evaluation_4_labeled_casas_adl.md](docs/evaluations/evaluation_4_labeled_casas_adl.md) |
-| 5 | パターン単位のADL-grounded/Useless評価 | [evaluation_5_adl_correspondence.md](docs/evaluations/evaluation_5_adl_correspondence.md) |
-| 6 | LLM解釈ラベルとADL重なりラベルのset比較 | [evaluation_6_adl_interpretation_set.md](docs/evaluations/evaluation_6_adl_interpretation_set.md) |
-| 7 | 全条件探索と上位条件の複数run感度評価 | [evaluation_7_parameter_sensitivity_adl_interpretation.md](docs/evaluations/evaluation_7_parameter_sensitivity_adl_interpretation.md) |
-| 8 | 頻度帯別ADL整合性評価 | [evaluation_8_frequency_stratified_adl_consistency.md](docs/evaluations/evaluation_8_frequency_stratified_adl_consistency.md) |
-| 9 | Hestia合成ログによる系列回収・ADL意味対応 | [evaluation_9_hestia.md](docs/evaluations/evaluation_9_hestia.md) |
-| 10 | SwitchBot実宅ログの時間ホールドアウト評価 | [evaluation_10_switchbot_holdout.md](docs/evaluations/evaluation_10_switchbot_holdout.md) |
+| 評価 | 内容                                               | 文書                                                                                                                                 |
+| ---: | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+|    1 | K・ハミング距離の感度分析（旧評価と評価7への案内） | [evaluation_1_parameter_sensitivity.md](docs/evaluations/evaluation_1_parameter_sensitivity.md)                                       |
+|    2 | 提案手法の複数run評価                              | [evaluation_2_proposed_method_5runs.md](docs/evaluations/evaluation_2_proposed_method_5runs.md)                                       |
+|    3 | direct-log LLM baselineとの比較                    | [evaluation_3_direct_log_baseline_comparison.md](docs/evaluations/evaluation_3_direct_log_baseline_comparison.md)                     |
+|    4 | ラベル付きCASASによる単一手法ADL評価               | [evaluation_4_labeled_casas_adl.md](docs/evaluations/evaluation_4_labeled_casas_adl.md)                                               |
+|    5 | パターン単位のADL-grounded/Useless評価             | [evaluation_5_adl_correspondence.md](docs/evaluations/evaluation_5_adl_correspondence.md)                                             |
+|    6 | LLM解釈ラベルとADL重なりラベルのset比較            | [evaluation_6_adl_interpretation_set.md](docs/evaluations/evaluation_6_adl_interpretation_set.md)                                     |
+|    7 | 全条件探索と上位条件の複数run感度評価              | [evaluation_7_parameter_sensitivity_adl_interpretation.md](docs/evaluations/evaluation_7_parameter_sensitivity_adl_interpretation.md) |
+|    8 | 頻度帯別ADL整合性評価                              | [evaluation_8_frequency_stratified_adl_consistency.md](docs/evaluations/evaluation_8_frequency_stratified_adl_consistency.md)         |
+|    9 | Hestia合成ログによる系列回収・ADL意味対応          | [evaluation_9_hestia.md](docs/evaluations/evaluation_9_hestia.md)                                                                     |
+|   10 | SwitchBot実宅ログの時間ホールドアウト評価          | [evaluation_10_switchbot_holdout.md](docs/evaluations/evaluation_10_switchbot_holdout.md)                                             |
 
 評価4〜10はStreamlitの薄いCLIラッパーからも実行できます。使い方は [docs/operations/dashboard.md](docs/operations/dashboard.md) を参照してください。
 
