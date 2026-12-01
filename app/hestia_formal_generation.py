@@ -208,7 +208,10 @@ def render_scoring(repo: Path, release: Path, settings: dict):
     elif destination.exists():
         st.warning("途中の出力があります。採点ログを確認してください。")
     elif not ready:
-        st.info("パターン未生成、または未完了のrunがあります。")
+        st.info("採点保留。完了記録が予定の360 runと一致していません。")
+        counts = progress(results, (model,), DAYS)
+        st.caption(f"予定1,440要求 · 台帳の正常応答 {counts['success']}・形式失敗 {counts['failed']}"
+                   f"・pending {counts['pending']}")
     if st.button("評価・採点のみを実行", key="hestia_score",
                  disabled=not ready or active or destination.exists() or settings["dry_run"]
                  or lock_in_use(results / ".generation.lock")):
@@ -246,7 +249,7 @@ def render(repo: Path, settings: dict):
             render_scoring(repo, scoring_release, settings)
     candidates = releases(repo)
     if not candidates:
-        st.warning("利用可能なHestia並列生成releaseがありません。凍結と契約の準備が必要です。")
+        st.warning("現行の生成画面に対応するHestia releaseがありません。")
         return
     release = st.selectbox("正式release", candidates, format_func=lambda p: p.name, key="hestia_release")
     _, results = paths(release)

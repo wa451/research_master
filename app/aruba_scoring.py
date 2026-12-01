@@ -1,5 +1,6 @@
 """Build score-only invocations for verified downstream Aruba generation."""
 from pathlib import Path
+import re
 import sys
 
 import streamlit as st
@@ -45,9 +46,12 @@ def scoring_command(release, settings, inputs, generated, protocol, *, repo=None
 
 def render_scoring(repo, release, settings, inputs, generated, plans, generation_lock):
     st.markdown("#### 評価・採点")
-    if not plans or not generation_complete(plans):
-        st.caption("パターン生成が正常完了すると、評価・採点に進めます。")
-        return
+    generated_ready = bool(plans and generation_complete(plans))
+    if not generated_ready:
+        st.caption("生成完了記録または必要なパターンが揃っていません。")
+        if not (inputs / "input_preparation_154.json").is_file():
+            st.info("154日版の入力準備記録がありません。")
+            return
     try:
         protocol = verified_release(release)["payload"]["protocol"]
         command, destination = scoring_command(release, settings, inputs, generated, protocol, repo=repo)
@@ -61,14 +65,21 @@ def render_scoring(repo, release, settings, inputs, generated, plans, generation
     markers = [destination / "evaluation5_summary.json"] if evaluation == "評価5" else [
         destination / band / "evaluation8_summary.json" for band in ("tertile", "fixed")
     ]
+    st.code(str(destination), language="text")
     running = lock_in_use(lock)
     complete = ((destination / "offline_scoring_receipt.json").is_file()
                 and all(path.is_file() for path in markers))
     missing_baselines = []
     if evaluation == "評価5":
         baselines = destination.with_name("evaluation5_154days_baselines")
+        st.code(str(baselines), language="text")
         missing_baselines = [name for name in ("frequency", "rule-light", "rule-medium", "rule-strong")
                              if not (baselines / f"{name}.json").is_file()]
+        for method in ("fp_growth", "fp_growth_filtered"):
+            cache_name = re.compile(rf"evaluation5_{method}_[0-9a-f]{{16}}\.csv")
+            if not any(path.is_file() and cache_name.fullmatch(path.name)
+                       for path in (baselines / "cache").glob(f"evaluation5_{method}_*.csv")):
+                missing_baselines.append(method)
         if missing_baselines:
             st.warning("保存済みbaselineが不足しています: " + ", ".join(missing_baselines))
     has_outputs = destination.is_dir() and any(destination.iterdir())
@@ -83,7 +94,7 @@ def render_scoring(repo, release, settings, inputs, generated, plans, generation
         from app.command_builder import command_preview
         st.code(command_preview(command), language="bash")
     if st.button("評価・採点のみを実行", key=f"aruba154_score_{evaluation}",
-                 disabled=settings["dry_run"] or running or destination.exists()
+                 disabled=settings["dry_run"] or not generated_ready or running or destination.exists()
                  or bool(missing_baselines) or lock_in_use(generation_lock)):
         try:
             _launch(command, repo, release, lock, log, activity=((evaluation,), "採点"), target=destination)
