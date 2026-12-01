@@ -107,7 +107,7 @@ def default_paths() -> dict[str, Path]:
     }
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv=None) -> argparse.Namespace:
     paths = default_paths()
     parser = argparse.ArgumentParser(
         description="Evaluation 5: useful non-redundant, fragmentation, and contextless-useless rates"
@@ -288,6 +288,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--saved-baselines-only", action="store_true",
                         help="Require saved baseline inputs and never generate a missing baseline.")
+    parser.add_argument("--baseline-manifest", type=Path,
+                        help="Use the verified shared baseline bundle in this manifest's directory.")
     parser.add_argument(
         "--no-auto-generate-baselines",
         action="store_true",
@@ -304,7 +306,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip missing proposed run files instead of stopping. Skipped files are recorded in summary JSON.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def path_for_run(base_path: Path, run: int, template: str | None) -> Path:
@@ -462,8 +464,63 @@ def baseline_cache_key(args: argparse.Namespace, train_period, baseline_kind: st
 
 
 def baseline_cache_path(args: argparse.Namespace, method: str, baseline_kind: str, train_period) -> Path:
+    saved_paths = getattr(args, "shared_baseline_paths", {})
+    if method in saved_paths:
+        return saved_paths[method]
     key = baseline_cache_key(args, train_period, baseline_kind)
     return args.baseline_cache_dir / f"evaluation5_{method}_{key}.csv"
+
+
+SHARED_BASELINE_NAMES = {
+    "frequency": "frequency.json",
+    "rule_light": "rule-light.csv",
+    "rule_medium": "rule-medium.csv",
+    "rule_strong": "rule-strong.csv",
+}
+
+
+def use_shared_baseline_directory(args, directory):
+    for method, filename in SHARED_BASELINE_NAMES.items():
+        setattr(args, f"patterns_{method}", directory / filename)
+    args.baseline_cache_dir = directory / "cache"
+
+
+def baseline_input_contract(args, preparation, train_period):
+    fields = ("fp_min_support", "fp_top_k", "fp_min_len", "fp_max_len",
+              "fp_max_median_duration_seconds", "fp_max_p90_duration_seconds",
+              "transition_top_k", "transition_min_prob", "transition_min_len", "transition_max_len")
+    return {
+        "input_sha256": {key: preparation["files"][preparation[key]] for key in
+                         ("source", "sensor_map", "state_table", "state_series", "selection_manifest")},
+        "condition": {key: preparation[key] for key in
+                      ("days", "n_states", "hamming_threshold", "smoothing_window_sec")},
+        "train_period": [time.isoformat() for time in train_period],
+        "frequency_settings": [FREQUENCY_MIN_SEQUENCE_LENGTH, FREQUENCY_MAX_SEQUENCE_LENGTH, FREQUENCY_TOP_K],
+        "other_state_labels": sorted(args.other_state_labels),
+        **{key: getattr(args, key) for key in fields},
+    }
+
+
+def validate_shared_baselines(args, preparation, train_period):
+    from src.behavior_pattern_mining.generation_release import sha256
+    record = json.loads(args.baseline_manifest.read_text(encoding="utf-8"))
+    if record.get("schema_version") != 1 or record.get("contract") != baseline_input_contract(args, preparation, train_period):
+        raise ValueError("Evaluation 5 baseline inputs or extraction settings do not match this preparation")
+    directory = args.baseline_manifest.parent.resolve()
+    expected = {*SHARED_BASELINE_NAMES, *FP_GROWTH_METHODS, TRANSITION_METHOD}
+    if set(record["outputs"]) != expected:
+        raise ValueError("Evaluation 5 shared baseline manifest must describe all controls")
+    for method, output in record["outputs"].items():
+        path = directory / output["path"]
+        if method in SHARED_BASELINE_NAMES:
+            valid = path == directory / SHARED_BASELINE_NAMES[method]
+        else:
+            valid = (path.parent == args.baseline_cache_dir.resolve() and path.suffix == ".csv"
+                     and path.name.startswith(f"evaluation5_{method}_"))
+        if not valid or not path.is_file() or sha256(path) != output["sha256"]:
+            raise ValueError(f"Evaluation 5 baseline path or checksum mismatch: {path}")
+        if method not in SHARED_BASELINE_NAMES:
+            args.shared_baseline_paths[method] = path
 
 
 def load_or_build_fp_growth_baselines(
@@ -794,8 +851,27 @@ def evaluate_one_run(
     }
 
 
+def load_evaluation5_data(args):
+    raw_labels = parse_labeled_casas_intervals(args.labeled_casas, wake_window_minutes=args.wake_window_minutes)
+    labels = expand_adl_intervals_for_evaluation5(raw_labels)
+    states = load_state_series_csv(args.state_series)
+    periods = compute_time_split_periods(
+        labels=labels, state_intervals=states, train_ratio=args.train_ratio,
+        train_start_date=parse_optional_datetime(args.train_start_date),
+        train_end_date=parse_optional_datetime(args.train_end_date),
+        test_start_date=parse_optional_datetime(args.test_start_date),
+        test_end_date=parse_optional_datetime(args.test_end_date),
+    )
+    return raw_labels, labels, states, periods
+
+
 def main() -> None:
     args = parse_args()
+    if args.baseline_manifest is not None:
+        if not args.saved_baselines_only or not args.enable_fp_growth_baseline or not args.enable_transition_baseline:
+            raise ValueError("A shared baseline manifest requires saved-only scoring with FP-Growth and Transition")
+        use_shared_baseline_directory(args, args.baseline_manifest.parent)
+        args.shared_baseline_paths = {}
     if args.saved_baselines_only:
         args.no_auto_generate_baselines = True
         args.use_baseline_cache = True
@@ -805,6 +881,8 @@ def main() -> None:
             raise FileNotFoundError("Missing saved baseline patterns: " + ", ".join(map(str, missing)))
     from src.behavior_pattern_mining.generation_release import active_release
     release = active_release()
+    if args.baseline_manifest is not None and not release:
+        raise ValueError("Shared Evaluation 5 baselines require a formal release")
     if release:
         from types import SimpleNamespace
         from src.behavior_pattern_mining.evaluation.aruba_formal_inputs import verify_154_generation
@@ -831,7 +909,8 @@ def main() -> None:
             raise ValueError("formal Evaluation 5 requires fresh namespace and complete runs")
         for name in ("patterns_frequency", "patterns_rule_light", "patterns_rule_medium", "patterns_rule_strong"):
             path = getattr(args, name).resolve()
-            if args.saved_baselines_only and (namespace not in path.parts or release["sha256"] not in path.parts):
+            if (args.saved_baselines_only and args.baseline_manifest is None
+                    and (namespace not in path.parts or release["sha256"] not in path.parts)):
                 raise ValueError("Saved baseline paths must use the matching formal release namespace")
             if not args.saved_baselines_only and (namespace not in path.parts or path.exists()):
                 raise ValueError("formal Evaluation 5 baseline outputs must be new and release-scoped")
@@ -846,12 +925,7 @@ def main() -> None:
     if not args.state_series.exists():
         raise FileNotFoundError(f"--state-series does not exist: {args.state_series}")
 
-    raw_labels = parse_labeled_casas_intervals(
-        args.labeled_casas,
-        wake_window_minutes=args.wake_window_minutes,
-    )
-    labels = expand_adl_intervals_for_evaluation5(raw_labels)
-    state_intervals = load_state_series_csv(args.state_series)
+    raw_labels, labels, state_intervals, (train_period, test_period) = load_evaluation5_data(args)
     state_low_information_map = load_state_low_information_map(
         state_definition_path=args.state_definition,
         state_network_json_path=args.state_network_json,
@@ -862,15 +936,8 @@ def main() -> None:
         state_low_information_map,
         other_state_labels=set(args.other_state_labels),
     )
-    train_period, test_period = compute_time_split_periods(
-        labels=labels,
-        state_intervals=state_intervals,
-        train_ratio=args.train_ratio,
-        train_start_date=parse_optional_datetime(args.train_start_date),
-        train_end_date=parse_optional_datetime(args.train_end_date),
-        test_start_date=parse_optional_datetime(args.test_start_date),
-        test_end_date=parse_optional_datetime(args.test_end_date),
-    )
+    if args.baseline_manifest is not None:
+        validate_shared_baselines(args, preparation, train_period)
     train_labels = clip_adl_intervals(labels, *train_period)
     test_labels = clip_adl_intervals(labels, *test_period)
     train_state_intervals = clip_state_intervals(state_intervals, *train_period)

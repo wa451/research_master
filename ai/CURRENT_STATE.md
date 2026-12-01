@@ -1,8 +1,7 @@
 # 現在のチェックポイント
 
-更新日: 2026-11-30。Hestia正式生成は未開始。外部APIは明示許可まで使用しない。
+更新日 2026-12-01。状況と保存先は[採点記録](../docs/research/offline_scoring_readiness_2026-12-01.md)。
 
-- 評価9はユーザー確認により、検証済み評価7選定値K=15/h=0・平滑化5秒を使用。選定release `d243a2b55c528bf367c8b356c97330deb72a4f3c439ad4f48abf88f43cc16806` のmanifestを画面の検証・開始時に照合する。
-- 新release `540a66ea7547b445724261dd3e07f0cb21f13d99eb538ef5974aa743dd0d4fe7` は `artifacts/hestia_parallel_generation/`。72条件を新規前処理し144契約・2,880要求（両モデル各1,440）を検証。正式送信・応答・pendingは0件。旧K=10/h=2 releaseは変更せず保持。
-- 評価9の操作は `app/hestia_formal_generation.py`、入口は `scripts/run_hestia_generation.py`。両モデルの実workerを通信遮断下でモック検証。AWS利用条件とvenv全体の改変検出は未確認。
-- 評価5〜10のOpus対応は別worktree `hestia-parallel-generation` のコミット `0abcdca` から継続。評価9以外の画面・worker・下流release接続は未完了。下流K/hはSol評価7選定を共用する方針。
+- 評価5は7種、評価9は72条件の非LLM baselineを両モデルで共用。準備は [prepare_saved_baselines.py](../scripts/prepare_saved_baselines.py)、採点は [run_saved_pattern_scoring.py](../scripts/run_saved_pattern_scoring.py)。[オフライン手順](../docs/operations/offline_scoring_guard.md)を参照。
+- Solは評価5・9の比較採点済み。Opusのパターン完了は評価5が0/5 run、評価9が143/360 run。残りのLLM成果物が正式に揃えば、同じbaselineで採点できる。
+- 評価6は実観測終端でSol Full・StrictとOpus Strictを正式採点済み。Opus Fullは同モデルの14日提案5 runが未充足。

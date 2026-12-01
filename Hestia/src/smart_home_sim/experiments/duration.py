@@ -479,6 +479,7 @@ def score_duration(
     *,
     diagnostics_root: Path | None = None,
     train_days: list[int] | None = None,
+    frequency_root: Path | None = None,
 ) -> list[dict[str, Any]]:
     experiments = (duration_experiments(output) if train_days is None else
                    [(days, output / "windows" / f"train_{days}d") for days in train_days])
@@ -511,11 +512,26 @@ def score_duration(
                     run_settings["seed"],
                 ] = artifact_run
         for selected in methods:
-            if diagnostics_root is None:
+            if diagnostics_root is None and frequency_root is None:
                 current = score_runs(selected_runs, selected, artifact_runs)
             else:
-                current = score_runs(selected_runs, selected, artifact_runs,
-                                     diagnostics_root=diagnostics_root / f"train_{days}d")
+                frequency_paths = None
+                if selected == "frequency" and frequency_root is not None:
+                    frequency_paths = {
+                        run: frequency_root / run.relative_to(output) / "predictions/frequency.json"
+                        for run in selected_runs
+                    }
+                current = score_runs(
+                    selected_runs,
+                    selected,
+                    artifact_runs,
+                    diagnostics_root=(
+                        diagnostics_root / f"train_{days}d"
+                        if diagnostics_root is not None
+                        else None
+                    ),
+                    frequency_paths=frequency_paths,
+                )
             for row in current:
                 row.update(train_days=days, test_days=settings["test_days"])
                 row["model"] = _model(row, run_by_key, artifact_run_by_key)

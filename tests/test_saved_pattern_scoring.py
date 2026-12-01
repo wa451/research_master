@@ -1,5 +1,6 @@
 """Check the score-only dashboard command and missing saved artifacts."""
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import tempfile
@@ -8,10 +9,51 @@ from unittest.mock import patch
 
 from app import aruba_scoring
 from scripts import evaluate_adl_correspondence as eval5
+from src.behavior_pattern_mining.generation_release import sha256
 from scripts.run_saved_pattern_scoring import input_inventory
 
 
 class SavedPatternScoringTests(unittest.TestCase):
+    def test_eval5_verifies_shared_bundle_by_input_contents_and_extraction_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            args = eval5.parse_args(["--state-series", "unused", "--labeled-casas", "unused",
+                                     "--state-definition", "unused"])
+            args.baseline_manifest = root / "baseline_manifest.json"
+            args.shared_baseline_paths = {}
+            eval5.use_shared_baseline_directory(args, root)
+            args.baseline_cache_dir.mkdir()
+            methods = dict(eval5.SHARED_BASELINE_NAMES)
+            for method in (*eval5.FP_GROWTH_METHODS, eval5.TRANSITION_METHOD):
+                methods[method] = f"cache/evaluation5_{method}_fixture.csv"
+            outputs = {}
+            for method, name in methods.items():
+                path = root / name
+                path.write_text("fixture")
+                outputs[method] = {"path": name, "sha256": sha256(path)}
+
+            def preparation(prefix):
+                inputs = {key: f"{prefix}/{key}" for key in
+                          ("source", "sensor_map", "state_table", "state_series", "selection_manifest")}
+                return {**inputs, "files": {path: key for key, path in inputs.items()},
+                        "days": 154, "n_states": 15, "hamming_threshold": 0, "smoothing_window_sec": 5}
+
+            period = datetime(2010, 11, 4), datetime(2011, 4, 7)
+            args.baseline_manifest.write_text(json.dumps({
+                "schema_version": 1, "outputs": outputs,
+                "contract": eval5.baseline_input_contract(args, preparation("sol"), period),
+            }))
+            eval5.validate_shared_baselines(args, preparation("opus"), period)
+            self.assertEqual(eval5.baseline_cache_path(args, "fp_growth", "fp_growth", period),
+                             root / methods["fp_growth"])
+            different = preparation("opus")
+            different["files"][different["state_series"]] = "changed"
+            with self.assertRaisesRegex(ValueError, "baseline inputs"):
+                eval5.validate_shared_baselines(args, different, period)
+            (root / methods["rule_light"]).write_text("changed")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                eval5.validate_shared_baselines(args, preparation("opus"), period)
+
     def test_eval5_refuses_to_build_an_absent_fp_cache(self):
         with tempfile.TemporaryDirectory() as folder:
             args = argparse.Namespace(use_baseline_cache=True, saved_baselines_only=True)

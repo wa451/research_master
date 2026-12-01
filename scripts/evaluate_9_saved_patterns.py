@@ -9,7 +9,7 @@ from src.behavior_pattern_mining.generation_release import active_release
 from src.behavior_pattern_mining.llm.result_paths import result_name_for_model
 
 
-def validate_grid(inputs, generated, release, model, *, include_frequency=False):
+def prepared_grid(inputs, release):
     protocol = release["payload"]["protocol"]
     policy = protocol["hestia"]
     prep = read_json(inputs / "preparation_status.json")
@@ -24,16 +24,31 @@ def validate_grid(inputs, generated, release, model, *, include_frequency=False)
             or len(prep["completed"]) != planned
             or any(sum(day == wanted for day, _ in runs) != per_window for wanted in days)):
         raise ValueError(f"Hestia prepared grid differs from the frozen {planned}-condition plan")
+    for day, run in runs:
+        verify_prepared(run)
+        plan = read_json(run / "run.json")["plan"]
+        if (plan["train_days"], plan["n_states"], plan["hamming_threshold"], plan["llm_runs"]) != (
+            day, policy["n_states"], policy["hamming_threshold"], len(protocol["run_ids"]),
+        ):
+            raise ValueError(f"Hestia run plan mismatch: {run}")
+    return runs
+
+
+def validate_grid(inputs, generated, release, model, *, include_frequency=False, frequency_root=None):
+    protocol = release["payload"]["protocol"]
+    runs = prepared_grid(inputs, release)
+    relative = {run.relative_to(inputs) for _, run in runs}
     expected = {generated / name / "predictions/llm" / f"complete_{index}.json"
                 for name in relative for index in protocol["run_ids"]}
     observed = set(generated.glob("windows/*/runs/*/*/predictions/llm/complete_*.json"))
     if expected != observed:
         raise ValueError(f"Hestia saved runs: {len(expected & observed)}/{len(expected)} complete, "
                          f"{len(observed - expected)} unexpected")
-    for day, run in runs:
-        verify_prepared(run)
+    for _, run in runs:
+        relative_run = run.relative_to(inputs)
         if include_frequency:
-            frequency = run / "predictions/frequency.json"
+            baseline_run = frequency_root / relative_run if frequency_root is not None else run
+            frequency = baseline_run / "predictions/frequency.json"
             completion = frequency.with_name("frequency_completion.json")
             if not frequency.is_file() or not completion.is_file():
                 raise FileNotFoundError(f"Saved Hestia frequency baseline is missing: {frequency}")
@@ -44,11 +59,7 @@ def validate_grid(inputs, generated, release, model, *, include_frequency=False)
             }:
                 raise ValueError(f"Saved Hestia frequency baseline provenance mismatch: {frequency}")
         plan = read_json(run / "run.json")["plan"]
-        if (plan["train_days"], plan["n_states"], plan["hamming_threshold"], plan["llm_runs"]) != (
-            day, policy["n_states"], policy["hamming_threshold"], len(protocol["run_ids"]),
-        ):
-            raise ValueError(f"Hestia run plan mismatch: {run}")
-        artifact = generated / run.relative_to(inputs)
+        artifact = generated / relative_run
         directory = artifact / "predictions/llm"
         if read_json(directory / "model_metadata.json").get("model_id") != model:
             raise ValueError(f"Hestia model mismatch: {artifact}")
@@ -67,6 +78,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-id", required=True)
     parser.add_argument("--method", choices=("llm", "both"), default="llm")
+    parser.add_argument("--frequency-root", type=Path, help="Independent saved frequency artifact directory")
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
     release = active_release()
@@ -77,9 +89,13 @@ def main():
     root = Path(os.environ["BPM_GENERATION_RELEASE"]).parent / protocol["protocol_id"]
     inputs = root / "inputs"
     generated = root / "results" / result_name_for_model(args.model_id)
-    validate_grid(inputs, generated, release, args.model_id, include_frequency=args.method == "both")
+    if args.frequency_root is not None and args.method != "both":
+        parser.error("--frequency-root requires --method both")
+    validate_grid(inputs, generated, release, args.model_id, include_frequency=args.method == "both",
+                  frequency_root=args.frequency_root)
     score_duration(inputs, args.output_dir, args.method, generated,
-                   diagnostics_root=args.output_dir / "diagnostics", train_days=protocol["hestia"]["train_days"])
+                   diagnostics_root=args.output_dir / "diagnostics", train_days=protocol["hestia"]["train_days"],
+                   frequency_root=args.frequency_root)
 
 
 if __name__ == "__main__":

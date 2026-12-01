@@ -190,11 +190,18 @@ def render_scoring(repo: Path, release: Path, settings: dict):
     generated = results / namespace
     markers = list(generated.glob("windows/*/runs/*/*/predictions/llm/complete_*.json"))
     ready = len(markers) == 360
-    saved_frequency = len(list(inputs.glob("windows/*/runs/*/*/predictions/frequency_completion.json")))
+    shared = repo / "results/offline_baselines/evaluation9" / release.name
+    frequency_root = shared if shared.is_dir() else inputs
+    saved_frequency = sum(
+        marker.with_name("frequency.json").is_file()
+        for marker in frequency_root.glob("windows/*/runs/*/*/predictions/frequency_completion.json")
+    )
     include_frequency = st.checkbox("保存済みfrequencyも採点", disabled=saved_frequency != 72)
     method = "both" if include_frequency and saved_frequency == 72 else "llm"
     st.caption(f"保存済みfrequencyの完了記録 {saved_frequency}/72")
-    destination = repo / "results" / namespace / "evaluation9_offline" / release.name / method
+    st.code(str(frequency_root), language="text")
+    output_name = "both_verified" if method == "both" and frequency_root == shared else method
+    destination = repo / "results" / namespace / "evaluation9_offline" / release.name / output_name
     lock = repo / "output/dashboard_activity/locks" / f"{release.name}_{namespace}_eval9_scoring.lock"
     log = lock.with_suffix(".log")
     active = lock_in_use(lock)
@@ -218,7 +225,10 @@ def render_scoring(repo: Path, release: Path, settings: dict):
         try:
             lock.parent.mkdir(parents=True, exist_ok=True)
             python = str(release / "source/.venv/bin/python")
-            argv = offline_command(python, repo, "9", release, destination, ["--model-id", model, "--method", method])
+            arguments = ["--model-id", model, "--method", method]
+            if method == "both":
+                arguments += ["--frequency-root", str(frequency_root)]
+            argv = offline_command(python, repo, "9", release, destination, arguments)
             with exclusive_lock(lock) as fd:
                 launch_tracked(repo, argv, cwd=repo, env=environment(release, model=model),
                                log=log, lock=lock, descriptors=(fd,), evaluations=("評価9",),

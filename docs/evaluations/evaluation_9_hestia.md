@@ -176,6 +176,8 @@ Hestiaの汎用条件として維持するが、この本実験planには含め�
 
 各windowは対象train sliceだけで代表状態、canonical gold/catalog、状態遷移network、frequency候補、LLM入力を作る。testはそのwindowの代表状態表へ固定写像し、K、h、閾値、canonical選択、抽出には使用しない。28日状態表を短い条件へ流用しない。新規生成のモデル、prompt、K=15、h=0、平滑化5秒、targets、時間帯、採点は全windowで同一である。
 
+凍結済みの3/7/14/28日入力から、[独立したbaseline準備](../operations/offline_scoring_guard.md#評価59の非llm-baseline準備)でfrequencyを72条件分保存できる。両モデルはrelease内の同じ準備入力を用いる。比較採点は `--method both --frequency-root` で各予測JSONを指定し、release、準備記録と出力のハッシュを照合する。
+
 canonical goldはtrain期間ごとに変化し得る。このためexact-match `precision/recall/f1` は母集合が完全に同じ性能尺度とは限らず、単純な大小だけで結論を出さない。主比較では `adl_macro_f1`、`test_target_episode_coverage`、`test_visible_catalog_recall`を併読する。14日差分は同じcondition・seedを対応づけた「各期間の値 − 14日値」（相対変化率ではない差分）であり、LLM反復をseed内平均してからseed間平均・標本標準偏差を求める。
 
 ```bash

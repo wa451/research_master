@@ -62,11 +62,8 @@ def test_monitoring_never_creates_a_missing_lock(tmp_path):
     assert not lock.exists()
 
 
-@pytest.mark.parametrize("evaluation, expected_script", [
-    ("評価5", "evaluate_adl_correspondence.py"),
-    ("評価8", "evaluate_8_frequency_stratified_adl_consistency.py"),
-])
-def test_formal_aruba_scoring_uses_prepared_source_and_selected_runs(tmp_path, evaluation, expected_script):
+@pytest.mark.parametrize("evaluation", ["評価5", "評価8"])
+def test_formal_aruba_scoring_uses_prepared_source_and_selected_runs(tmp_path, evaluation):
     release = tmp_path / "frozen"
     inputs = tmp_path / "inputs"
     generated = tmp_path / "generated"
@@ -81,7 +78,8 @@ def test_formal_aruba_scoring_uses_prepared_source_and_selected_runs(tmp_path, e
         "evaluation": evaluation, "model_results_root": str(destination_root),
         "formal_selection": (tmp_path / MANIFEST_PATH, 30, 3),
     }, inputs, generated, protocol)
-    assert str(release / "source/scripts" / expected_script) in argv
+    assert Path(argv[4]).name == "run_saved_pattern_scoring.py"
+    assert argv[5:8] == [evaluation.removeprefix("評価"), str(release), str(destination)]
     assert str(tmp_path / MANIFEST_PATH) in argv
     assert str(generated / "llm_sequences_modes_30_3_154days_1.json") in argv
     assert argv[argv.index("--runs") + 1] == "5"

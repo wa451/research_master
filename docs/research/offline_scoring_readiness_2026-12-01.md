@@ -1,18 +1,48 @@
 # 保存済み成果物の採点可否 2026-12-01
 
-対象はGPT-6.2 SolとClaude Opus 5.5の凍結release。評価6は `results/offline_scoring_20261201_eval6_observed/`、その他の照合済み出力は `results/offline_scoring_20261201_audited/` に保存した。既存の評価8・9 Sol・10は読み取りで確認した。
+対象はGPT-6.2 SolとClaude Opus 5.5の凍結release。評価5・9の新しい比較結果は下記、評価6は `results/offline_scoring_20261201_eval6_observed/` に保存した。その他の照合済み出力は `results/offline_scoring_20261201_audited/` にあり、既存の評価8・10は読み取りで確認した。
 
 | 評価 | Sol | Opus | 判定・残件 |
 |---|---|---|---|
-| 5 | release `ecb939dd6354…` に154日版5 run | 専用releaseの154日入力準備あり、統合0/5 run、保存済みAPI応答なし | 両モデルとも対象releaseに比較baseline 6ファイルが不足。Opusは評価5専用の5 run×4帯も不足。 |
+| 5 | 提案5 run、全baseline 7種を正式採点 | 共用baseline準備済み、専用パターン0/5 run | Opusは評価5専用の5 run×4帯が必要。 |
 | 6 Full | 両手法5 runずつ正式・参考採点済み | LLM単独5 run、同じモデル・選定条件の14日提案0/5 run | OpusはK=15、h=0に対応する同モデルの14日提案出力が必要。 |
 | 6 Strict | 両手法5 runずつ正式・参考採点済み | 両手法5 runずつ正式・参考採点済み | 正式・参考の平均F1は各手法で一致。 |
 | 7 | 28条件×5 run再採点完了。K=15、h=0 | 入力・計画あり、完了記録なし、統合0/140 run | Opusの参考評価に28条件×5 run×4帯が不足。正式下流条件はSolの既存manifest。 |
 | 8 | 154日版5 run採点済み | 154日版5 run採点済み | 三分位・固定帯の出力SHA-256を照合。 |
-| 9 | 360/360 runのLLM単体採点済み | 143/360 run、失敗1、pending 4、未着手212 | 共通の保存済みfrequencyは0/72条件。Opusは全runが完了するまで保留。 |
+| 9 | LLM 360 runとfrequency 72条件の正式比較済み | LLM 143/360 run、共用frequency 72/72 | 581正常応答、形式失敗1、pending 4、未着手854要求。Opusは全run完了まで保留。 |
 | 10 | LLM 5 run、frequency 1 run採点済み | LLM 5 run、frequency 1 run採点済み | 両モデルのsnapshotハッシュと期間が一致。 |
 
-評価5の現行参照先は `results/<model>/<protocol>/<release>/evaluation5_154days_baselines/`。必要なのは `frequency.json`、`rule-light.json`、`rule-medium.json`、`rule-strong.json`、`cache/evaluation5_fp_growth_<key>.csv`、`cache/evaluation5_fp_growth_filtered_<key>.csv`。キャッシュキーは状態系列の解決済みパス、サイズ・更新時刻、学習区間、FP-Growth設定に結び付く。旧Gemini・GPT-5.6 Sol・Fableのキャッシュは対象releaseと一致せず、Opus評価8の生成物も評価5専用契約と一致しない。調査範囲で、参照先を変えれば使用できる同一releaseの一式は見つからなかった。low-informationは診断専用。
+## 評価5・9の共用baselineと正式比較
+
+評価5は `results/offline_baselines/evaluation5/aruba_154_15_0/baseline_manifest.json` にFrequency、Rule Light/Medium/Strong、FP-Growth/Filteredと、従来の正式採点で有効なTransition Probabilityを各1種保存した。Solと確認できたOpus専用準備の元ログ、センサー写像、代表状態表、状態系列、選定manifestの実ファイルSHA-256と、K=15、h=0、平滑化5秒、154日条件が一致した。抽出は2010-11-04 00:00:00以上2011-04-07 00:00:00未満の学習部分を使用する。LLM生成物はモデル別のまま、baselineの共有可否は採点CLIが条件と出力ハッシュで判定する。low-informationは診断専用。
+
+Solの結果は `results/gpt-6.2-sol/downstream_gpt62_sol_v1/ecb939dd6354e17a55866c8b4271e9f0dbcd6c1f9dc6de8032659a0934da128a/evaluation5_154days_offline/`。比較可能pairが0のrunは断片化率の集計対象外。
+
+| 評価5 手法 | 有用非冗長率 | 断片化率 | 文脈なし無用率 |
+|---|---:|---:|---:|
+| 提案（5 run） | 0.908931 | 0（有効1/5 run） | 0.091069 |
+| Frequency | 0.320000 | 0.320000 | 0.240000 |
+| Rule Light | 0.322581 | 0.387097 | 0.225806 |
+| Rule Medium | 0.789474 | N/A | 0.105263 |
+| Rule Strong | 0.789474 | N/A | 0.105263 |
+| FP-Growth | 0.260000 | 0.260000 | 0.320000 |
+| FP-Growth Filtered | 0.333333 | 0.222222 | 0.244444 |
+| Transition Probability | 0.625000 | 0.125000 | 0.083333 |
+
+評価9は両モデルが同じ凍結releaseの `inputs/` を読む。3/7/14/28日×6条件×3 seedの72条件について学習窓ごとにFrequencyを1回作り、 `results/offline_baselines/evaluation9/<release ID>/` に保存した。各完了記録はrelease、準備記録、予測のSHA-256を持つ。
+
+Solの正式比較は `results/gpt-6.2-sol/evaluation9_offline/540a66ea7547b445724261dd3e07f0cb21f13d99eb538ef5974aa743dd0d4fe7/both_verified/`。各学習窓でLLM 90 run、Frequency 18条件が完了した。
+
+| 評価9 学習窓 | Sol exact-match F1 | Frequency exact-match F1 |
+|---|---:|---:|
+| 3日 | 0.227195 | 0.103624 |
+| 7日 | 0.220719 | 0.098563 |
+| 14日 | 0.211211 | 0.098563 |
+| 28日 | 0.224182 | 0.102715 |
+
+FrequencyはADLラベルを予測しない。上表は共通のtrain由来goldに対する時間帯・代表状態系列のexact matchで、ADL F1とは別の指標。保存したFrequencyは各条件20候補。既存のLLM単体結果は保持し、360 runすべてで予測SHA-256と採点値の一致を確認した。初回比較の `both/` には診断コードのハッシュが混在したため、正式な参照先は全432行のコードハッシュが一致する `both_verified/` とした。
+
+親リポジトリの対象テスト64件とHestiaテスト157件が通過した。両モデルのStreamlit画面で共用baseline参照を確認した。評価5の7出力と評価9の72出力のSHA-256を再照合し、正式採点receiptの既存入力変更は0件。外部LLM API呼び出しとLLMパターン再生成は0件。準備・採点の再現は[オフライン採点手順](../operations/offline_scoring_guard.md#評価59の非llm-baseline準備)を参照。
 
 ## 評価6の観測と正解
 

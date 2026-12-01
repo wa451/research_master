@@ -96,6 +96,7 @@ def main():
         model_parser = argparse.ArgumentParser(add_help=False)
         model_parser.add_argument("--model-id", choices=protocol["models"], required=True)
         model_parser.add_argument("--method", choices=("llm", "both"), default="llm")
+        model_parser.add_argument("--frequency-root", type=Path)
         hestia_request = model_parser.parse_args(args.arguments)
         model = hestia_request.model_id
         os.environ["BEDROCK_MODEL_ID"] = model
@@ -119,6 +120,14 @@ def main():
     for flag, value in zip(args.arguments, args.arguments[1:]):
         if flag in paths:
             protected.append(Path(value).absolute())
+    if args.evaluation == "5":
+        baseline_parser = argparse.ArgumentParser(add_help=False)
+        baseline_parser.add_argument("--baseline-manifest", type=Path)
+        baseline_request, _ = baseline_parser.parse_known_args(args.arguments)
+        if baseline_request.baseline_manifest is not None:
+            protected.append(baseline_request.baseline_manifest.absolute().parent)
+    if args.evaluation == "9" and hestia_request.frequency_root is not None:
+        protected.append(hestia_request.frequency_root.absolute())
     if args.evaluation == "6-full":
         for flag, value in zip(args.arguments, args.arguments[1:]):
             if flag in {"--patterns-proposed", "--patterns-direct"}:

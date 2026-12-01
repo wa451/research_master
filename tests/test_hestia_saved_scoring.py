@@ -55,7 +55,8 @@ class HestiaSavedScoringTests(unittest.TestCase):
                 self.assertFalse((artifact / "evaluation").exists())
                 with self.assertRaisesRegex(ValueError, "model mismatch"):
                     bridge.validate_grid(inputs, generated, release, "another-model")
-                frequency = run / "predictions/frequency.json"
+                frequency_root = root / "shared"
+                frequency = frequency_root / run.relative_to(inputs) / "predictions/frequency.json"
                 write_json(run / "prepared.json", {})
                 write_json(frequency, [])
                 write_json(frequency.with_name("frequency_completion.json"), {
@@ -63,10 +64,19 @@ class HestiaSavedScoringTests(unittest.TestCase):
                     "prepared_sha256": file_hash(run / "prepared.json"),
                     "output_sha256": file_hash(frequency),
                 })
-                bridge.validate_grid(inputs, generated, release, model, include_frequency=True)
+                bridge.validate_grid(inputs, generated, release, model, include_frequency=True,
+                                     frequency_root=frequency_root)
+                comparison = root / "comparison"
+                rows = bridge.score_duration(inputs, comparison, "both", generated,
+                                             diagnostics_root=comparison / "diagnostics",
+                                             train_days=[14], frequency_root=frequency_root)
+                self.assertEqual([(row["method"], row["status"]) for row in rows],
+                                 [("frequency", "complete"), ("llm", "complete")])
+                self.assertFalse((run / "predictions/frequency.json").exists())
                 write_json(frequency, ["changed"])
                 with self.assertRaisesRegex(ValueError, "frequency baseline provenance mismatch"):
-                    bridge.validate_grid(inputs, generated, release, model, include_frequency=True)
+                    bridge.validate_grid(inputs, generated, release, model, include_frequency=True,
+                                         frequency_root=frequency_root)
                 marker.unlink()
                 with self.assertRaisesRegex(ValueError, "0/1 complete"):
                     bridge.validate_grid(inputs, generated, release, model)

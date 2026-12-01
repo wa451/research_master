@@ -95,6 +95,7 @@ def score_runs(
     artifact_runs: dict[Path, Path] | None = None,
     *,
     diagnostics_root: Path | None = None,
+    frequency_paths: dict[Path, Path] | None = None,
 ) -> list[dict[str, Any]]:
     rows = []
     for run in runs:
@@ -124,7 +125,11 @@ def score_runs(
             path = (
                 llm_output(run, index, artifact_run)
                 if method == "llm"
-                else run / "predictions/frequency.json"
+                else (
+                    frequency_paths[run]
+                    if frequency_paths is not None
+                    else run / "predictions/frequency.json"
+                )
             )
             marker = artifact_run / f"predictions/llm/complete_{index}.json"
             if not path.exists() or (method == "llm" and not marker.exists()):

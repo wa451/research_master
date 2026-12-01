@@ -14,9 +14,15 @@ from src.behavior_pattern_mining.generation_release import read_json
 from scripts.run_saved_pattern_scoring import command as offline_command
 
 
+def shared_baseline_manifest(repo, prepared):
+    condition = f"aruba_154_{prepared['n_states']}_{prepared['hamming_threshold']}"
+    return repo / "results/offline_baselines/evaluation5" / condition / "baseline_manifest.json"
+
+
 def scoring_command(release, settings, inputs, generated, protocol, *, repo=None):
     """Bind scoring to the same input and release as generation."""
     evaluation = settings["evaluation"]
+    repo = repo or Path(__file__).resolve().parents[1]
     manifest = settings["formal_selection"][0]
     destination = (Path(settings["model_results_root"]) / protocol["protocol_id"] /
                    release.name / f"evaluation{evaluation.removeprefix('評価')}_154days_offline")
@@ -31,16 +37,19 @@ def scoring_command(release, settings, inputs, generated, protocol, *, repo=None
                "--match-mode", protocol["aruba"]["match_mode"]]
     if evaluation == "評価5":
         baselines = destination.with_name("evaluation5_154days_baselines")
-        command += ["--state-definition", prepared["state_table"], "--enable-fp-growth-baseline",
-                    "--baseline-cache-dir", str(baselines / "cache")]
-        for kind in ("frequency", "rule-light", "rule-medium", "rule-strong"):
-            command += [f"--patterns-{kind}", str(baselines / f"{kind}.json")]
+        manifest = shared_baseline_manifest(repo, prepared)
+        command += ["--state-definition", prepared["state_table"], "--enable-fp-growth-baseline"]
+        if manifest.is_file():
+            command += ["--baseline-manifest", str(manifest)]
+        else:
+            command += ["--baseline-cache-dir", str(baselines / "cache")]
+            for kind in ("frequency", "rule-light", "rule-medium", "rule-strong"):
+                command += [f"--patterns-{kind}", str(baselines / f"{kind}.json")]
     else:
         command += ["--analysis-scope", "proposed_154days", "--days", "154",
                     "--n-states", str(k), "--hamming-threshold", str(h), "--frequency-band-mode", "both",
                     "--min-overlap-ratio-for-true-label", str(protocol["aruba"]["min_overlap_ratio_for_true_label"]),
                     "--max-skip-duration-minutes", "1.0"]
-    repo = repo or Path(__file__).resolve().parents[1]
     return offline_command(sys.executable, repo, evaluation.removeprefix("評価"), release, destination, command), destination
 
 
@@ -70,18 +79,29 @@ def render_scoring(repo, release, settings, inputs, generated, plans, generation
     complete = ((destination / "offline_scoring_receipt.json").is_file()
                 and all(path.is_file() for path in markers))
     missing_baselines = []
-    if evaluation == "評価5":
+    if evaluation == "評価5" and "--baseline-manifest" in command:
+        manifest = Path(command[command.index("--baseline-manifest") + 1])
+        st.code(str(manifest), language="text")
+        try:
+            outputs = read_json(manifest)["outputs"]
+            if not isinstance(outputs, dict) or len(outputs) != 7:
+                raise ValueError("保存済みbaselineの記録には7手法が必要です。")
+            missing_baselines = [method for method, item in outputs.items()
+                                 if not (manifest.parent / item["path"]).is_file()]
+        except PREPARATION_ERRORS as exc:
+            missing_baselines = [redact_text(str(exc))]
+    elif evaluation == "評価5":
         baselines = destination.with_name("evaluation5_154days_baselines")
         st.code(str(baselines), language="text")
         missing_baselines = [name for name in ("frequency", "rule-light", "rule-medium", "rule-strong")
                              if not (baselines / f"{name}.json").is_file()]
-        for method in ("fp_growth", "fp_growth_filtered"):
+        for method in ("fp_growth", "fp_growth_filtered", "transition_probability"):
             cache_name = re.compile(rf"evaluation5_{method}_[0-9a-f]{{16}}\.csv")
             if not any(path.is_file() and cache_name.fullmatch(path.name)
                        for path in (baselines / "cache").glob(f"evaluation5_{method}_*.csv")):
                 missing_baselines.append(method)
-        if missing_baselines:
-            st.warning("保存済みbaselineが不足しています: " + ", ".join(missing_baselines))
+    if missing_baselines:
+        st.warning("保存済みbaselineが不足しています: " + ", ".join(missing_baselines))
     has_outputs = destination.is_dir() and any(destination.iterdir())
     if running:
         refresh_at_finish(lock)
