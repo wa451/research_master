@@ -52,7 +52,7 @@ class HestiaFormalIntegration(unittest.TestCase):
                     pattern_extractor.main(days=14, input_modes_dir=run / "analysis/networks",
                                            output_dir=output_dir, runs=1, n_states=2,
                                            hamming_threshold=0, dataset_name="hestia",
-                                           expected_model_id=model)
+                                           expected_model_id=model, input_preparation=run / "prepared.json")
             env = {"LLM_PROVIDER": "bedrock", "BEDROCK_MODEL_ID": model, "AWS_REGION": "us-east-2"}
             with patch.dict(os.environ, env), \
                  patch("src.behavior_pattern_mining.generation_release.active_release", return_value=release), \
