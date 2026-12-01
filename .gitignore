@@ -17,5 +17,17 @@ results_summary/
 /archived_results/
 iot2026_submission_ja
 
-# Locally frozen evaluation-7 sources, contracts, and paid-run ledgers.
+# Local experiment releases, frozen sources, prepared inputs, and run ledgers.
+/artifacts/downstream_gpt62_sol/
+/artifacts/evaluation5_opus55/
+/artifacts/evaluation6_opus55/
+/artifacts/evaluation7_generation_20261129/
+/artifacts/evaluation7_generation_checkpointfix_20261129/
 /artifacts/evaluation7_gpt62_sol/
+/artifacts/evaluation7_opus55/
+/artifacts/evaluation8_opus55/
+/artifacts/evaluation10_opus55/
+/artifacts/hestia_candidate_20261130_v1/
+/artifacts/hestia_candidate_20261130_v2/
+/artifacts/hestia_opus_20261130/
+/artifacts/hestia_parallel_generation/
